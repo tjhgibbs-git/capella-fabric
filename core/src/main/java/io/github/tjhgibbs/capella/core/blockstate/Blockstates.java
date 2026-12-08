@@ -224,7 +224,7 @@ public final class Blockstates {
             "_slab", "_door", "_trapdoor", "_button", "_pressure_plate", "_sign", "_carpet", "_candle", "_bars");
     private static final Set<String> NON_FULL_EXACT = Set.of(
             "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:water",
-            "minecraft:lava", "minecraft:iron_bars", "minecraft:chain", "minecraft:ladder",
+            "minecraft:lava", "minecraft:iron_bars", "minecraft:iron_chain", "minecraft:ladder",
             "minecraft:vine", "minecraft:glow_lichen", "minecraft:moss_carpet", "minecraft:snow",
             "minecraft:torch", "minecraft:wall_torch", "minecraft:soul_torch", "minecraft:soul_wall_torch",
             "minecraft:lantern", "minecraft:soul_lantern", "minecraft:short_grass", "minecraft:tall_grass",
@@ -424,7 +424,7 @@ public final class Blockstates {
     private static final List<String> WATERLOGGABLE_SUFFIXES = List.of("_stairs", "_slab", "_wall", "_fence",
             "_fence_gate", "_pane", "_trapdoor", "_sign", "_hanging_sign", "_candle");
     private static final Set<String> WATERLOGGABLE_EXACT = Set.of(
-            "minecraft:iron_bars", "minecraft:chain", "minecraft:ladder", "minecraft:lantern",
+            "minecraft:iron_bars", "minecraft:iron_chain", "minecraft:ladder", "minecraft:lantern",
             "minecraft:soul_lantern", "minecraft:scaffolding", "minecraft:conduit", "minecraft:campfire",
             "minecraft:soul_campfire", "minecraft:sea_pickle", "minecraft:end_rod",
             "minecraft:lightning_rod", "minecraft:pointed_dripstone", "minecraft:amethyst_cluster",
@@ -470,7 +470,7 @@ public final class Blockstates {
         if (name.equals("minecraft:glow_lichen")) {
             return pairs("north", "false", "east", "false", "south", "false", "west", "false", "up", "false", "down", "false", "waterlogged", "false");
         }
-        if (name.equals("minecraft:chain")) return pairs("axis", "y", "waterlogged", "false");
+        if (name.equals("minecraft:iron_chain")) return pairs("axis", "y", "waterlogged", "false");
         if (name.equals("minecraft:sugar_cane")) return pairs("age", "0");
         if (name.equals("minecraft:water") || name.equals("minecraft:lava")) return pairs("level", "0");
         if (name.equals("minecraft:moss_carpet") || name.endsWith("_carpet")) return pairs();

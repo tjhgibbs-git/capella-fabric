@@ -38,6 +38,8 @@ public final class Kits {
                     "sandstone_wall", "cut_sandstone", List.of("mud_bricks", "packed_mud"));
             case BLACKSTONE -> new Dress("polished_blackstone", "polished_blackstone_stairs", "blackstone", "blackstone_stairs",
                     "polished_blackstone_brick_wall", "polished_deepslate", List.of("blackstone", "cobbled_deepslate"));
+            case FROST -> new Dress("polished_calcite", "polished_calcite_stairs", "snow_bricks", "snow_brick_stairs",
+                    "packed_ice_brick_wall", "packed_ice_bricks", List.of("packed_ice", "blue_ice"));
         };
     }
 

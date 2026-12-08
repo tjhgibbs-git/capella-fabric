@@ -75,6 +75,7 @@
   "capella.save.files_in": "%s files → %s",
   "capella.value.chevet.ambulatory": "Apse + ambulatory",
   "capella.value.stone.blackstone": "Blackstone & basalt",
+  "capella.value.stone.frost": "Frost (calcite & ice)",
   "capella.value.crossing_at.principal": "Main crossing only",
   "capella.value.crossing_at.each": "Every crossing",
   "capella.param.bay_width": "Bay width",

@@ -101,6 +101,9 @@ Press **H** to open the generator.
 - **Settings** (right): the main settings for the kind of building you have chosen: Building type,
   Length / Width / Height in blocks, then a few choices (bell, tower top, east end, west towers,
   wall towers, gatehouse, stone).
+  **Stone** picks the palette: Limestone (default), Deepslate, Sandstone, Blackstone & basalt, or
+  Frost: polished calcite and calcite bricks, snow bricks, packed ice bricks and chiseled packed ice
+  (Minecraft 26.4 blocks). No preset uses Frost; choose it here or with `stone=frost` in `/capella build`.
   **All settings** shows everything that applies to that type, grouped, plus the seed.
 - **New seed** re-rolls the layout and stone mix. **Variations** shows six versions side by side
   (*Subtle* or *Wild*); click one to use it, right-click to pick several and save them together.

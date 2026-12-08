@@ -50,6 +50,24 @@ public class PlacementGameTests {
         h.succeed();
     }
 
+    /** The opt-in Frost stone (26.4 calcite and ice palette) on every preset: full states must parse in the registry. */
+    @GameTest(structure = EMPTY_64, maxTicks = 100)
+    public void frostStoneEmitsValidBlockStates(GameTestHelper h) {
+        for (Presets.Preset preset : Presets.all()) {
+            if (preset.id().equals("colossal")) {
+                continue;
+            }
+            var p = preset.params(1).set(Params.STONE, Params.Stone.FROST);
+            for (String state : BuildingGenerator.generate(p).volume().palette()) {
+                if (!state.equals(STRUCTURE_VOID) && !McBlocks.isValid(state)) {
+                    h.fail(preset.id() + " (frost) emits invalid state " + state);
+                    return;
+                }
+            }
+        }
+        h.succeed();
+    }
+
     @GameTest(structure = EMPTY_64, maxTicks = 100)
     public void bridgeHeadingsEmitValidBlockStates(GameTestHelper h) {
         for (String id : new String[]{"suspensionbridge", "gothicbridge", "stoneviaduct", "timbertrestle"}) {

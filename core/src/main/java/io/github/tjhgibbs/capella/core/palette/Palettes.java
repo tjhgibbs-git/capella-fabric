@@ -144,10 +144,21 @@ public final class Palettes {
     static final Material composter = mat("minecraft:composter", Map.of(), 2);
     static final Material hayBlock = mat("minecraft:hay_block", Map.of(), 2);
     static final Material scaffolding = mat("minecraft:scaffolding", Map.of(), 1);
-    static final Material chain = mat("minecraft:chain", Map.of(), 1);
+    static final Material chain = mat("minecraft:iron_chain", Map.of(), 1);
     static final Material ironBars = mat("minecraft:iron_bars", Map.of(), 1);
     static final Material soulLantern = mat("minecraft:soul_lantern", Map.of(), 1);
     static final Material lantern = mat("minecraft:lantern", Map.of(), 1);
+    // 26.4 calcite and ice families (the frost palette).
+    static final Material polishedCalcite = suite("minecraft:polished_calcite", "minecraft:polished_calcite", 3);
+    static final Material polishedCalciteBrick = suite("minecraft:polished_calcite_bricks", "minecraft:polished_calcite_brick", 6);
+    static final Material calcitePillar = mat("minecraft:calcite_pillar", Map.of(), 2);
+    static final Material snowBrick = suite("minecraft:snow_bricks", "minecraft:snow_brick", 4);
+    static final Material packedIceBrick = suite("minecraft:packed_ice_bricks", "minecraft:packed_ice_brick", 5);
+    static final Material chiseledPackedIce = mat("minecraft:chiseled_packed_ice", Map.of(), 1);
+    static final Material packedIce = mat("minecraft:packed_ice", Map.of(), 2);
+    static final Material blueIce = mat("minecraft:blue_ice", Map.of(), 1);
+    static final Material snowBlock = mat("minecraft:snow_block", Map.of(), 3);
+    static final Material spruceLeaves = mat("minecraft:spruce_leaves", Map.of(), 3);
 
     private static void hardware(Map<MaterialRole, RoleEntry> r) {
         r.put(MaterialRole.STAGING, new RoleEntry(List.of(scaffolding)));
@@ -361,10 +372,54 @@ public final class Palettes {
         return new Palette("vernacular", "Vernacular", r);
     }
 
+    /** Polished calcite and packed-ice masonry (26.4 blocks). Never a default; chosen as the Frost stone. */
+    private static Palette frost() {
+        Map<MaterialRole, RoleEntry> r = new EnumMap<>(MaterialRole.class);
+        r.put(MaterialRole.MASONRY_MAIN, new RoleEntry(List.of(polishedCalciteBrick, polishedCalcite, calcite), List.of(snowBrick, calcite, packedIceBrick)));
+        r.put(MaterialRole.MASONRY_TRIM, new RoleEntry(List.of(packedIceBrick, chiseledPackedIce), List.of(packedIceBrick, packedIce)));
+        r.put(MaterialRole.MASONRY_FINE, new RoleEntry(List.of(polishedCalcite, calcite), List.of(calcite)));
+        r.put(MaterialRole.RIB, new RoleEntry(List.of(polishedCalcite, calcitePillar), List.of(calcite)));
+        r.put(MaterialRole.TRACERY, new RoleEntry(List.of(polishedCalcite, snowBrick), List.of(snowBrick)));
+        r.put(MaterialRole.FLOOR, new RoleEntry(List.of(polishedCalcite, packedIceBrick), List.of(calcite, packedIce)));
+        r.put(MaterialRole.FLOOR_WORN, new RoleEntry(List.of(calcite, packedIce, snowBlock)));
+        r.put(MaterialRole.ROOF, new RoleEntry(List.of(packedIceBrick), List.of(snowBrick, packedIce)));
+        r.put(MaterialRole.TIMBER, new RoleEntry(List.of(spruce, spruceLog), List.of(spruce, strippedSpruceLog)));
+        r.put(MaterialRole.GLASS_A, mosaic("light_blue", 4, "white", 3, "cyan", 1, "blue", 1));
+        r.put(MaterialRole.GLASS_B, mosaic("blue", 3, "light_blue", 3, "white", 2, "purple", 1));
+        r.put(MaterialRole.GLASS_C, glass("light_blue"));
+        r.put(MaterialRole.GLASS_D, glass("cyan"));
+        r.put(MaterialRole.GLASS_E, glass("white"));
+        r.put(MaterialRole.RUBBLE_STONE, new RoleEntry(List.of(calcite, packedIce, snowBlock)));
+        r.put(MaterialRole.RUBBLE_TIMBER, new RoleEntry(List.of(spruceLog, spruce)));
+        r.put(MaterialRole.RUBBLE_TILE, new RoleEntry(List.of(packedIceBrick, packedIce)));
+        r.put(MaterialRole.SOIL, new RoleEntry(List.of(snowBlock, coarseDirt), List.of(podzol, coarseDirt)));
+        r.put(MaterialRole.SUBSOIL, new RoleEntry(List.of(coarseDirt, gravel, calcite), List.of(gravel, coarseDirt)));
+        r.put(MaterialRole.TURF, new RoleEntry(List.of(snowBlock), List.of(coarseDirt, snowBlock)));
+        r.put(MaterialRole.ROCK, new RoleEntry(List.of(stone, calcite, packedIce), List.of(calcite, gravel, blueIce)));
+        r.put(MaterialRole.SAND, new RoleEntry(List.of(gravel, snowBlock), List.of(gravel, coarseDirt)));
+        r.put(MaterialRole.PLANT_IVY, new RoleEntry(List.of(glowLichen)));
+        r.put(MaterialRole.PLANT_GROUND, new RoleEntry(List.of(fern, deadBush)));
+        r.put(MaterialRole.PLANT_MOSS, new RoleEntry(List.of(moss)));
+        r.put(MaterialRole.PLANT_CANOPY, new RoleEntry(List.of(spruceLeaves, birchLeaves)));
+        r.put(MaterialRole.PLANT_TRUNK, new RoleEntry(List.of(spruceLog, birchLog)));
+        r.put(MaterialRole.PLANT_TRUNK_DEAD, new RoleEntry(List.of(strippedSpruceLog)));
+        r.put(MaterialRole.PLANT_FLOATING, new RoleEntry(List.of(lilyPad)));
+        r.put(MaterialRole.PLANT_REED, new RoleEntry(List.of(sugarCane)));
+        r.put(MaterialRole.PLANT_ALGAE, new RoleEntry(List.of(seagrass)));
+        r.put(MaterialRole.CLUTTER_CRATE, new RoleEntry(List.of(craftingTable, cartographyTable, bookshelf), List.of(composter, craftingTable)));
+        r.put(MaterialRole.CLUTTER_FURNITURE, new RoleEntry(List.of(spruce, birch), List.of(spruce)));
+        hardware(r);
+        r.put(MaterialRole.LIGHT, new RoleEntry(List.of(soulLantern)));
+        r.put(MaterialRole.DEBRIS_ROOF, new RoleEntry(List.of(packedIceBrick, packedIce)));
+        r.put(MaterialRole.DEBRIS_STONE, new RoleEntry(List.of(calcite, snowBrick), List.of(calcite, packedIce)));
+        r.put(MaterialRole.DEBRIS_ORGANIC, new RoleEntry(List.of(spruce, birch)));
+        return new Palette("frost", "Frost", r);
+    }
+
     private static final Map<String, Palette> BY_ID = new LinkedHashMap<>();
 
     static {
-        for (Palette p : List.of(limestone(), deepslate(), sandstone(), blackstone(), vernacular())) BY_ID.put(p.id, p);
+        for (Palette p : List.of(limestone(), deepslate(), sandstone(), blackstone(), vernacular(), frost())) BY_ID.put(p.id, p);
     }
 
     /** Every shipped palette, in Capella's order. */

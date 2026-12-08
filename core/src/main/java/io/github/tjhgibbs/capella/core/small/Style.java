@@ -214,6 +214,25 @@ public final class Style {
                     glass("glass", "gray", 3, "red", 2, "black", 1, "orange", 1),
                     glass("glass-rich", "red", 4, "orange", 2, "yellow", 1, "purple", 2),
                     "dark_oak", "crimson", "minecraft:polished_blackstone_button", "minecraft:red_carpet");
+            case FROST -> new Style(
+                    new Mix("wall", s("snow_bricks", "snow_brick_stairs", "snow_brick_slab", "snow_brick_wall"), 12,
+                            s("calcite", "calcite_stairs", "calcite_slab", "calcite_wall"), 16,
+                            s("polished_calcite_bricks", "polished_calcite_brick_stairs", "polished_calcite_brick_slab", "polished_calcite_brick_wall"), 55,
+                            s("polished_calcite", "polished_calcite_stairs", "polished_calcite_slab", "polished_calcite_wall"), 12,
+                            s("packed_ice_bricks", "packed_ice_brick_stairs", "packed_ice_brick_slab", "packed_ice_brick_wall"), 3),
+                    new Mix("trim", s("packed_ice_bricks", "packed_ice_brick_stairs", "packed_ice_brick_slab", "packed_ice_brick_wall"), 1),
+                    new Mix("plinth", s("snow_bricks", "snow_brick_stairs", "snow_brick_slab", "snow_brick_wall"), 6,
+                            s("packed_ice_bricks", "packed_ice_brick_stairs", "packed_ice_brick_slab", "packed_ice_brick_wall"), 3),
+                    new Mix("roof", s("snow_bricks", "snow_brick_stairs", "snow_brick_slab", "snow_brick_wall"), 15,
+                            s("packed_ice_bricks", "packed_ice_brick_stairs", "packed_ice_brick_slab", "packed_ice_brick_wall"), 85),
+                    new Mix("ridge", s("polished_calcite", "polished_calcite_stairs", "polished_calcite_slab", "polished_calcite_wall"), 1),
+                    new Mix("floor", b("polished_calcite"), 1),
+                    new Mix("floor-accent", b("chiseled_packed_ice"), 1),
+                    new Mix("floor-border", b("packed_ice_bricks"), 1),
+                    new Mix("sanctuary", b("blue_ice"), 1),
+                    glass("glass", "white", 4, "light_blue", 3, "clear", 3, "cyan", 1),
+                    glass("glass-rich", "blue", 4, "light_blue", 3, "cyan", 2, "purple", 1, "white", 1),
+                    "spruce", "birch", "minecraft:birch_button", "minecraft:light_blue_carpet");
         };
     }
 }

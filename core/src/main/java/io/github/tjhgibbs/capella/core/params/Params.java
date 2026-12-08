@@ -462,9 +462,9 @@ public final class Params {
         LANCET, PLATE, BAR, FLAMBOYANT
     }
 
-    /** Capella's palettes, by id. */
+    /** Capella's palettes, by id. FROST (26.4 calcite and ice) is opt-in only: no default or preset uses it. */
     public enum Stone {
-        LIMESTONE("limestone"), DEEPSLATE("deepslate"), SANDSTONE("sandstone"), BLACKSTONE("blackstone-basalt");
+        LIMESTONE("limestone"), DEEPSLATE("deepslate"), SANDSTONE("sandstone"), BLACKSTONE("blackstone-basalt"), FROST("frost");
 
         public final String paletteId;
 
