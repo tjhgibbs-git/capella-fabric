@@ -231,7 +231,7 @@ public final class Blockstates {
             "minecraft:fern", "minecraft:large_fern", "minecraft:dead_bush", "minecraft:cobweb",
             "minecraft:scaffolding", "minecraft:end_rod", "minecraft:lightning_rod", "minecraft:campfire",
             "minecraft:soul_campfire", "minecraft:pointed_dripstone", "minecraft:hanging_roots",
-            "minecraft:structure_void");
+            "minecraft:icicle", "minecraft:ice_crystal", "minecraft:structure_void");
     private static final Set<String> GLASSY = Set.of("minecraft:glass", "minecraft:tinted_glass");
 
     public static boolean isAir(BlockState s) {
@@ -429,7 +429,7 @@ public final class Blockstates {
             "minecraft:soul_campfire", "minecraft:sea_pickle", "minecraft:end_rod",
             "minecraft:lightning_rod", "minecraft:pointed_dripstone", "minecraft:amethyst_cluster",
             "minecraft:hanging_roots", "minecraft:mangrove_roots", "minecraft:light",
-            "minecraft:decorated_pot", "minecraft:glow_lichen");
+            "minecraft:decorated_pot", "minecraft:glow_lichen", "minecraft:icicle", "minecraft:ice_crystal");
 
     public static boolean isWaterloggable(BlockState s) {
         if (isAir(s)) return false;
@@ -457,7 +457,8 @@ public final class Blockstates {
             return pairs("north", "false", "east", "false", "south", "false", "west", "false", "waterlogged", "false");
         }
         if (name.endsWith("_trapdoor")) return pairs("facing", "north", "half", "bottom", "open", "false", "powered", "false", "waterlogged", "false");
-        if (name.endsWith("_log") || name.endsWith("_wood") || name.equals("minecraft:polished_basalt") || name.equals("minecraft:hay_block")) {
+        if (name.endsWith("_log") || name.endsWith("_wood") || name.equals("minecraft:polished_basalt") || name.equals("minecraft:calcite_pillar")
+                || name.equals("minecraft:hay_block")) {
             return pairs("axis", "y");
         }
         if (name.equals("minecraft:lantern") || name.equals("minecraft:soul_lantern")) return pairs("hanging", "false", "waterlogged", "false");

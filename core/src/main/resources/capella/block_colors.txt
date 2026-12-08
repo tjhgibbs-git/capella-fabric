@@ -135,6 +135,7 @@ brick_slab 966153 966153
 brick_stairs 966153 966153
 brick_wall 966153 966153
 bricks 966153 966153
+brittle_ice 91B7FD 91B7FD
 brown_banner A2824E A2824E
 brown_bed A2824E A2824E
 brown_candle 6F4629 6F4629
@@ -166,6 +167,10 @@ cactus 58822D 557F2B
 cactus_flower D17887 D17887
 cake CB9779 F8DED6
 calcite DFE0DC DFE0DC
+calcite_pillar D8D9D7 DCDDDB
+calcite_slab DFE0DC DFE0DC
+calcite_stairs DFE0DC DFE0DC
+calcite_wall DFE0DC DFE0DC
 calibrated_sculk_sensor 0A272F 1B4F64
 campfire 4F4A43 4F4A43
 candle E8C899 E8C899
@@ -202,11 +207,13 @@ chiseled_cinnabar 923736 923736
 chiseled_copper B86449 B86449
 chiseled_deepslate 363636 363636
 chiseled_nether_bricks 2D161B 2D161B
+chiseled_packed_ice 89A8ED 89A8ED
 chiseled_polished_blackstone 353038 353038
 chiseled_quartz_block E7E2DA E7E2D9
 chiseled_red_sandstone B7601B B5611F
 chiseled_resin_bricks C85418 C85418
 chiseled_sandstone D8CA9B DFD6AA
+chiseled_soulshale 214E4E 214E4E
 chiseled_stone_bricks 777677 777677
 chiseled_sulfur BBA95B BBA95B
 chiseled_tuff 595E56 5D625B
@@ -496,6 +503,8 @@ horn_coral_block D8C742 D8C742
 horn_coral_fan CDB73D CDB73D
 horn_coral_wall_fan CDB73D CDB73D
 ice 91B7FD 91B7FD
+ice_crystal A5C3FB A5C3FB
+icicle 9BBAF8 9BBAF8
 infested_chiseled_stone_bricks 777677 777677
 infested_cobblestone 7F7F7F 7F7F7F
 infested_cracked_stone_bricks 767576 767576
@@ -512,7 +521,7 @@ iron_trapdoor CACACA CACACA
 item_frame C0AF79 C0AF79
 jack_o_lantern C37218 C67618
 jigsaw 504551 504551
-jukebox 583A28 5D402F
+jukebox 784D34 704731
 jungle_button A07350 A07350
 jungle_door 9E714E A37754
 jungle_fence A07350 A07350
@@ -739,6 +748,10 @@ oxidized_cut_copper_slab 4F997E 4F997E
 oxidized_cut_copper_stairs 4F997E 4F997E
 oxidized_lightning_rod 4F9A7F 4F9A7F
 packed_ice 8DB4FA 8DB4FA
+packed_ice_brick_slab 85A5ED 85A5ED
+packed_ice_brick_stairs 85A5ED 85A5ED
+packed_ice_brick_wall 85A5ED 85A5ED
+packed_ice_bricks 85A5ED 85A5ED
 packed_mud 8E6A4F 8E6A4F
 pale_hanging_moss 626761 626761
 pale_moss_block 6A7068 6A7068
@@ -808,6 +821,14 @@ polished_blackstone_pressure_plate 353038 353038
 polished_blackstone_slab 353038 353038
 polished_blackstone_stairs 353038 353038
 polished_blackstone_wall 353038 353038
+polished_calcite D9DAD9 D9DAD9
+polished_calcite_brick_slab D4D5D4 D4D5D4
+polished_calcite_brick_stairs D4D5D4 D4D5D4
+polished_calcite_brick_wall D4D5D4 D4D5D4
+polished_calcite_bricks D4D5D4 D4D5D4
+polished_calcite_slab D3D4D4 D9DAD9
+polished_calcite_stairs D9DAD9 D9DAD9
+polished_calcite_wall D9DAD9 D9DAD9
 polished_cinnabar 983937 983937
 polished_cinnabar_slab 983937 983937
 polished_cinnabar_stairs 983937 983937
@@ -1023,6 +1044,10 @@ smooth_stone_slab D3D3D3 CECECE
 sniffer_egg 5B4D33 876943
 snow F9FEFE F9FEFE
 snow_block F9FEFE F9FEFE
+snow_brick_slab EEF8F8 EEF8F8
+snow_brick_stairs EEF8F8 EEF8F8
+snow_brick_wall EEF8F8 EEF8F8
+snow_bricks EEF8F8 EEF8F8
 soul_campfire 4F4A43 4F4A43
 soul_fire 38CCD0 38CCD0
 soul_lantern 466272 466272

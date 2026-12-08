@@ -74,7 +74,7 @@ public final class Palettes {
     static final Material mossyCobble = suite("minecraft:mossy_cobblestone", "minecraft:mossy_cobblestone", 2);
     static final Material polishedDiorite = suite("minecraft:polished_diorite", "minecraft:polished_diorite", 4, false);
     static final Material diorite = suite("minecraft:diorite", "minecraft:diorite", 2);
-    static final Material calcite = mat("minecraft:calcite", Map.of(), 3);
+    static final Material calcite = suite("minecraft:calcite", "minecraft:calcite", 3);
     static final Material smoothQuartz = suite("minecraft:smooth_quartz", "minecraft:smooth_quartz", 3, false);
     static final Material polishedAndesite = suite("minecraft:polished_andesite", "minecraft:polished_andesite", 3, false);
     static final Material andesite = suite("minecraft:andesite", "minecraft:andesite", 2);
