@@ -34,9 +34,9 @@ final class GroupHeader extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
-        boolean hot = isHoveredOrFocused();
+        boolean hot = isHighlighted();
         if (hot) {
             g.fill(x, y, x + w, y + h, 0x30FFFFFF);
         }

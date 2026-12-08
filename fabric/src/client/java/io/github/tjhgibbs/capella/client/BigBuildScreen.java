@@ -65,8 +65,8 @@ final class BigBuildScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         int y = top();
         g.centeredText(font, title, width / 2, y, 0xFFFFD866);
         y += 20;

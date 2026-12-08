@@ -1,4 +1,4 @@
-# Capella: gothic church generator for Fabric (Minecraft 26.3)
+# Capella: gothic church generator for Fabric (Minecraft 26.4)
 
 Generate a wayside chapel, a village church with its west tower, an abbey church, a full cathedral,
 a free-standing tower or castle keep, or a stretch of castle wall. Preview it
@@ -128,7 +128,7 @@ layouts change the result when regenerating a small church.
 
 ## Fabric multiplayer and dedicated servers
 
-The same Fabric mod JAR can be installed in a Minecraft 26.3 Fabric **client** or **dedicated Fabric server**. Install Fabric API alongside it on the side(s) using the mod. The `core` generator is bundled in the mod JAR; no separate core installation is needed.
+The same Fabric mod JAR can be installed in a Minecraft 26.4 Fabric **client** or **dedicated Fabric server**. Install Fabric API alongside it on the side(s) using the mod. The `core` generator is bundled in the mod JAR; no separate core installation is needed.
 
 - **Client only, vanilla server, or server without Capella:** press **H** to generate, preview, change settings/variations and save local Axiom blueprints or schematics. **Build here** and its Y-offset controls are greyed out because the server does not advertise the mod's placement networking payload.
 - **Client plus Fabric server with Capella:** **Build here** sends the chosen parameters to the server, which generates and places the blocks. Creative mode is required. Placement and `/capella undo` run on the server.
@@ -139,7 +139,7 @@ The disabled controls use Fabric's custom-payload availability check, not just w
 
 ### Multiplayer smoke test
 
-1. Start a dedicated Fabric 26.3 server with Fabric API and this JAR installed, join with the matching mod on a Fabric client in creative mode, and verify **Build here**, Y offset, and `/capella undo`.
+1. Start a dedicated Fabric 26.4 server with Fabric API and this JAR installed, join with the matching mod on a Fabric client in creative mode, and verify **Build here**, Y offset, and `/capella undo`.
 2. Join an otherwise identical Fabric server without the mod, then a vanilla server. Verify **Build here** and Y-offset controls are disabled, while previews, variations and local **Save...** still work.
 3. On the modded server, switch to survival and confirm placement is disabled; switch back to creative and confirm it is enabled.
 4. Confirm `/capella export` saves on the dedicated server, whereas GUI **Save...** saves on the client.

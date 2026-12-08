@@ -4,8 +4,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import io.github.tjhgibbs.capella.mod.CapellaMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import java.util.concurrent.atomic.AtomicInteger;
@@ -19,7 +20,7 @@ final class PreviewTexture implements AutoCloseable {
     private static final AtomicInteger NEXT = new AtomicInteger();
 
     private final Identifier id = Identifier.fromNamespaceAndPath(CapellaMod.MOD_ID, "dynamic/preview_" + NEXT.getAndIncrement());
-    private DynamicTexture texture;
+    private TextureResources texture;
     private int width, height;
 
     boolean ready() {
@@ -27,21 +28,22 @@ final class PreviewTexture implements AutoCloseable {
     }
 
     void upload(int[] argb, int w, int h) {
-        if (texture == null || w != width || h != height) {
+        // 26.4 has no DynamicTexture: build an immutable GPU texture from the image and register it
+        // through an ExternalTextureProvider, as vanilla's FaviconTexture does.
+        try (NativeImage img = new NativeImage(w, h, false)) {
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    // setPixel takes ARGB (setPixelABGR is the other order).
+                    img.setPixel(x, y, argb[y * w + x]);
+                }
+            }
             close();
-            texture = new DynamicTexture(() -> "capella preview", new NativeImage(w, h, false));
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            TextureResources fresh = TextureResources.from2dImage(() -> "capella preview", img);
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(fresh));
+            texture = fresh;
             width = w;
             height = h;
         }
-        NativeImage img = texture.getPixels();
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                // setPixel takes ARGB (setPixelABGR is the other order).
-                img.setPixel(x, y, argb[y * w + x]);
-            }
-        }
-        texture.upload();
     }
 
     /** Draws the image into the box, keeping its aspect ratio and centring it. */
@@ -51,7 +53,7 @@ final class PreviewTexture implements AutoCloseable {
         }
         double s = Math.min(w / (double) width, h / (double) height);
         int dw = (int) Math.round(width * s), dh = (int) Math.round(height * s);
-        g.blit(RenderPipelines.GUI_TEXTURED, id, x + (w - dw) / 2, y + (h - dh) / 2, 0, 0, dw, dh,
+        g.blit(GuiPipeline.TEXTURED, id, x + (w - dw) / 2, y + (h - dh) / 2, 0, 0, dw, dh,
                 width, height, width, height);
     }
 
@@ -59,6 +61,7 @@ final class PreviewTexture implements AutoCloseable {
     public void close() {
         if (texture != null) {
             Minecraft.getInstance().getTextureManager().release(id);
+            texture.close();
             texture = null;
         }
     }

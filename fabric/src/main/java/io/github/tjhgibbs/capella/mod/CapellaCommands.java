@@ -1,8 +1,8 @@
 package io.github.tjhgibbs.capella.mod;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.LongArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.tjhgibbs.capella.core.export.ExportMeta;
@@ -12,7 +12,8 @@ import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -40,12 +41,12 @@ final class CapellaCommands {
                 .then(Commands.literal("place")
                         .then(presetArg()
                                 .executes(ctx -> place(ctx, randomSeed()))
-                                .then(Commands.argument("seed", LongArgumentType.longArg())
-                                        .executes(ctx -> place(ctx, LongArgumentType.getLong(ctx, "seed"))))))
+                                .then(Commands.argument("seed", LongArgument.longArg())
+                                        .executes(ctx -> place(ctx, LongArgument.getLong(ctx, "seed"))))))
                 .then(Commands.literal("build")
-                        .then(Commands.argument("params", StringArgumentType.greedyString()).executes(ctx -> {
+                        .then(Commands.argument("params", StringArgument.greedyString()).executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
-                            CapellaMod.place(p, StringArgumentType.getString(ctx, "params"), p.blockPosition(), p.getDirection().get2DDataValue());
+                            CapellaMod.place(p, StringArgument.getString(ctx, "params"), p.blockPosition(), p.getDirection().get2DDataValue());
                             return 1;
                         })))
                 .then(Commands.literal("undo").executes(ctx -> {
@@ -58,17 +59,17 @@ final class CapellaCommands {
                 }))
                 .then(Commands.literal("export")
                         .then(presetArg()
-                                .then(Commands.argument("format", StringArgumentType.word())
-                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
-                                                Arrays.stream(SchematicFormat.all()).map(SchematicFormat::id), b))
+                                .then(Commands.argument("format", StringArgument.word())
+                                        .suggests(SuggestionProviders.serverOnly((server, ctx, b) -> SuggestionContext.suggest(
+                                                Arrays.stream(SchematicFormat.all()).map(SchematicFormat::id), b)))
                                         .executes(ctx -> export(ctx, randomSeed()))
-                                        .then(Commands.argument("seed", LongArgumentType.longArg())
-                                                .executes(ctx -> export(ctx, LongArgumentType.getLong(ctx, "seed"))))))));
+                                        .then(Commands.argument("seed", LongArgument.longArg())
+                                                .executes(ctx -> export(ctx, LongArgument.getLong(ctx, "seed"))))))));
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> presetArg() {
-        return Commands.argument("preset", StringArgumentType.word())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(Presets.all().stream().map(Presets.Preset::id), b));
+        return Commands.argument("preset", StringArgument.word())
+                .suggests(SuggestionProviders.serverOnly((server, ctx, b) -> SuggestionContext.suggest(Presets.all().stream().map(Presets.Preset::id), b)));
     }
 
     private static long randomSeed() {
@@ -76,7 +77,7 @@ final class CapellaCommands {
     }
 
     private static BuildingParams params(CommandContext<CommandSourceStack> ctx, long seed) {
-        String id = StringArgumentType.getString(ctx, "preset");
+        String id = StringArgument.getString(ctx, "preset");
         return Presets.exists(id) ? Presets.get(id).params(seed) : null;
     }
 
@@ -93,13 +94,13 @@ final class CapellaCommands {
 
     private static int export(CommandContext<CommandSourceStack> ctx, long seed) {
         BuildingParams p = params(ctx, seed);
-        SchematicFormat format = SchematicFormat.byId(StringArgumentType.getString(ctx, "format"));
+        SchematicFormat format = SchematicFormat.byId(StringArgument.getString(ctx, "format"));
         if (p == null || format == null) {
             ctx.getSource().sendFailure(Component.translatable(p == null ? "capella.msg.unknown_preset" : "capella.msg.unknown_format"));
             return 0;
         }
         CommandSourceStack src = ctx.getSource();
-        String name = StringArgumentType.getString(ctx, "preset") + "_" + p.seed();
+        String name = StringArgument.getString(ctx, "preset") + "_" + p.seed();
         int dataVersion = McBlocks.dataVersion();
         Generation.generate(p).whenComplete((building, error) -> {
             try {

@@ -9,6 +9,7 @@ import io.github.tjhgibbs.capella.mod.ExportPaths;
 import io.github.tjhgibbs.capella.mod.Generation;
 import io.github.tjhgibbs.capella.mod.McBlocks;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Checkbox;
@@ -135,9 +136,9 @@ final class SaveScreen extends Screen {
 
     private void updateState() {
         boolean edit = state == State.EDIT;
-        nameBox.visible = edit;
-        formatBoxes.forEach(b -> b.visible = edit);
-        saveButton.visible = state != State.SAVING;
+        nameBox.setVisible(edit);
+        formatBoxes.forEach(b -> b.setVisible(edit));
+        saveButton.setVisible(state != State.SAVING);
         saveButton.active = state == State.DONE || !ClientPrefs.formats.isEmpty();
         cancelButton.setMessage(Component.translatable(switch (state) {
             case EDIT -> "gui.cancel";
@@ -226,7 +227,7 @@ final class SaveScreen extends Screen {
             result = Component.translatable("capella.msg.failed", error);
         } else {
             result = buildings == 1 ? Component.translatable("capella.save.done_one") : Component.translatable("capella.save.done_many", buildings);
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.0f));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT), 1.0f, 0.25f));
             onSaved.accept(result);
         }
         updateState();
@@ -235,8 +236,8 @@ final class SaveScreen extends Screen {
     // ---- rendering ---------------------------------------------------------------------------------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
         int x = left(), w = panelW(), y = top();
         g.centeredText(font, title, width / 2, y, 0xFFFFFFFF);
         switch (state) {

@@ -99,7 +99,7 @@ final class ScrollColumn {
             if (e instanceof WidgetEntry we) {
                 we.widget().setX(x);
                 we.widget().setY(cy);
-                we.widget().visible = cy >= y && cy + we.widget().getHeight() <= y + h;
+                we.widget().setVisible(cy >= y && cy + we.widget().getHeight() <= y + h);
             }
             cy += e.height();
         }

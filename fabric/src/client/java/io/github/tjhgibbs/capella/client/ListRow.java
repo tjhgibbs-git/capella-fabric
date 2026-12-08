@@ -29,13 +29,13 @@ final class ListRow extends AbstractButton {
     }
 
     @Override
-    protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    protected void extractContents(GuiGraphicsExtractor g) {
         int x = getX(), y = getY(), w = getWidth(), h = getHeight();
         boolean sel = selected.getAsBoolean();
         if (sel) {
             g.fill(x, y, x + w, y + h, 0xFF000000);
             g.outline(x, y, w, h, 0xFFFFFFFF);
-        } else if (isHoveredOrFocused()) {
+        } else if (isHighlighted()) {
             g.fill(x, y, x + w, y + h, 0x40FFFFFF);
         }
         Font font = Minecraft.getInstance().font;
@@ -43,7 +43,7 @@ final class ListRow extends AbstractButton {
         if (font.width(text) > w - 8) {
             text = font.plainSubstrByWidth(text, w - 8 - font.width("…")) + "…";
         }
-        g.text(font, text, x + 4, y + (h - 8) / 2, sel || isHoveredOrFocused() ? 0xFFFFFFFF : 0xFFB8B8B8);
+        g.text(font, text, x + 4, y + (h - 8) / 2, sel || isHighlighted() ? 0xFFFFFFFF : 0xFFB8B8B8);
     }
 
     @Override

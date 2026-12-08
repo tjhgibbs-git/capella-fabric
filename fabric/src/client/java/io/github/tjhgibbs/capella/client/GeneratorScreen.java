@@ -10,6 +10,7 @@ import io.github.tjhgibbs.capella.mod.Generation;
 import io.github.tjhgibbs.capella.mod.PlaceBuildingPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -210,7 +211,7 @@ public final class GeneratorScreen extends Screen {
     private void toggleGroup(Params.Group g) {
         if (!ClientPrefs.collapsed.remove(g)) ClientPrefs.collapsed.add(g);
         ClientPrefs.save();
-        sound(SoundEvents.UI_BUTTON_CLICK.value(), ClientPrefs.collapsed.contains(g) ? 0.9f : 1.1f, 0.4f);
+        sound(SoundEvents.UI_BUTTON_CLICK, ClientPrefs.collapsed.contains(g) ? 0.9f : 1.1f, 0.4f);
         rememberScroll();
         rebuildWidgets();
     }
@@ -343,7 +344,7 @@ public final class GeneratorScreen extends Screen {
         if (clamped != ClientPrefs.yOffset) {
             ClientPrefs.yOffset = clamped;
             ClientPrefs.save();
-            sound(SoundEvents.UI_BUTTON_CLICK.value(), clamped == 0 ? 1.0f : clamped > 0 ? 1.15f : 0.85f, 0.4f);
+            sound(SoundEvents.UI_BUTTON_CLICK, clamped == 0 ? 1.0f : clamped > 0 ? 1.15f : 0.85f, 0.4f);
         }
         updateYOffset();
     }
@@ -373,8 +374,8 @@ public final class GeneratorScreen extends Screen {
 
     /** Shows the widgets for the current mode and refreshes labels that depend on state. */
     private void updateModeWidgets() {
-        viewButtons.forEach(b -> b.visible = !gridMode);
-        gridButtons.forEach(b -> b.visible = gridMode);
+        viewButtons.forEach(b -> b.setVisible(!gridMode));
+        gridButtons.forEach(b -> b.setVisible(gridMode));
         variationsButton.setMessage(Component.translatable(gridMode ? "capella.button.single" : "capella.button.variations"));
         int picked = gridMode ? grid.picked().size() : 0;
         saveButton.setMessage(picked > 0 ? Component.translatable("capella.button.save_picked", picked)
@@ -385,8 +386,12 @@ public final class GeneratorScreen extends Screen {
 
     // ---- actions -------------------------------------------------------------------------------
 
-    private static void sound(SoundEvent event, float pitch, float volume) {
+    private static void sound(Holder<SoundEvent> event, float pitch, float volume) {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+    }
+
+    private static void sound(SoundEvent event, float pitch, float volume) {
+        sound(Holder.direct(event), pitch, volume);
     }
 
     private void selectPreset(Presets.Preset p) {
@@ -537,7 +542,7 @@ public final class GeneratorScreen extends Screen {
         if (!canPlaceOnServer(mc)) {
             return;
         }
-        sound(SoundEvents.DEEPSLATE_BRICKS_PLACE, 0.7f, 1.0f);
+        sound(SoundEvents.DEEPSLATE_BRICKS.placeSound().orElseThrow(), 0.7f, 1.0f);
         ClientPlayNetworking.send(new PlaceBuildingPayload(params.encode(), buildTarget(mc), mc.player.getDirection().get2DDataValue()));
         onClose();
     }
@@ -649,7 +654,7 @@ public final class GeneratorScreen extends Screen {
     // ---- rendering & input -----------------------------------------------------------------------
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
         // Panels behind the lists, sky behind the building.
         g.fill(PAD - 1, bodyTop() - 1, PAD + leftW() + 1, bodyBottom() + 1, 0x80000000);
         g.fill(rightX() - 1, bodyTop() - 1, rightX() + rightW() + 1, bodyBottom() + 1, 0x80000000);
@@ -659,13 +664,13 @@ public final class GeneratorScreen extends Screen {
 
         g.text(font, Component.translatable("capella.label.settings"), rightX() + 3, bodyTop() + 2, 0xFFFFD866);
         if (gridMode) {
-            extractGrid(g, mouseX, mouseY);
+            extractGrid(g, g.mouseX(), g.mouseY());
         } else {
             extractSingle(g);
         }
         presets.extract(g, font);
         settings.extract(g, font);
-        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        super.extractRenderState(g);
 
         if (System.currentTimeMillis() < toastUntil) {
             int tw = font.width(toast) + 10;
@@ -756,7 +761,7 @@ public final class GeneratorScreen extends Screen {
                     VariationGrid.Tile t = tiles.get(i);
                     if (event.hasShiftDown() || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
                         t.picked = !t.picked;
-                        sound(SoundEvents.UI_BUTTON_CLICK.value(), t.picked ? 1.2f : 0.9f, 0.5f);
+                        sound(SoundEvents.UI_BUTTON_CLICK, t.picked ? 1.2f : 0.9f, 0.5f);
                         updateModeWidgets();
                     } else {
                         adopt(t);
