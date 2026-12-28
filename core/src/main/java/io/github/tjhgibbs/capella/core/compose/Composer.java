@@ -1,5 +1,8 @@
 package io.github.tjhgibbs.capella.core.compose;
 
+import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.small.Grid;
 import io.github.tjhgibbs.capella.core.BuildingGenerator;
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
@@ -7,6 +10,7 @@ import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,7 +38,12 @@ public final class Composer {
     public record Result(Cells cells, Map<Integer, PieceInfo> pieces, Map<Integer, LinkInfo> links) {
     }
 
-    public record Shape(BlockVolume volume, List<Socket> sockets) {
+    /**
+     * @param floors where the building steps with the land, each column's floor relative to placement level
+     *               ({@code Integer.MIN_VALUE} where it has none); null when level
+     * @param y      the level that puts it on that land
+     */
+    public record Shape(BlockVolume volume, List<Socket> sockets, int[] floors, int y) {
     }
 
     private record Built(String key, Object result, Ground ground) {
@@ -52,9 +61,35 @@ public final class Composer {
 
     public static Shape shape(String params, int turns) {
         return SHAPES.computeIfAbsent(turns + "|" + params, k -> {
-            BlockVolume v = BuildingGenerator.generate(io.github.tjhgibbs.capella.core.params.BuildingParams.decode(params), turns).volume();
-            return new Shape(v, Sockets.find(v));
+            BlockVolume v = BuildingGenerator.generate(BuildingParams.decode(params), turns).volume();
+            return new Shape(v, Sockets.find(v), null, 0);
         });
+    }
+
+    /** A grid of crossings fitted to the land under it. */
+    private static Shape stepped(Piece piece, Ground.Source source) {
+        BuildingParams params = piece.building();
+        BlockVolume flat = shape(piece.params, piece.turns).volume;
+        int ox = piece.x - flat.originX, oz = piece.z - flat.originZ;
+        Ground ground = source.sample(ox, oz, ox + flat.width - 1, oz + flat.length - 1);
+        Grid grid = new Grid(params);
+        int[] level = grid.levels((x, z) -> ground.y(piece.x + x, piece.z + z), piece.turns, 0), sorted = level.clone();
+        Arrays.sort(sorted);
+        int middle = sorted[sorted.length / 2];
+        for (int i = 0; i < level.length; i++) level[i] -= middle;
+        Shape s = SHAPES.computeIfAbsent(piece.turns + Arrays.toString(level) + piece.params, k -> {
+            BlockVolume v = BuildingGenerator.generate(params, piece.turns, level).volume();
+            int[] floors = new int[v.width * v.length];
+            for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
+                floors[z * v.width + x] = grid.floor(x - v.originX, z - v.originZ, piece.turns, level);
+            }
+            return new Shape(v, Sockets.find(v, floors), floors, 0);
+        });
+        return new Shape(s.volume, s.sockets, s.floors, middle);
+    }
+
+    private static boolean steps(Piece piece) {
+        return piece.fit == Piece.Fit.DRAPE && piece.type() == Params.BuildingType.CROSSING_GRID;
     }
 
     /** Forgets what was built, for when the land itself has been resampled. */
@@ -69,7 +104,7 @@ public final class Composer {
         List<Ground> grounds = new ArrayList<>();
         Cells all = new Cells();
         for (Piece piece : p.pieces) {
-            Shape shape = shape(piece.params, piece.turns);
+            Shape shape = steps(piece) ? stepped(piece, source) : shape(piece.params, piece.turns);
             Set<String> used = new TreeSet<>();
             for (Link k : p.links) {
                 for (Link.End e : new Link.End[]{k.a, k.b}) {
@@ -82,11 +117,11 @@ public final class Composer {
             Piece plain = piece.copy();
             plain.name = "";
             plain.locked = false;
-            String key = plain.toJson() + used;
+            String key = plain.toJson() + used + shape.y + (shape.floors == null ? "" : Arrays.hashCode(shape.floors));
             Built had = pieces.get(piece.id);
             if (had == null || !had.key.equals(key)) {
                 Ground[] seen = new Ground[1];
-                PieceBuilder.Result r = PieceBuilder.build(piece, shape.volume, shape.sockets, watch(source, seen), used);
+                PieceBuilder.Result r = PieceBuilder.build(piece, shape, watch(source, seen), used);
                 had = new Built(key, r, seen[0]);
                 pieces.put(piece.id, had);
             }

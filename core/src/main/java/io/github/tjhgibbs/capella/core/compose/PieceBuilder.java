@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.compose;
 
+import io.github.tjhgibbs.capella.core.detail.Floodlight;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.small.Style;
@@ -25,6 +26,8 @@ final class PieceBuilder {
     /** Exposed masonry shorter than this stays plain. */
     private static final int DRESSED = 6;
     private static final int STEPS_MAX = 28;
+    /** A cut this deep or deeper is faced with a wall rather than left as bare earth. */
+    static final int CUT_FACE = 3;
     /** Blocks along a draped wall that share a level. */
     private static final int SLICE = 4;
 
@@ -42,6 +45,8 @@ final class PieceBuilder {
     private final int[] low, high;
     private final boolean[] contact;
     private final boolean[] solidId;
+    /** Each column's own ground floor, relative to the building's; for buildings that step up a hill. */
+    private final int[] floors;
     private int[] shift;
     private int y;
     // The worked region: the building's box and room round it for earthworks.
@@ -49,7 +54,8 @@ final class PieceBuilder {
     private Ground ground;
     private int[] finished;
 
-    private PieceBuilder(Piece p, BlockVolume v, Ground.Source source) {
+    private PieceBuilder(Piece p, BlockVolume v, int[] floors, Ground.Source source) {
+        this.floors = floors;
         this.p = p;
         this.v = v;
         this.source = source;
@@ -66,7 +72,7 @@ final class PieceBuilder {
         solidId = new boolean[v.palette().size()];
         for (int i = 1; i < solidId.length; i++) {
             String s = v.palette().get(i);
-            solidId[i] = !StateIds.isAir(s) && !s.equals("minecraft:structure_void");
+            solidId[i] = !StateIds.isAir(s) && !s.equals("minecraft:structure_void") && !s.startsWith("minecraft:light[");
         }
         Arrays.fill(low, Integer.MAX_VALUE);
         Arrays.fill(high, -1);
@@ -76,14 +82,15 @@ final class PieceBuilder {
             low[i] = Math.min(low[i], yy);
             high[i] = yy;
         }
-        for (int i = 0; i < n; i++) contact[i] = low[i] <= v.originY;
+        for (int i = 0; i < n; i++) contact[i] = floors == null ? low[i] <= v.originY : floors[i] != Integer.MIN_VALUE && low[i] <= v.originY + floors[i];
     }
 
-    static Result build(Piece p, BlockVolume v, List<Socket> local, Ground.Source source, Set<String> linked) {
-        return new PieceBuilder(p, v, source).run(local, linked);
+    static Result build(Piece p, Composer.Shape shape, Ground.Source source, Set<String> linked) {
+        return new PieceBuilder(p, shape.volume(), shape.floors(), source).run(shape, linked);
     }
 
-    private Result run(List<Socket> local, Set<String> linked) {
+    private Result run(Composer.Shape shape, Set<String> linked) {
+        List<Socket> local = shape.sockets();
         int margin = p.fit == Piece.Fit.TERRACE ? p.margin : 1;
         int room = p.fit == Piece.Fit.FLOAT ? 1 : margin + (p.fit == Piece.Fit.TERRACE ? BANK : 0) + 3;
         int steps = p.steps && p.fit != Piece.Fit.FLOAT ? STEPS_MAX : 0;
@@ -97,7 +104,7 @@ final class PieceBuilder {
 
         boolean drape = p.fit == Piece.Fit.DRAPE && Piece.isWall(p.type());
         y = p.y;
-        if (p.autoY) y = level(drape) + 1 + p.lift;
+        if (p.autoY) y = (floors != null ? shape.y() : level(drape) + 1) + p.lift;
         shift = new int[v.width * v.length];
         if (drape) drape();
 
@@ -107,7 +114,7 @@ final class PieceBuilder {
         for (Socket s : local) sockets.add(s.at(p.x, y + shiftAt(s.x() + v.originX, s.z() + v.originZ), p.z));
         if (steps > 0) {
             for (Socket s : sockets) {
-                if (s.kind() == Socket.Kind.DOOR && Math.abs(s.y() - y) <= 1 && !linked.contains(s.id())) approach(s);
+                if (s.kind() == Socket.Kind.DOOR && Math.abs(s.y() - y - floorAt(s.x() - ox, s.z() - oz)) <= 1 && !linked.contains(s.id())) approach(s);
             }
         }
         int lift = 0, drop = 0;
@@ -121,6 +128,12 @@ final class PieceBuilder {
 
     private int shiftAt(int x, int z) {
         return shift[Math.clamp(z, 0, v.length - 1) * v.width + Math.clamp(x, 0, v.width - 1)];
+    }
+
+    private int floorAt(int x, int z) {
+        if (floors == null) return 0;
+        int f = floors[Math.clamp(z, 0, v.length - 1) * v.width + Math.clamp(x, 0, v.width - 1)];
+        return f == Integer.MIN_VALUE ? 0 : f;
     }
 
     /** The level the ground asks for: high in the footprint for a foundation (it stands proud), nearer the middle for a yard. */
@@ -208,19 +221,26 @@ final class PieceBuilder {
         boolean[] enclosed = new boolean[v.width * v.length];
         int voidId = v.palette().indexOf("minecraft:structure_void");
         for (int yy = 0; yy < v.height; yy++) {
-            if (yy >= v.originY) enclosed(yy, enclosed);
+            if (yy >= v.originY || floors != null) enclosed(yy, enclosed);
             for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
                 int id = v.idAt(x, yy, z), i = z * v.width + x;
                 if (id == voidId && voidId > 0) continue;
                 int wy = y - v.originY + yy + shift[i];
                 if (id != 0) {
-                    out.put(ox + x, wy, oz + z, solidId[id] ? ids[id] : StateIds.AIR, solidId[id] ? body : room);
-                } else if (yy >= v.originY && high[i] >= 0) {
+                    out.put(ox + x, wy, oz + z, ids[id] != 0 ? ids[id] : StateIds.AIR, solidId[id] ? body : lit(id) ? Layer.LINK_AIR : room);
+                } else if (floors != null && floors[i] == Integer.MIN_VALUE) {
+                    // A court: the hillside is left alone.
+                } else if (yy >= v.originY + (floors == null ? 0 : floors[i]) && high[i] >= 0) {
                     out.put(ox + x, wy, oz + z, StateIds.AIR, yy < high[i] && enclosed[i] ? room : Layer.CUT);
                 }
             }
         }
         if (p.fit == Piece.Fit.DRAPE) walkSteps(body);
+    }
+
+    /** A lamp nobody can see gives way to anything built where it is. */
+    private boolean lit(int id) {
+        return v.palette().get(id).startsWith("minecraft:light[");
     }
 
     private void walkSteps(int body) {
@@ -290,7 +310,7 @@ final class PieceBuilder {
 
     /** Finished floor level (top solid block) that the ground round a contact column is made to meet. */
     private int datum(int rx, int rz) {
-        return y - 1 + shiftAt(rx + rx0 - ox, rz + rz0 - oz);
+        return y - 1 + shiftAt(rx + rx0 - ox, rz + rz0 - oz) + floorAt(rx + rx0 - ox, rz + rz0 - oz);
     }
 
     private record Node(double d, int x, int z, int sx, int sz) {
@@ -389,6 +409,64 @@ final class PieceBuilder {
             }
         }
         if (p.base != Piece.Base.PLAIN) dress(mass, massTop);
+        holdBack();
+        light(mass, massTop);
+    }
+
+    /** Faces every cut into the hill with masonry, as high as the land behind it, with a coping and piers where there is room. */
+    private void holdBack() {
+        boolean[] cut = new boolean[rw * rl];
+        for (int i = 0; i < cut.length; i++) cut[i] = finished[i] < ground.y(rx0 + i % rw, rz0 + i / rw);
+        for (int rz = 1; rz < rl - 1; rz++) for (int rx = 1; rx < rw - 1; rx++) {
+            int i = rz * rw + rx, top = finished[i], low = top;
+            if (contactAt(rx, rz)) continue;
+            for (int az = -1; az <= 1; az++) for (int ax = -1; ax <= 1; ax++) {
+                int o = i + az * rw + ax;
+                if (cut[o]) low = Math.min(low, finished[o]);
+            }
+            if (top - low < CUT_FACE) continue;
+            int x = rx0 + rx, z = rz0 + rz;
+            for (int yy = low; yy <= top; yy++) {
+                out.put(x, yy, z, (yy == top ? style.trim : yy <= low + 1 ? style.plinth : style.wall).block(seed, x, yy, z, 0), Layer.MASONRY);
+            }
+            if (ground.top(x, z) <= top) out.put(x, top + 1, z, slab(style.trim.slab(seed, x, top + 1, z, 0)), Layer.MASONRY);
+            if (p.base == Piece.Base.PLAIN || top - low < DRESSED) continue;
+            for (int[] d : Sockets.DIRS) {
+                int fx = rx + d[0], fz = rz + d[1], o = fz * rw + fx;
+                // A pier needs a yard to stand in, not the gap beside a wall.
+                if (!cut[o] || finished[o] > low + 1 || Math.floorMod(d[0] != 0 ? z : x, 6) != 0) continue;
+                boolean room = true;
+                for (int k = 1; k <= 3 && room; k++) {
+                    int nx = Math.clamp(rx + d[0] * k, 0, rw - 1), nz = Math.clamp(rz + d[1] * k, 0, rl - 1);
+                    room = !contactAt(nx, nz) && finished[nz * rw + nx] <= low + 1;
+                }
+                if (!room) continue;
+                int wx = x + d[0], wz = z + d[1];
+                for (int yy = finished[o] + 1; yy < top - 1; yy++) out.put(wx, yy, wz, style.wall.block(seed, wx, yy, wz, 0), Layer.MASONRY);
+                out.put(wx, top - 1, wz, stair(style.trim.stairs(seed, wx, top - 1, wz, 0), toward(-d[0], -d[1])), Layer.MASONRY);
+            }
+        }
+    }
+
+    /** Lamps along the foot of tall masonry and up it, when the building is lit outside. */
+    private void light(boolean[] mass, int[] top) {
+        Params.Floodlights kind = p.building().get(Params.FLOODLIGHTS);
+        String lamp = Floodlight.state(kind);
+        if (lamp == null) return;
+        List<int[]> put = new ArrayList<>();
+        for (int[] d : Sockets.DIRS) for (int rz = 1; rz < rl - 1; rz++) for (int rx = 1; rx < rw - 1; rx++) {
+            if (!face(mass, top, rx, rz, d[0], d[1])) continue;
+            // Clear of the buttresses.
+            int x = rx0 + rx + d[0], z = rz0 + rz + d[1], land = ground.y(x, z);
+            boolean near = false;
+            for (int[] o : put) near |= Math.abs(o[0] - x) + Math.abs(o[1] - z) < Floodlight.APART;
+            if (near || out.get(x, land + 1, z) > StateIds.AIR) continue;
+            put.add(new int[]{x, z});
+            for (int yy = land + 1; yy < top[rz * rw + rx] - 3; yy += Floodlight.STOREY) {
+                if (out.get(x, yy, z) <= StateIds.AIR) out.put(x, yy, z, lamp, Layer.LINK_AIR);
+                if (kind == Params.Floodlights.LANTERNS) break;
+            }
+        }
     }
 
     /** Finished heights with the banks in: a level or two at a time from the yard, and never a sheer step in raw earth. */
@@ -582,6 +660,12 @@ final class PieceBuilder {
         if (!met) {
             if (clearFrom > 1) notes.add("door:" + s.id());
             return;
+        }
+        for (int[] f : flight) for (int c = -half - 1; c <= half + 1; c += 2 * half + 2) {
+            // A flight that goes up through a bank is walled on both sides like any other cut.
+            int x = s.x() + s.dx() * f[0] + (s.dz() != 0 ? c : 0), z = s.z() + s.dz() * f[0] + (s.dx() != 0 ? c : 0), land = finishedAt(x, z);
+            if (land - f[1] < CUT_FACE || contactAt(x - rx0, z - rz0)) continue;
+            for (int yy = f[1]; yy <= land; yy++) out.put(x, yy, z, (yy == land ? style.trim : style.wall).block(seed, x, yy, z, 0), Layer.MASONRY);
         }
         for (int[] f : flight) {
             for (int c = -half; c <= half; c++) {

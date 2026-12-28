@@ -1,5 +1,7 @@
 package io.github.tjhgibbs.capella.core.compose;
 
+import io.github.tjhgibbs.capella.core.params.Params.Floodlights;
+import io.github.tjhgibbs.capella.core.params.Params.Roofing;
 import io.github.tjhgibbs.capella.core.params.Params.Stone;
 import io.github.tjhgibbs.capella.core.util.Json;
 
@@ -108,6 +110,8 @@ public final class Link {
     public int height = 10;
     public Stone stone = Stone.LIMESTONE;
     public boolean crenellated;
+    public Roofing roofing = Roofing.MATCH;
+    public Floodlights lights = Floodlights.NONE;
     public long seed = 1;
 
     public Link copy() {
@@ -117,6 +121,7 @@ public final class Link {
     public String toJson() {
         return new JsonOut().put("id", id).put("kind", kind.name()).raw("a", a.toJson()).raw("b", b.toJson())
                 .put("width", width).put("height", height).put("stone", stone.name()).put("crenellated", crenellated)
+                .put("roofing", roofing.name()).put("lights", lights.name())
                 .put("seed", seed).toString();
     }
 
@@ -134,6 +139,8 @@ public final class Link {
         k.height = Math.clamp(JsonOut.integer(o, "height", 10), 4, 40);
         k.stone = JsonOut.choice(o, "stone", Stone.class, Stone.LIMESTONE);
         k.crenellated = JsonOut.bool(o, "crenellated", false);
+        k.roofing = JsonOut.choice(o, "roofing", Roofing.class, Roofing.MATCH);
+        k.lights = JsonOut.choice(o, "lights", Floodlights.class, Floodlights.NONE);
         k.seed = JsonOut.integer(o, "seed", 1);
         return k;
     }

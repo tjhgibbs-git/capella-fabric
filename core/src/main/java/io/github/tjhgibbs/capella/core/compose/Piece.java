@@ -18,7 +18,7 @@ public final class Piece {
         TERRACE,
         /** Carry the walls down to the land; dig only where the hill is in the way. */
         FOUNDATION,
-        /** Step along the slope. Walls only. */
+        /** Step along the slope. Walls, and buildings laid out as a grid of crossings. */
         DRAPE
     }
 
@@ -65,6 +65,11 @@ public final class Piece {
         return building().get(Params.TYPE);
     }
 
+    /** Whether {@link Fit#DRAPE} means anything for a type. */
+    public static boolean drapes(Params.BuildingType t) {
+        return isWall(t) || t == Params.BuildingType.CROSSING_GRID;
+    }
+
     static boolean isWall(Params.BuildingType t) {
         return t.group == Params.Group.WALLS;
     }
@@ -106,6 +111,13 @@ public final class Piece {
                 base = Base.PLAIN;
             }
             case CATHEDRALS, ABBEYS -> margin = 5;
+            case PARTS -> {
+                margin = 4;
+                if (t == Params.BuildingType.CROSSING_GRID) {
+                    fit = Fit.DRAPE;
+                    base = Base.BUTTRESSED;
+                }
+            }
             default -> margin = 3;
         }
     }

@@ -316,6 +316,8 @@ public final class ComposeServer {
                 s.composing = false;
                 if (SITES.get(s.project.id) != s) return;
                 if (failed != null) {
+                    // Never drop the record of land that has not been put back.
+                    s.deleting = false;
                     CapellaMod.LOG.error("Could not work out project {}", s.project.name, failed);
                     for (ServerPlayer v : viewers(s)) say(v, "error", "failed");
                 } else if (s.revision == revision) s.setTarget(done);
@@ -327,7 +329,14 @@ public final class ComposeServer {
 
     private static void tick(MinecraftServer server) {
         for (ComposeSite s : List.copyOf(SITES.values())) {
-            if (!s.working()) continue;
+            if (!s.working()) {
+                // Nothing was standing, so there is nothing to put back.
+                if (s.deleting && !s.composing) {
+                    s.deleteFiles();
+                    close(s);
+                }
+                continue;
+            }
             boolean done = s.work();
             if (done) {
                 if (s.deleting && !s.composing) {

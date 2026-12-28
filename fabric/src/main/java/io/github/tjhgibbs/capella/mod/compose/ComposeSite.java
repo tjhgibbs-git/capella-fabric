@@ -129,11 +129,11 @@ final class ComposeSite {
             int y = Math.max(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), tops[(z & 15) << 4 | x & 15]), plant = min;
             for (; y > min; y--) {
                 BlockState s = original(chunk, p.set(x, y, z));
-                if (s.isAir()) continue;
+                if (s.isAir() || s.is(Blocks.BARRIER) || s.is(Blocks.LIGHT)) continue;
                 boolean log = s.is(BlockTags.LOGS), leaves = s.is(BlockTags.LEAVES);
                 if (log || leaves) g.trees.put(Ground.cell(x, y, z), log ? Ground.LOG : Ground.LEAVES);
                 boolean fluid = !s.getFluidState().isEmpty() && s.getBlock() == s.getFluidState().createLegacyBlock().getBlock();
-                boolean ground = !log && !leaves && !fluid && !s.canBeReplaced() && s.isSolid() && !s.is(Blocks.SNOW) && !s.is(Blocks.MUSHROOM_STEM)
+                boolean ground = !log && !leaves && !fluid && !s.canBeReplaced() && s.isSolid() && !s.is(Blocks.SNOW) && !s.is(Blocks.BARRIER) && !s.is(Blocks.MUSHROOM_STEM)
                         && !s.is(Blocks.RED_MUSHROOM_BLOCK) && !s.is(Blocks.BROWN_MUSHROOM_BLOCK) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO);
                 if (ground) break;
                 if (!fluid) plant = Math.max(plant, y);

@@ -28,13 +28,18 @@ public final class Sockets {
 
     /** Sockets relative to the building's placement point. */
     public static List<Socket> find(BlockVolume v) {
+        return find(v, null);
+    }
+
+    /** @param floors the ground floor of each column relative to the building's own; null if it is level */
+    static List<Socket> find(BlockVolume v, int[] floors) {
         // 0 passable, 1 solid, 2 door, 3 fixture: stands in the way but is not a floor.
         byte[] kinds = new byte[v.palette().size()];
         for (int i = 0; i < kinds.length; i++) kinds[i] = kind(v.palette().get(i));
         byte[] grid = new byte[v.data().length];
         for (int i = 0; i < grid.length; i++) grid[i] = kinds[v.data()[i]];
         List<Socket> out = new ArrayList<>();
-        for (int d = 0; d < 4; d++) out.addAll(side(v, grid, d));
+        for (int d = 0; d < 4; d++) out.addAll(side(v, grid, d, floors));
         return out;
     }
 
@@ -44,7 +49,7 @@ public final class Sockets {
         String n = b < 0 ? state : state.substring(0, b);
         if (n.endsWith("_door")) return 2;
         if (n.endsWith("carpet") || n.endsWith("_button") || n.endsWith("torch") || n.endsWith("pressure_plate")
-                || n.endsWith("candle") || n.endsWith("ladder") || n.endsWith("_chain") || n.endsWith("vine") || n.endsWith("_banner")) return 0;
+                || n.endsWith("candle") || n.endsWith("ladder") || n.endsWith("_chain") || n.equals("minecraft:light") || n.endsWith("vine") || n.endsWith("_banner")) return 0;
         if (n.endsWith("lantern") || n.endsWith("_fence") || n.endsWith("_wall") || n.endsWith("_pane") || n.endsWith("bars")
                 || n.endsWith("trapdoor") || n.endsWith("_bed") || n.endsWith("_stairs")) return 3;
         return 1;
@@ -53,16 +58,18 @@ public final class Sockets {
     private record Hit(int across, int face, int depth, Socket.Kind kind) {
     }
 
-    private static List<Socket> side(BlockVolume v, byte[] g, int d) {
+    private static List<Socket> side(BlockVolume v, byte[] g, int d, int[] floors) {
         int dx = DIRS[d][0], dz = DIRS[d][1];
         boolean alongX = dx != 0;
         int span = alongX ? v.length : v.width, reach = alongX ? v.width : v.length;
         List<Socket> found = new ArrayList<>();
-        for (int y = Math.max(1, v.originY - 1); y < v.height - 1; y++) {
+        int lowest = 0;
+        if (floors != null) for (int f : floors) if (f != Integer.MIN_VALUE) lowest = Math.min(lowest, f);
+        for (int y = Math.max(1, v.originY + lowest - 1); y < v.height - 1; y++) {
             List<Hit> run = new ArrayList<>();
             List<List<Hit>> runs = new ArrayList<>();
             for (int c = 0; c <= span; c++) {
-                Hit h = c == span ? null : probe(v, g, dx, dz, c, y, reach);
+                Hit h = c == span ? null : probe(v, g, dx, dz, c, y, reach, floors);
                 boolean joins = h != null && !run.isEmpty() && Math.abs(run.get(run.size() - 1).face - h.face) <= 1
                         && run.get(run.size() - 1).kind == h.kind;
                 if (!joins && !run.isEmpty()) {
@@ -115,7 +122,7 @@ public final class Sockets {
     }
 
     /** Walks in from outside along column {@code c} at feet level {@code y}. */
-    private static Hit probe(BlockVolume v, byte[] g, int dx, int dz, int c, int y, int reach) {
+    private static Hit probe(BlockVolume v, byte[] g, int dx, int dz, int c, int y, int reach, int[] floors) {
         int face = -1, walls = 0;
         boolean door = false;
         for (int i = 0; i < reach; i++) {
@@ -140,10 +147,14 @@ public final class Sockets {
                 return null;
             }
             for (int up = y + 2; up < v.height && sky; up++) sky = at(v, g, dx, dz, c, up, i + 1) == 0;
-            int depth = i - face;
-            if (walls == 0 && (door || !sky || y > v.originY)) {
+            int depth = i - face, own = v.originY;
+            if (floors != null) {
+                int x = dx > 0 ? v.width - 1 - i : dx < 0 ? i : c, z = dz > 0 ? v.length - 1 - i : dz < 0 ? i : c;
+                own += Math.max(-v.originY, floors[z * v.width + x]);
+            }
+            if (walls == 0 && (door || !sky || y > own)) {
                 // High up, a way out is an open arch or a deck's edge rather than somewhere people come in.
-                return new Hit(c, face, 0, y <= v.originY + 1 && !sky || door ? Socket.Kind.DOOR : sky ? Socket.Kind.DECK : Socket.Kind.FLOOR);
+                return new Hit(c, face, 0, y <= own + 1 && !sky || door ? Socket.Kind.DOOR : sky ? Socket.Kind.DECK : Socket.Kind.FLOOR);
             }
             // Open paving at ground level leads nowhere in particular.
             if (walls == 0) return null;

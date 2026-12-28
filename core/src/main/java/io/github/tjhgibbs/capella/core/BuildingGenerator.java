@@ -64,6 +64,12 @@ public final class BuildingGenerator {
      *              see {@link #turnsFacing}
      */
     public static GeneratedBuilding generate(BuildingParams params, int turns) {
+        return generate(params, turns, null);
+    }
+
+    /** @param levels the floor level of each crossing of a grid (see {@link io.github.tjhgibbs.capella.core.small.Grid}); null when level */
+    public static GeneratedBuilding generate(BuildingParams params, int turns, int[] levels) {
+        if (params.get(Params.TYPE).group == Params.Group.PARTS) return generatePart(params, turns, levels);
         if (params.get(Params.TYPE).group == Params.Group.HOUSES) {
             long start = System.nanoTime();
             Volume volume = Houses.build(params, turns);
@@ -130,6 +136,16 @@ public final class BuildingGenerator {
     private static GeneratedBuilding generateFortification(BuildingParams params, int turns) {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Fortification.build(params, turns);
+        Finish.apply(volume, params);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private static GeneratedBuilding generatePart(BuildingParams params, int turns, int[] levels) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Masses.build(params, turns, levels);
         Finish.apply(volume, params);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
@@ -274,8 +290,14 @@ public final class BuildingGenerator {
         if (count == Params.Transepts.NONE) return;
         int first = 1 + (int) Math.round(atShare * plan.naveBays);
         plan.transepts.add(new PlanParams.TranseptParams(first, arms));
-        if (count == Params.Transepts.TWO) {
-            plan.transepts.add(new PlanParams.TranseptParams((first + plan.naveBays + 1) / 2, Math.max(1, arms - 1)));
+        // The rest share out the bays east of the first; one that would land on another is dropped.
+        int more = count.ordinal() - 1, last = first;
+        for (int k = 1; k <= more; k++) {
+            int at = first + (int) Math.round(k * (plan.naveBays + 1 - first) / (more + 1.0));
+            if (more == 1) at = (first + plan.naveBays + 1) / 2;
+            if (more > 1 && at <= last + 1) continue;
+            plan.transepts.add(new PlanParams.TranseptParams(at, Math.max(1, arms - 1)));
+            last = at;
         }
         plan.constrainTransepts();
     }

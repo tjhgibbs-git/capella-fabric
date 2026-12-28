@@ -3,6 +3,10 @@ package io.github.tjhgibbs.capella.core.detail;
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.geom.Dir;
+import io.github.tjhgibbs.capella.core.palette.Material;
+import io.github.tjhgibbs.capella.core.palette.MaterialRole;
+import io.github.tjhgibbs.capella.core.palette.Palette;
+import io.github.tjhgibbs.capella.core.palette.Palettes;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.Lighting;
@@ -11,8 +15,10 @@ import io.github.tjhgibbs.capella.core.raster.RasterPass;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 import io.github.tjhgibbs.capella.core.small.Style;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The last word on a finished volume's light sources ({@link Params#LIGHTING}) and, on towers and
@@ -30,7 +36,44 @@ public final class Finish {
     /** @return whether any block changed */
     public static boolean apply(Volume v, BuildingParams p) {
         // Before the lights: a hearth becomes candles, which the lighting setting then dims.
-        return decorative(v, p) | lightsAndWindows(v, p);
+        boolean changed = decorative(v, p) | lightsAndWindows(v, p);
+        if (Params.applies(Params.ROOFING, p.get(Params.TYPE))) changed |= roofs(v, p) | Floodlight.apply(v, p.get(Params.FLOODLIGHTS));
+        return changed;
+    }
+
+    /** Lays another covering wherever the stone's own roofing is, unless its walls are built of the same thing. */
+    private static boolean roofs(Volume v, BuildingParams p) {
+        Style.Mix[] to = Style.roofing(p.get(Params.ROOFING));
+        if (to == null) return false;
+        Style s = Style.of(p.get(Params.STONE));
+        Set<String> roof = Style.names(s.roof), ridge = Style.names(s.ridge), keep = Style.names(s.wall, s.trim, s.plinth, s.floorField, s.floorAccent);
+        if (p.get(Params.TYPE).group == Params.Group.CATHEDRALS || p.get(Params.TYPE).group == Params.Group.ABBEYS) {
+            Palette own = Palettes.get(p.get(Params.STONE).paletteId);
+            for (Material m : own.roles.get(MaterialRole.ROOF).materials) roof.addAll(m.forms.values());
+            for (MaterialRole r : new MaterialRole[]{MaterialRole.MASONRY_MAIN, MaterialRole.MASONRY_TRIM, MaterialRole.MASONRY_FINE, MaterialRole.RIB}) {
+                if (own.roles.containsKey(r)) for (Material m : own.roles.get(r).materials) keep.addAll(m.forms.values());
+            }
+        }
+        int n = v.paletteSize();
+        byte[] kind = new byte[n];
+        boolean any = false;
+        for (int id = 1; id < n; id++) {
+            String name = v.stateOfId(id).name;
+            kind[id] = (byte) (keep.contains(name) ? 0 : roof.contains(name) ? 1 : ridge.contains(name) ? 2 : 0);
+            any |= kind[id] != 0;
+        }
+        if (!any) return false;
+        Map<String, Integer> ids = new HashMap<>();
+        for (int y = v.minY; y < v.minY + v.sizeY; y++)
+            for (int z = v.minZ; z < v.minZ + v.sizeZ; z++)
+                for (int x = v.minX; x < v.minX + v.sizeX; x++) {
+                    int id = v.idAt(x, y, z);
+                    if (id >= n || kind[id] == 0) continue;
+                    BlockState old = v.stateOfId(id);
+                    String name = to[kind[id] - 1].like(old.name, p.seed(), x, y, z);
+                    v.setId(x, y, z, ids.computeIfAbsent(name + id, k -> v.intern(new BlockState(name, old.props))), v.passAt(x, y, z));
+                }
+        return true;
     }
 
     /**

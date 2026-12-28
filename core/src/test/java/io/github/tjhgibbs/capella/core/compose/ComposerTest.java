@@ -290,4 +290,32 @@ class ComposerTest {
             }
         }
     }
+
+    /** Where a hill is cut away, what is left of it is faced with masonry, not left as a cliff of bare earth. */
+    @Test
+    void cutsAreHeldBackByAWall() {
+        for (String on : new String[]{"cliff", "ridge", "rough", "mesa"}) for (String preset : new String[]{"parish", "squarekeep", "greathall"}) {
+            for (Piece.Fit fit : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION}) for (int lift : new int[]{0, -12}) {
+                IntBinaryOperator land = LANDS.get(on);
+                Project p = new Project();
+                Piece q = piece(p, preset, 0, 0, 0);
+                q.fit = fit;
+                q.lift = lift;
+                Cells cells = new Composer().compose(p, Ground.of(land)).cells();
+                int[] raw = {0, 0};
+                cells.forEach((x, y, z, id) -> {
+                    if (id != StateIds.AIR || y > land.applyAsInt(x, z)) return;
+                    for (int[] d : Sockets.DIRS) {
+                        int nx = x + d[0], nz = z + d[1], top = land.applyAsInt(nx, nz);
+                        // Bare for four blocks together: more than a step in a bank.
+                        boolean bare = y + 3 <= top;
+                        for (int k = 0; k < 4 && bare; k++) bare = cells.get(nx, y + k, nz) == 0 && cells.get(x, y + k, z) == StateIds.AIR;
+                        if (bare) raw[0]++;
+                    }
+                    raw[1]++;
+                });
+                assertTrue(raw[0] <= 4, preset + " on " + on + " " + fit + " lift " + lift + ": " + raw[0] + " bare of " + raw[1] + " dug");
+            }
+        }
+    }
 }

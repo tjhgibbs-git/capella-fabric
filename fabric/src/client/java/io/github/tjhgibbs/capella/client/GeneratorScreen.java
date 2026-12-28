@@ -193,7 +193,9 @@ public final class GeneratorScreen extends Screen {
         // One foldable collection per group: churches, abbey churches, cathedrals, towers, walls.
         Map<Params.Group, List<Presets.Preset>> byGroup = new EnumMap<>(Params.Group.class);
         for (Presets.Preset p : Presets.all()) {
-            byGroup.computeIfAbsent(p.params(1).get(Params.TYPE).group, g -> new ArrayList<>()).add(p);
+            Params.Group g = p.params(1).get(Params.TYPE).group;
+            // Parts are for joining up, which only compose mode does.
+            if (g != Params.Group.PARTS) byGroup.computeIfAbsent(g, k -> new ArrayList<>()).add(p);
         }
         for (Map.Entry<Params.Group, List<Presets.Preset>> e : byGroup.entrySet()) {
             Params.Group g = e.getKey();

@@ -1,5 +1,7 @@
 package io.github.tjhgibbs.capella.core.compose;
 
+import io.github.tjhgibbs.capella.core.detail.Floodlight;
+import io.github.tjhgibbs.capella.core.params.Params.Floodlights;
 import io.github.tjhgibbs.capella.core.small.Style;
 
 import java.util.List;
@@ -53,7 +55,7 @@ final class LinkBuilder {
         this.k = k;
         this.a = a;
         this.b = b;
-        style = Style.of(k.stone);
+        style = Style.of(k.stone).withRoof(k.roofing);
         seed = k.seed;
         double dx = b.ox() - a.ox(), dz = b.oz() - a.oz();
         length = Math.hypot(dx, dz);
@@ -107,10 +109,14 @@ final class LinkBuilder {
             else if (k.kind == Link.Kind.STEPS) steps(x, z, t, c);
             else if (k.kind.timber()) timber(x, z, t, c);
             else bridge(x, z, t, c);
+            if (t < 0 || t > length) continue;
+            if (k.kind == Link.Kind.STEPS) cutting(x, z, c, stepAt(t));
+            else if (k.kind != Link.Kind.WALL && !k.kind.timber()) cutting(x, z, c, (int) Math.floor(level(t)) - 1);
         }
         if (k.kind == Link.Kind.GALLERY) roof(x0, z0, x1, z1);
         doorway(a);
         doorway(b);
+        lights();
         int low = Math.min(a.y, b.y) - 1, high = Math.max(a.y, b.y) + (k.kind == Link.Kind.GALLERY ? 9 : 3);
         return new Result(out, "", (int) Math.round(length), rise, new int[]{x0 + 3, low, z0 + 3}, new int[]{x1 - 3, high, z1 - 3});
     }
@@ -159,6 +165,29 @@ final class LinkBuilder {
 
     private void column(Style.Mix mix, int x, int from, int to, int z) {
         for (int y = from; y <= to; y++) stone(mix, x, y, z);
+    }
+
+    /**
+     * Where a way is dug through land: masonry down both sides of the cutting, and a vault over it where the
+     * hill closes above. {@code foot} is the block walked on.
+     */
+    private void cutting(int x, int z, double c, int foot) {
+        int land = ground.y(x, z);
+        if (land - foot < PieceBuilder.CUT_FACE) return;
+        boolean tunnel = land > foot + 6;
+        if (within(c)) {
+            if (tunnel) {
+                int crown = foot + 5 - (Math.abs(c) > half - 1 ? 1 : 0);
+                for (int y = foot + 4; y < crown; y++) out.put(x, y, z, StateIds.AIR, Layer.LINK_AIR);
+                out.put(x, crown, z, style.trim.block(seed, x, crown, z, 0), Layer.MASONRY);
+            } else for (int y = foot + 4; y <= land + 1; y++) out.put(x, y, z, StateIds.AIR, Layer.LINK_AIR);
+        } else if (Math.abs(c) <= Math.max(half + thick / 2, thick * 1.55) + thick) {
+            int top = tunnel ? foot + 5 : land;
+            for (int y = foot; y <= top; y++) out.put(x, y, z, (y == top ? style.trim : style.wall).block(seed, x, y, z, 0), Layer.MASONRY);
+            if (!tunnel && ground.top(x, z) <= land) {
+                out.put(x, land + 1, z, style.trim.slab(seed, x, land + 1, z, 0) + "[type=bottom,waterlogged=false]", Layer.MASONRY);
+            }
+        }
     }
 
     private boolean edge(double c) {
@@ -228,6 +257,31 @@ final class LinkBuilder {
         else if (k.kind == Link.Kind.GALLERY && Math.abs(c) < 0.5 && !pierAtMiddle(t)) {
             out.put(x, full + 5, z, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.LINK);
             out.put(x, full + 6, z, style.timberLog + "[axis=" + (Math.abs(ux) > Math.abs(uz) ? "z" : "x") + "]", Layer.LINK);
+        }
+    }
+
+    /** Lamps at the foot of every pier and up its height, both sides, and one hung in the dark of each arch. */
+    private void lights() {
+        String lamp = Floodlight.state(k.lights);
+        if (lamp == null || pierAt.length < 2) return;
+        for (int i = 0; i < pierAt.length; i++) {
+            double t = Math.clamp(pierAt[i], 3, Math.max(3, length - 3));
+            for (int side = -1; side <= 1; side += 2) {
+                double c = side * (half + (k.kind == Link.Kind.WALL ? 1.5 : 2.5));
+                int x = (int) Math.round(a.ox() + ux * t - uz * c), z = (int) Math.round(a.oz() + uz * t + ux * c);
+                int land = ground.y(x, z), top = (int) level(t) - 5;
+                for (int y = land + 1; y <= Math.max(land + 1, top); y += Floodlight.STOREY) {
+                    // Only the foot has anything for a lantern to stand on.
+                    if (y > land + 1 && k.lights == Floodlights.LANTERNS) break;
+                    if (out.get(x, y, z) == 0 && y < level(t) + 1) out.put(x, y, z, lamp, Layer.LINK_AIR);
+                }
+            }
+        }
+        if (k.lights != Floodlights.HIDDEN || k.kind == Link.Kind.WALL) return;
+        for (int i = 0; i + 1 < pierAt.length; i++) {
+            double t = (pierAt[i] + pierAt[i + 1]) / 2, r = (pierAt[1] - pierAt[0]) / 2 - pierHalf;
+            int x = (int) Math.round(a.ox() + ux * t), z = (int) Math.round(a.oz() + uz * t), y = (int) level(t) - 5 - (int) (r * 0.6);
+            if (y > ground.y(x, z) && out.get(x, y, z) == 0) out.put(x, y, z, lamp, Layer.LINK_AIR);
         }
     }
 

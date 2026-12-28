@@ -464,7 +464,7 @@ public final class ComposeScreen extends Screen {
         two(right, w, button("lock", () -> lock(true)), button("delete", this::delete));
         right.header(tr("ground"));
         boolean wall = piece.type().wall();
-        Piece.Fit[] fits = wall ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
+        Piece.Fit[] fits = Piece.drapes(piece.type()) ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
         row(right, cycle("fit", piece.fit, fits, w, v -> piece.fit = v), ROW);
         row(right, new Slide(w, -32, 64, piece.lift, v -> tr("lift", (v > 0 ? "+" : "") + v), v -> piece.lift = v, tip("lift.tip")), ROW);
         if (piece.fit == Piece.Fit.TERRACE) {
@@ -479,7 +479,9 @@ public final class ComposeScreen extends Screen {
             }), ROW);
         }
         right.header(tr("building"));
-        for (Param<?> p : Params.basic(params.get(Params.TYPE))) {
+        List<Param<?>> shown = new ArrayList<>(Params.basic(params.get(Params.TYPE)));
+        for (Param<?> p : new Param<?>[]{Params.ROOFING, Params.FLOODLIGHTS}) if (!shown.contains(p) && Params.applies(p, params.get(Params.TYPE))) shown.add(p);
+        for (Param<?> p : shown) {
             if (p == Params.TYPE || !ParamWidgets.shown(p, params)) continue;
             row(right, ParamWidgets.create(p, params, font, 0, 0, w, ROW - 2, () -> {
                 touched();
@@ -491,6 +493,7 @@ public final class ComposeScreen extends Screen {
             params.seed(1 + (long) (Math.random() * 1_000_000_000));
             touched();
         }), ROW);
+        fixWidths(w);
     }
 
     private void fixWidths(int w) {
@@ -519,8 +522,22 @@ public final class ComposeScreen extends Screen {
                 touched();
             }), ROW);
         }
+        if (link.kind == Link.Kind.GALLERY) row(right, choice(Params.ROOFING, Params.Roofing.values(), link.roofing, w, v -> link.roofing = v), ROW);
+        if (link.kind != Link.Kind.ROPE && link.kind != Link.Kind.STEPS && link.kind != Link.Kind.FLYING) {
+            row(right, choice(Params.FLOODLIGHTS, Params.Floodlights.values(), link.lights, w, v -> link.lights = v), ROW);
+        }
         if (link.a.piece != 0 && link.b.piece != 0) row(right, button("repick", this::repick), ROW);
         fixWidths(w);
+    }
+
+    /** A link's own copy of a building setting, under the same names. */
+    private <E extends Enum<E>> CycleButton<E> choice(Param.Choice<E> p, E[] values, E now, int w, java.util.function.Consumer<E> set) {
+        return CycleButton.builder((E v) -> (Component) Component.translatableWithFallback("capella.value." + p.key() + "." + low(v), ParamWidgets.pretty(v.name())), now)
+                .withValues(values).withTooltip(v -> Tooltip.create(Component.translatable("capella.param." + p.key() + ".desc")))
+                .create(0, 0, w, ROW - 2, Component.translatable("capella.param." + p.key()), (b, v) -> {
+                    set.accept(v);
+                    touched();
+                });
     }
 
     /** Two buttons side by side in one row of a column. */
@@ -738,7 +755,10 @@ public final class ComposeScreen extends Screen {
         for (Link.End q : new Link.End[]{e.a, e.b}) {
             Piece p = q.piece == 0 ? null : ComposeClient.project.piece(q.piece);
             if (p != null) {
-                k.stone = p.building().get(Params.STONE);
+                BuildingParams b = p.building();
+                k.stone = b.get(Params.STONE);
+                k.roofing = b.get(Params.ROOFING);
+                k.lights = b.get(Params.FLOODLIGHTS);
                 break;
             }
         }

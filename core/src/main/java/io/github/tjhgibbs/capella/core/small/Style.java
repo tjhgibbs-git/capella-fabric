@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.hash.Hash;
+import io.github.tjhgibbs.capella.core.params.Params.Roofing;
 import io.github.tjhgibbs.capella.core.params.Params.Stone;
 
 import java.util.ArrayList;
@@ -55,6 +56,16 @@ public final class Style {
         /** Every full block the mix lays. */
         public List<String> blocks() {
             return suites.stream().map(Suite::block).toList();
+        }
+
+        List<Suite> suites() {
+            return suites;
+        }
+
+        /** The mix's own block in the shape of {@code block}. */
+        public String like(String block, double seed, int x, int y, int z) {
+            return block.endsWith("_stairs") ? stairs(seed, x, y, z, 0) : block.endsWith("_slab") ? slab(seed, x, y, z, 0)
+                    : block.endsWith("_wall") ? wall(seed, x, y, z, 0) : block(seed, x, y, z, 0);
         }
 
         public String block(double seed, int x, int y, int z, double bias) {
@@ -114,6 +125,57 @@ public final class Style {
         this.carpet = carpet;
     }
 
+    /** The same stone under another roof. */
+    public Style withRoof(Roofing roofing) {
+        Mix[] r = roofing(roofing);
+        return r == null ? this : new Style(this, r[0], r[1]);
+    }
+
+    private Style(Style o, Mix roof, Mix ridge) {
+        wall = o.wall;
+        trim = o.trim;
+        plinth = o.plinth;
+        this.roof = roof;
+        this.ridge = ridge;
+        floorField = o.floorField;
+        floorAccent = o.floorAccent;
+        floorBorder = o.floorBorder;
+        sanctuary = o.sanctuary;
+        glassPlain = o.glassPlain;
+        glassRich = o.glassRich;
+        timber = o.timber;
+        timberLog = o.timberLog;
+        timberStairs = o.timberStairs;
+        timberSlab = o.timberSlab;
+        timberFence = o.timberFence;
+        timberTrapdoor = o.timberTrapdoor;
+        door = o.door;
+        lining = o.lining;
+        button = o.button;
+        carpet = o.carpet;
+    }
+
+    /** Covering and ridge for a roof colour; null for the stone's own. */
+    public static Mix[] roofing(Roofing roofing) {
+        Suite tiles = s("deepslate_tiles", "deepslate_tile_stairs", "deepslate_tile_slab", "deepslate_tile_wall");
+        Suite bricks = s("deepslate_bricks", "deepslate_brick_stairs", "deepslate_brick_slab", "deepslate_brick_wall");
+        Suite nether = s("nether_bricks", "nether_brick_stairs", "nether_brick_slab", "nether_brick_wall");
+        return switch (roofing) {
+            case MATCH -> null;
+            case SLATE -> new Mix[]{new Mix("roof", tiles, 9, bricks, 1), new Mix("ridge", bricks, 1)};
+            case RED -> new Mix[]{new Mix("roof", s("red_nether_bricks", "red_nether_brick_stairs", "red_nether_brick_slab", "red_nether_brick_wall"), 88, nether, 12),
+                    new Mix("ridge", nether, 1)};
+            case TILE -> new Mix[]{new Mix("roof", s("bricks", "brick_stairs", "brick_slab", "brick_wall"), 9,
+                    s("granite", "granite_stairs", "granite_slab", "granite_wall"), 1),
+                    new Mix("ridge", s("granite", "granite_stairs", "granite_slab", "granite_wall"), 1)};
+            case COPPER -> new Mix[]{new Mix("roof", s("waxed_weathered_cut_copper", "waxed_weathered_cut_copper_stairs", "waxed_weathered_cut_copper_slab", null), 3,
+                    s("waxed_oxidized_cut_copper", "waxed_oxidized_cut_copper_stairs", "waxed_oxidized_cut_copper_slab", "polished_deepslate_wall"), 7),
+                    new Mix("ridge", s("polished_deepslate", "polished_deepslate_stairs", "polished_deepslate_slab", "polished_deepslate_wall"), 1)};
+            case TEAL -> new Mix[]{new Mix("roof", s("dark_prismarine", "dark_prismarine_stairs", "dark_prismarine_slab", "prismarine_wall"), 1),
+                    new Mix("ridge", s("prismarine_bricks", "prismarine_brick_stairs", "prismarine_brick_slab", "prismarine_wall"), 1)};
+        };
+    }
+
     private static Suite s(String block, String stairs, String slab, String wall) {
         return new Suite(mc(block), mc(stairs), mc(slab), mc(wall));
     }
@@ -135,6 +197,13 @@ public final class Style {
             out[i + 1] = colourWeights[i + 1];
         }
         return new Mix(key, out);
+    }
+
+    /** Every block, in every shape, a mix lays. */
+    public static java.util.Set<String> names(Mix... mixes) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (Mix m : mixes) for (Suite s : m.suites()) for (String n : new String[]{s.block(), s.stairs(), s.slab(), s.wall()}) if (n != null) out.add(n);
+        return out;
     }
 
     public static Style of(Stone stone) {
