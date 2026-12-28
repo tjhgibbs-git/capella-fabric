@@ -6,6 +6,7 @@ import io.github.tjhgibbs.capella.core.preview.BlockColors;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -79,6 +80,7 @@ final class Ghost {
             }
         }
         this.feet = feet.stream().mapToInt(i -> i).toArray();
+        boolean[] outside = outside(cells, w, h, l);
         int[] size = {w, h, l};
         for (int axis = 0; axis < 3; axis++) for (int side = 0; side < 2; side++) {
             int u = axis == 0 ? 2 : 0, t = axis == 1 ? 2 : 1;
@@ -91,12 +93,38 @@ final class Ghost {
                     p[t] = b;
                     int here = cells[(p[1] * l + p[2]) * w + p[0]];
                     p[axis] += side == 1 ? 1 : -1;
-                    boolean open = p[axis] < 0 || p[axis] >= size[axis] || cells[(p[1] * l + p[2]) * w + p[0]] == 0;
+                    boolean open = p[axis] < 0 || p[axis] >= size[axis] || outside[(p[1] * l + p[2]) * w + p[0]];
                     mask[b * size[u] + a] = open ? here : 0;
                 }
                 merge(mask, size[u], size[t], axis, u, t, layer + side, side == 1, f);
             }
         }
+    }
+
+    /** Open cells the sky can reach: only the faces on them are drawn, so no rooms show through the walls. */
+    private static boolean[] outside(int[] cells, int w, int h, int l) {
+        boolean[] seen = new boolean[cells.length];
+        int[] queue = new int[cells.length];
+        int n = 0;
+        for (int y = 0; y < h; y++) for (int z = 0; z < l; z++) for (int x = 0; x < w; x++) {
+            int i = (y * l + z) * w + x;
+            if ((x == 0 || z == 0 || x == w - 1 || z == l - 1 || y == h - 1) && cells[i] == 0) {
+                seen[i] = true;
+                queue[n++] = i;
+            }
+        }
+        for (int at = 0; at < n; at++) {
+            int i = queue[at], x = i % w, z = i / w % l, y = i / w / l;
+            for (int d = 0; d < 6; d++) {
+                int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), ny = y + (d == 2 ? 1 : d == 3 ? -1 : 0), nz = z + (d == 4 ? 1 : d == 5 ? -1 : 0);
+                if (nx < 0 || ny < 0 || nz < 0 || nx >= w || ny >= h || nz >= l) continue;
+                int j = (ny * l + nz) * w + nx;
+                if (seen[j] || cells[j] != 0) continue;
+                seen[j] = true;
+                queue[n++] = j;
+            }
+        }
+        return seen;
     }
 
     private static int round(int c) {
@@ -138,11 +166,17 @@ final class Ghost {
 
     /** Draws it with the placement point at a block, tinted toward {@code tint}. */
     void draw(int x, int y, int z, Vec3 eye, int tint) {
+        AABB all = new AABB(x + x0, y + y0, z + z0, x + x1, y + y1, z + z1);
+        if (all.inflate(1).contains(eye)) {
+            // From inside it would be a wall across the view.
+            Gizmos.cuboid(all, GizmoStyle.stroke(0xFF000000 | tint, 3));
+            return;
+        }
         for (Quad q : quads) {
             float plane = q.at[q.axis] + (q.axis == 0 ? x : q.axis == 1 ? y : z);
             double from = q.axis == 0 ? eye.x : q.axis == 1 ? eye.y : eye.z;
             if (from > plane != q.positive) continue;
-            int c = 0xB4000000 | mix(q.colour >> 16, tint >> 16) << 16 | mix(q.colour >> 8, tint >> 8) << 8 | mix(q.colour, tint);
+            int c = 0xE6000000 | mix(q.colour >> 16, tint >> 16) << 16 | mix(q.colour >> 8, tint >> 8) << 8 | mix(q.colour, tint);
             Gizmos.rect(corner(q, 0, x, y, z), corner(q, 1, x, y, z), corner(q, 2, x, y, z), corner(q, 3, x, y, z), GizmoStyle.fill(c));
         }
     }

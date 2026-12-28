@@ -64,7 +64,7 @@ import java.util.function.Consumer;
 public final class ComposeScreen extends Screen {
     enum Tool { SELECT, ADD, CONNECT }
 
-    private static final int TOP = 24, FOOT = 15, ROW = 20, PAD = 4;
+    private static final int TOP = 24, FOOT = 15, ROW = 20, PAD = 4, UNDO = 32;
     private static final int PANEL = 0xB4101418, LINE = 0x40FFFFFF, GOLD = 0xFFFFD866, GREY = 0xFFB8B8B8, AMBER = 0xFFFFB347, RED = 0xFFFF6B5E;
     private static final int BLUE = 0xFF59B7FF, GREEN = 0xFF7BE08A;
     private static final double REACH = 512;
@@ -84,6 +84,8 @@ public final class ComposeScreen extends Screen {
     /** The building in hand (tool ADD), or the one being dragged. */
     private Piece held;
     private boolean dragging;
+    /** Whether the building in hand is over land. */
+    private boolean landed;
     private int grabX, grabZ;
     private Piece pressed;
     private double pressX, pressY;
@@ -252,6 +254,7 @@ public final class ComposeScreen extends Screen {
     public void tick() {
         super.tick();
         if (touchedAt != 0 && System.currentTimeMillis() - touchedAt > SETTLE_MS && !isDragging()) flush();
+        if (rebuild && !isDragging() && !dragging) rebuildWidgets();
     }
 
     // ---- Layout ----------------------------------------------------------------------------------
@@ -297,13 +300,13 @@ public final class ComposeScreen extends Screen {
         int y = 2, h = 20, right = width - PAD;
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(right - 40, y, 40, h).build());
         if (!open) return;
-        redo = addRenderableWidget(Button.builder(Component.literal("↷"), b -> ComposeClient.op("redo")).bounds(right - 62, y, 20, h).tooltip(tip("redo")).build());
-        undo = addRenderableWidget(Button.builder(Component.literal("↶"), b -> ComposeClient.op("undo")).bounds(right - 84, y, 20, h).tooltip(tip("undo")).build());
+        redo = addRenderableWidget(Button.builder(tr("redo.short"), b -> ComposeClient.op("redo")).bounds(right - 42 - UNDO, y, UNDO, h).tooltip(tip("redo")).build());
+        undo = addRenderableWidget(Button.builder(tr("undo.short"), b -> ComposeClient.op("undo")).bounds(right - 43 - 2 * UNDO, y, UNDO, h).tooltip(tip("undo")).build());
         int nameW = Math.min(leftW(), 110);
         String name = ComposeClient.project.name;
         if (font.width(name) > nameW - 18) name = font.plainSubstrByWidth(name, nameW - 24) + "…";
         addRenderableWidget(Button.builder(Component.literal(name + " ▾"), b -> projects()).bounds(PAD, y, nameW, h).tooltip(tip("projects.tip")).build());
-        int tw = Math.clamp((width - nameW - 200) / 3, 44, 62), x = PAD + nameW + 6;
+        int tw = Math.clamp((width - nameW - 225) / 3, 44, 62), x = PAD + nameW + 6;
         for (Tool t : Tool.values()) {
             Button b = Button.builder(tr("tool." + low(t)), w -> setTool(t)).bounds(x, y, tw, h).tooltip(tip("tool." + low(t) + ".tip")).build();
             b.setOverrideRenderHighlightedSprite(() -> tool == t);
@@ -858,6 +861,7 @@ public final class ComposeScreen extends Screen {
     private void aim(Piece p, double mx, double my) {
         BlockPos at = hit(mx, my, p.id);
         Ghost g = Ghost.of(p.params, p.turns);
+        landed = at != null;
         if (at == null || g == null) return;
         p.x = at.getX() - (p.id == 0 ? g.cx : grabX);
         p.z = at.getZ() - (p.id == 0 ? g.cz : grabZ);
@@ -964,6 +968,7 @@ public final class ComposeScreen extends Screen {
         boolean r = super.mouseReleased(e);
         // Or Space, meant for flying up, would press whatever was clicked last.
         setFocused(null);
+        if (rebuild && !dragging) rebuildWidgets();
         return r;
     }
 
@@ -1150,7 +1155,7 @@ public final class ComposeScreen extends Screen {
     }
 
     private void status(GuiGraphicsExtractor g) {
-        int end = width - PAD - 90;
+        int end = width - PAD - 48 - 2 * UNDO;
         if (!ComposeClient.busy) return;
         boolean placing = ComposeClient.progress > 0;
         Component c = placing ? tr("status.building", Math.round(ComposeClient.progress * 100)) : tr("status.working");
@@ -1168,7 +1173,7 @@ public final class ComposeScreen extends Screen {
         if (dragging) return tr("hint.dragging");
         return switch (tool) {
             case SELECT -> piece != null && !piece.locked ? tr("hint.selected") : tr("hint.select");
-            case ADD -> held == null ? tr("hint.add") : Ghost.of(held.params, held.turns) == null ? tr("hint.wait") : tr("hint.place");
+            case ADD -> held == null ? tr("hint.add") : Ghost.of(held.params, held.turns) == null ? tr("hint.wait") : landed ? tr("hint.place") : tr("hint.sky");
             case CONNECT -> from == null ? tr("hint.connect") : tr("hint.connect2");
         };
     }
@@ -1212,7 +1217,7 @@ public final class ComposeScreen extends Screen {
         return new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).inflate(0.05);
     }
 
-    /** Called inside the frame's gizmo collection. */
+    /** Called while a frame is gathered; what it draws shows in the next. */
     void drawWorld() {
         if (ComposeClient.project == null) return;
         Vec3 eye = camera().position();
@@ -1222,7 +1227,7 @@ public final class ComposeScreen extends Screen {
         if (over != null) Gizmos.cuboid(box(over.min(), over.max()), GizmoStyle.stroke(0xC0FFFFFF, 1.5f));
         if (link != null) line(ComposeClient.links.get(link.id), GOLD, 5);
         if (hover.link != 0 && hover.link != selected) line(ComposeClient.links.get(hover.link), 0xC0FFFFFF, 3);
-        if (held != null) {
+        if (held != null && (landed || dragging)) {
             Ghost g = Ghost.of(held.params, held.turns);
             if (g != null) {
                 g.draw(held.x, held.y, held.z, eye, 0x59B7FF);

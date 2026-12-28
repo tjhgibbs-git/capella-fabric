@@ -9,7 +9,7 @@ import io.github.tjhgibbs.capella.core.util.Json;
 import io.github.tjhgibbs.capella.mod.compose.ComposePayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.minecraft.client.Minecraft;
 
 import java.util.ArrayList;
@@ -44,7 +44,7 @@ final class ComposeClient {
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(ComposePayload.ToClient.TYPE, (payload, context) -> receive(Json.object(Json.parse(payload.json()))));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> reset());
-        LevelRenderEvents.BEFORE_GIZMOS.register(context -> {
+        LevelExtractionEvents.END_EXTRACTION.register(context -> {
             if (Minecraft.getInstance().gui.screen() instanceof ComposeScreen s) s.drawWorld();
         });
     }
