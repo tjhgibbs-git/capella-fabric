@@ -222,7 +222,7 @@ final class LinkBuilder {
             stone(style.trim, x, soffit, z);
         } else if (pier) {
             column(style.wall, x, land - 1, full - 2, z);
-            stone(style.plinth, x, land + 1, z);
+            if (land + 1 < full - 1) stone(style.plinth, x, land + 1, z);
         } else arches(x, z, t, full, land, rim);
         if (rim) parapet(x, z, t, full, level, off);
         else if (k.kind == Link.Kind.GALLERY && Math.abs(c) < 0.5 && !pierAtMiddle(t)) {

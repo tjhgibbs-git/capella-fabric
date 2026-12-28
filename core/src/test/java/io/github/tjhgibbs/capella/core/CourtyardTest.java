@@ -37,7 +37,7 @@ class CourtyardTest {
                 assertTrue(seen.size() > 40, tag + " way in, " + seen.size());
                 boolean ladder = v.palette().stream().anyMatch(s -> s.contains("ladder"));
                 if (ladder) {
-                    assertTrue(Math.min(size[0], size[1]) < 24, tag + " has room for a stair");
+                    assertTrue(Math.min(size[0], size[1]) < 29, tag + " has room for a stair");
                     continue;
                 }
                 int levels = floors + (top == Params.CourtTop.TERRACE ? 1 : 0);

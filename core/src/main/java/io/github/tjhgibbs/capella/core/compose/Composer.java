@@ -81,6 +81,7 @@ public final class Composer {
             // The name is not part of what is built.
             Piece plain = piece.copy();
             plain.name = "";
+            plain.locked = false;
             String key = plain.toJson() + used;
             Built had = pieces.get(piece.id);
             if (had == null || !had.key.equals(key)) {

@@ -50,6 +50,8 @@ public final class Piece {
     public Base base = Base.ARCADED;
     /** Steps from ground doors down (or up) to the land. */
     public boolean steps = true;
+    /** Finished with: refuses edits until unlocked, so work done on it by hand is safe. */
+    public boolean locked;
 
     public Piece copy() {
         return fromJson(toJson());
@@ -112,7 +114,7 @@ public final class Piece {
         return new JsonOut().put("id", id).put("name", name).put("preset", preset).put("params", params)
                 .put("x", x).put("y", y).put("z", z).put("turns", turns).put("autoY", autoY).put("lift", lift)
                 .put("fit", fit.name()).put("margin", margin).put("edge", edge.name()).put("base", base.name())
-                .put("steps", steps).toString();
+                .put("steps", steps).put("locked", locked).toString();
     }
 
     public static Piece fromJson(String json) {
@@ -136,6 +138,7 @@ public final class Piece {
         p.edge = JsonOut.choice(o, "edge", Edge.class, Edge.AUTO);
         p.base = JsonOut.choice(o, "base", Base.class, Base.ARCADED);
         p.steps = JsonOut.bool(o, "steps", true);
+        p.locked = JsonOut.bool(o, "locked", false);
         return p;
     }
 }

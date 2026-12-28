@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.core.compose;
 
 import io.github.tjhgibbs.capella.core.Walker;
+import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import org.junit.jupiter.api.Test;
 
@@ -225,6 +226,68 @@ class ComposerTest {
             if (q.type().bridge() || q.type().wall() && !q.building().bool(io.github.tjhgibbs.capella.core.params.Params.WALKABLE)) continue;
             assertFalse(s.isEmpty(), preset.id());
             assertEquals(s.size(), s.stream().map(Socket::id).distinct().count(), preset.id() + " ids are unique");
+        }
+    }
+
+    private static double noise(double x, double z, int s) {
+        int xi = (int) Math.floor(x), zi = (int) Math.floor(z);
+        double fx = x - xi, fz = z - zi;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        return (Hash.hash(s, "n", xi, 0, zi) * (1 - fx) + Hash.hash(s, "n", xi + 1, 0, zi) * fx) * (1 - fz)
+                + (Hash.hash(s, "n", xi, 0, zi + 1) * (1 - fx) + Hash.hash(s, "n", xi + 1, 0, zi + 1) * fx) * fz;
+    }
+
+    static final Map<String, IntBinaryOperator> LANDS = Map.of(
+            "flat", (x, z) -> 70,
+            "gentle", (x, z) -> (int) (66 + 9 * noise(x / 30.0, z / 30.0, 1)),
+            "cliff", (x, z) -> (int) (70 + 5 * noise(x / 20.0, z / 20.0, 2) + (x > 8 * noise(z / 20.0, 0, 3) ? 44 : 0)),
+            "canyon", (x, z) -> {
+                double e = Math.abs(x - 6 + 12 * Math.sin(z / 30.0));
+                return (int) (110 + 6 * noise(x / 20.0, z / 20.0, 4) - (e < 16 ? 52 : e < 24 ? (24 - e) * 6.5 : 0));
+            },
+            "ridge", (x, z) -> (int) (60 + 6 * noise(x / 20.0, z / 20.0, 5) + 75 * Math.exp(-Math.pow((z + 0.25 * x) / 22, 2))),
+            "mesa", (x, z) -> (int) (64 + Math.floor(noise(x / 30.0, z / 30.0, 6) * 5) * 14 + 3 * noise(x / 9.0, z / 9.0, 7)),
+            "rough", (x, z) -> (int) (60 + 90 * Math.pow(noise(x / 50.0, z / 50.0, 8), 1.6) + 26 * noise(x / 22.0, z / 22.0, 9)),
+            "spikes", (x, z) -> (int) (70 + (noise(x / 6.0, z / 6.0, 10) > 0.72 ? 30 : 0)));
+
+    /** Every building kind, on every sort of land, both ways of meeting it: held up, dug in, and no raw earth cliffs left behind. */
+    @Test
+    void everySortOfLandIsMetProperly() {
+        for (Map.Entry<String, IntBinaryOperator> land : LANDS.entrySet()) for (String preset : new String[]{"parish", "squarekeep", "roundcourt", "abbeychurch", "barracks"}) {
+            for (Piece.Fit fit : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION}) for (Piece.Edge edge : fit == Piece.Fit.TERRACE ? Piece.Edge.values() : new Piece.Edge[]{Piece.Edge.AUTO}) {
+                String tag = preset + " on " + land.getKey() + " " + fit + " " + edge;
+                Project p = new Project();
+                Piece a = piece(p, preset, -12, 0, 0);
+                a.fit = fit;
+                a.edge = edge;
+                a.steps = false;
+                IntBinaryOperator h = land.getValue();
+                Composer.Result r = new Composer().compose(p, Ground.of(h));
+                Walker.World w = world(r, h);
+                var v = Composer.shape(a.params, 0).volume();
+                int y = r.pieces().get(a.id).y();
+                for (int x = 0; x < v.width; x++) for (int z = 0; z < v.length; z++) {
+                    int low = -1;
+                    for (int yy = 0; yy <= v.originY && low < 0; yy++) if (!StateIds.isAir(v.get(x, yy, z))) low = yy;
+                    if (low < 0) continue;
+                    int wx = a.x + x - v.originX, wz = z - v.originZ, top = y - v.originY + low;
+                    assertFalse(StateIds.isAir(w.at(wx, top - 1, wz)), tag + " hangs at " + wx + "," + wz);
+                    for (int yy = v.originY + 1; yy < Math.min(v.height, v.originY + 12); yy++) {
+                        if (StateIds.isAir(v.get(x, yy, z))) assertFalse(w.at(wx, y - v.originY + yy, wz).equals("minecraft:stone"), tag + " buried at " + wx + "," + yy + "," + wz);
+                    }
+                }
+                // Earth the project moved never ends in a drop the land did not have.
+                r.cells().forEach((x, yy, z, id) -> {
+                    if (!StateIds.name(id).equals("minecraft:grass_block")) return;
+                    for (int[] d : Sockets.DIRS) {
+                        int nx = x + d[0], nz = z + d[1], drop = 0;
+                        while (drop < 9 && StateIds.isAir(w.at(nx, yy - drop, nz))) drop++;
+                        int natural = h.applyAsInt(x, z) - h.applyAsInt(nx, nz);
+                        assertTrue(drop <= Math.max(5, natural + 5), tag + ": bank drops " + drop + " at " + x + "," + yy + "," + z);
+                    }
+                });
+            }
         }
     }
 }

@@ -322,7 +322,31 @@ final class PieceBuilder {
             }
         }
         boolean terrace = p.fit == Piece.Fit.TERRACE;
-        boolean[] retained = terrace ? retained(dist, from, margin) : new boolean[rw * rl];
+        // How far out each stretch of edge banks before it meets the land; where it never would, a wall holds it.
+        double[] meets = new double[rw * rl];
+        Arrays.fill(meets, Double.MAX_VALUE);
+        if (terrace) for (int i = 0; i < dist.length; i++) {
+            double k = dist[i] - margin;
+            if (from[i] < 0 || k <= 0 || k > BANK) continue;
+            int off = Math.abs(ground.y(rx0 + i % rw, rz0 + i / rw) - datum(from[i] % rw, from[i] / rw));
+            if (off <= Math.ceil(k)) meets[from[i]] = Math.min(meets[from[i]], k);
+        }
+        boolean[] retained = terrace ? retained(dist, from, margin, meets) : new boolean[rw * rl];
+        int[] bank = new int[rw * rl];
+        // Settling a bank against its neighbours can show it has nowhere to go; that stretch becomes wall instead.
+        for (int round = 0; terrace && round < 4; round++) {
+            settle(bank, dist, from, margin, meets, retained);
+            boolean[] more = new boolean[rw * rl];
+            boolean any = false;
+            for (int i = 0; i < dist.length; i++) {
+                if (from[i] < 0 || dist[i] <= margin || dist[i] > margin + 1.5 || retained[from[i]]) continue;
+                if (Math.abs(bank[i] - datum(from[i] % rw, from[i] / rw)) > AUTO_BANK) any = more[from[i]] = true;
+            }
+            if (!any) break;
+            boolean[] wide = smooth(more);
+            for (int i = 0; i < wide.length; i++) retained[i] |= wide[i];
+            if (round == 3) settle(bank, dist, from, margin, meets, retained);
+        }
         // Masonry that shows: the building's own footprint, or the whole yard where a wall holds it.
         boolean[] mass = new boolean[rw * rl];
         int[] massTop = new int[rw * rl];
@@ -360,25 +384,66 @@ final class PieceBuilder {
                 }
                 if (datum - land >= 3) out.put(x, datum + 1, z, slab(style.trim.slab(seed, x, datum + 1, z, 0)), Layer.MASONRY);
                 finished[i] = top;
-            } else if (terrace && !retained[from[i]]) {
-                int give = (int) Math.ceil(k);
-                int target = Math.clamp(land, datum - give, datum + give);
-                if (target != land) level(i, x, z, land, target, false);
+            } else if (terrace && bank[i] != land) {
+                level(i, x, z, land, bank[i], false);
             }
         }
         if (p.base != Piece.Base.PLAIN) dress(mass, massTop);
     }
 
+    /** Finished heights with the banks in: a level or two at a time from the yard, and never a sheer step in raw earth. */
+    private void settle(int[] bank, double[] dist, int[] from, int margin, double[] meets, boolean[] retained) {
+        boolean[] free = new boolean[bank.length];
+        for (int i = 0; i < bank.length; i++) {
+            int land = ground.y(rx0 + i % rw, rz0 + i / rw);
+            bank[i] = land;
+            if (from[i] < 0) continue;
+            int datum = datum(from[i] % rw, from[i] / rw);
+            double k = dist[i] - margin;
+            if (k <= 0) bank[i] = datum;
+            else if (retained[from[i]]) bank[i] = k <= 1 ? Math.max(land, datum) : land;
+            else if (k <= BANK && k <= meets[from[i]] + 0.75) {
+                int give = (int) Math.ceil(k);
+                bank[i] = Math.clamp(land, datum - give, datum + give);
+                free[i] = bank[i] != land;
+            }
+        }
+        for (int pass = 0; pass < BANK * 3; pass++) {
+            boolean moved = false;
+            for (int i = 0; i < bank.length; i++) {
+                int x = i % rw, z = i / rw;
+                if (!free[i] || x == 0 || z == 0 || x == rw - 1 || z == rl - 1) continue;
+                int land = ground.y(rx0 + x, rz0 + z), low = Math.min(Math.min(bank[i - 1], bank[i + 1]), Math.min(bank[i - rw], bank[i + rw]));
+                int high = Math.max(Math.max(bank[i - 1], bank[i + 1]), Math.max(bank[i - rw], bank[i + rw]));
+                int to = bank[i] > land ? Math.max(land, Math.min(bank[i], low + 2)) : Math.min(land, Math.max(bank[i], high - 2));
+                if (to != bank[i]) {
+                    bank[i] = to;
+                    moved = true;
+                }
+                if (bank[i] == land) free[i] = false;
+            }
+            if (!moved) break;
+        }
+    }
+
     /** Which directions out from the building end in a retaining wall, evened out so the wall has no gaps. */
-    private boolean[] retained(double[] dist, int[] from, int margin) {
+    private boolean[] retained(double[] dist, int[] from, int margin, double[] meets) {
         boolean[] raw = new boolean[rw * rl];
-        if (p.edge == Piece.Edge.BANK) return raw;
+        // Only edges that anything lies beyond: most of the footprint is nearest to nothing outside.
+        for (int i = 0; i < dist.length; i++) {
+            if (from[i] >= 0 && dist[i] > margin && dist[i] <= margin + 2 && meets[from[i]] == Double.MAX_VALUE) raw[from[i]] = true;
+        }
+        if (p.edge == Piece.Edge.BANK) return smooth(raw);
         int limit = p.edge == Piece.Edge.WALL ? 0 : AUTO_BANK;
         for (int i = 0; i < dist.length; i++) {
             if (from[i] < 0 || dist[i] <= margin || dist[i] > margin + 2) continue;
             int off = Math.abs(ground.y(rx0 + i % rw, rz0 + i / rw) - datum(from[i] % rw, from[i] / rw));
             if (off > limit) raw[from[i]] = true;
         }
+        return smooth(raw);
+    }
+
+    private boolean[] smooth(boolean[] raw) {
         boolean[] smooth = new boolean[rw * rl];
         for (int z = 0; z < rl; z++) for (int x = 0; x < rw; x++) {
             if (!raw[z * rw + x]) continue;

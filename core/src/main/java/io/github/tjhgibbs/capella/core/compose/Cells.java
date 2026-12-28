@@ -77,6 +77,11 @@ public final class Cells {
         put(x, y, z, StateIds.of(state), prio);
     }
 
+    /** Replaces a cell whatever its priority; for the record of what stands in the world. */
+    public void set(int x, int y, int z, int id) {
+        section(x, y, z, true).ids[index(x, y, z)] = id;
+    }
+
     /** Overlays {@code other}, cell by cell, by the same priority rule. */
     public void merge(Cells other) {
         for (Map.Entry<Long, Section> e : other.sections.entrySet()) {

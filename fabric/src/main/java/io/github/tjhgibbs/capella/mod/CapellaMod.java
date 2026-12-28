@@ -33,6 +33,7 @@ public final class CapellaMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(BuildingPlacer::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> BuildingPlacer.clear());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> CapellaCommands.register(dispatcher));
+        io.github.tjhgibbs.capella.mod.compose.ComposeServer.register();
         LOG.info("Capella building generator ready");
     }
 
