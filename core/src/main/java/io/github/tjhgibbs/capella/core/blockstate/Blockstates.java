@@ -223,7 +223,7 @@ public final class Blockstates {
     private static final List<String> NON_FULL_SUFFIXES = List.of("_stairs", "_wall", "_fence", "_fence_gate", "_pane",
             "_slab", "_door", "_trapdoor", "_button", "_pressure_plate", "_sign", "_carpet", "_candle", "_bars");
     private static final Set<String> NON_FULL_EXACT = Set.of(
-            "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:water",
+            "minecraft:light", "minecraft:air", "minecraft:cave_air", "minecraft:void_air", "minecraft:water",
             "minecraft:lava", "minecraft:iron_bars", "minecraft:iron_chain", "minecraft:ladder",
             "minecraft:vine", "minecraft:glow_lichen", "minecraft:moss_carpet", "minecraft:snow",
             "minecraft:torch", "minecraft:wall_torch", "minecraft:soul_torch", "minecraft:soul_wall_torch",

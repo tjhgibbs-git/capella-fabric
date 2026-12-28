@@ -72,6 +72,46 @@ public final class Presets {
                         .set(Params.CROSSING_HEIGHT, 26).set(Params.CROSSING_CAP, Cap.FLAT)
                         .set(Params.WEST_TOWERS, 1).set(Params.WEST_TOWER_HEIGHT, 66).set(Params.TOWER_CAP, Cap.SPIRE)
                         .set(Params.ARCH_PROFILE, 0.82).set(Params.PIER_FORM, PierForm.CLUSTERED).set(Params.TRACERY, Tracery.BAR));
+        add("nave", "Cathedral nave", "A cathedral's body with no transepts and no towers: aisles, flyers and a straight east end.",
+                p -> size(p, BuildingType.CATHEDRAL, 90, 52, 56).set(Params.TRANSEPTS, Transepts.NONE).set(Params.WEST_TOWERS, 0)
+                        .set(Params.CROSSING_TOWER, false).set(Params.CHEVET, Chevet.FLAT));
+        add("greathall", "Great hall", "One tall room under a steep roof, with traceried windows down both sides and a rose in each gable.",
+                p -> size(p, BuildingType.GREAT_HALL, 49, 19, 18));
+        add("palacehall", "Palace range", "Three floors of lit slits and tall windows under a hipped roof, turreted at the corners.",
+                p -> size(p, BuildingType.GREAT_HALL, 57, 21, 33).set(Params.PART_STAGES, 3).set(Params.PART_FLOORS, true)
+                        .set(Params.PART_ROOF, Params.PartRoof.HIP).set(Params.PART_WINDOWS, Params.PartWindows.SLITS).set(Params.TURRETS, Params.Turrets.CORNERS));
+        add("rosefront", "Rose front", "A west front on its own: a great rose over the doors, between two turrets.",
+                p -> size(p, BuildingType.ROSE_FRONT, 5, 29, 34));
+        add("gatefront", "Rose gatehouse", "Two square towers with lit eyes, a rose between them and a road underneath.",
+                p -> size(p, BuildingType.GATE_FRONT, 19, 43, 42).set(Params.PART_STAGES, 4));
+        add("gabledkeep", "Gabled keep", "A sheer block of shafts and windows with a gable over every bay, and a second one rising through its roof.",
+                p -> size(p, BuildingType.GABLED_KEEP, 41, 41, 100).set(Params.PART_STAGES, 4).set(Params.PART_ROOF, Params.PartRoof.GABLES)
+                        .set(Params.PART_WINDOWS, Params.PartWindows.LANCETS));
+        add("tieredspire", "Tiered spire", "Tower upon tower, each ringed with turrets under a skirt of roof, and a needle on top.",
+                p -> size(p, BuildingType.TIERED_SPIRE, 29, 29, 90).set(Params.PART_TIERS, 3).set(Params.TURRETS, Params.Turrets.CORNERS));
+        add("statelytower", "Stately tower", "A buttressed foot with deep windows, a gallery to walk round, a slim panelled shaft and a lit room under a steep flared roof.",
+                p -> size(p, BuildingType.STATELY_TOWER, 19, 19, 66).set(Params.PART_STAGES, 5));
+        add("flyingbuttresses", "Flying buttresses", "A row of pinnacled piers with arches leaning in from them. Set it against any wall that looks as if it needs holding up.",
+                p -> size(p, BuildingType.BUTTRESS_ROW, 12, 25, 32));
+        add("fourcross", "Four-cross minster", "Two naves and two transepts round one court, with a tower at every crossing.",
+                p -> size(p, BuildingType.CROSSING_GRID, 1, 15, 18).set(Params.GRID_NAVES_ALONG, 2).set(Params.GRID_NAVES_ACROSS, 2)
+                        .set(Params.PART_ROOF, Params.PartRoof.SPIRE).set(Params.GRID_TOWERS, Params.GridTowers.EQUAL));
+        add("minstergrid", "Hillside minster", "Four naves across four transepts, sixteen towers rising to the middle. Draped, it climbs whatever it is set on.",
+                p -> size(p, BuildingType.CROSSING_GRID, 1, 15, 18).set(Params.GRID_NAVES_ALONG, 4).set(Params.GRID_NAVES_ACROSS, 4).set(Params.GRID_TOWER, 30)
+                        .set(Params.PART_ROOF, Params.PartRoof.SPIRE));
+        add("cloister", "Cloister", "Four vaulted walks under one roof, arcaded round a garden court with a fountain.",
+                p -> size(p, BuildingType.COURTYARD, 33, 33, 6));
+        add("smallcloister", "Little cloister", "A close-set cloister round a well, for a priory or a castle ward.",
+                p -> size(p, BuildingType.COURTYARD, 21, 21, 5).set(Params.GARTH, Params.Garth.WELL).set(Params.TRACERY, Tracery.LANCET));
+        add("greatcloister", "Great cloister", "Broad walks and tall traceried bays round a long garth with an old tree.",
+                p -> size(p, BuildingType.COURTYARD, 57, 45, 8).set(Params.GARTH, Params.Garth.TREE));
+        add("octagoncourt", "Octagon court", "An eight-sided court with two floors of arcaded galleries.",
+                p -> size(p, BuildingType.COURTYARD, 41, 41, 7).set(Params.COURT_SHAPE, Params.CourtShape.OCTAGON).set(Params.COURT_FLOORS, 2));
+        add("hexagoncourt", "Hexagon court", "A six-sided court under one mitred roof, planted round a well.",
+                p -> size(p, BuildingType.COURTYARD, 37, 41, 6).set(Params.COURT_SHAPE, Params.CourtShape.HEXAGON).set(Params.GARTH, Params.Garth.WELL));
+        add("roundcourt", "Round court", "Three ring galleries stacked round a fountain, with a battlemented terrace on top.",
+                p -> size(p, BuildingType.COURTYARD, 45, 45, 7).set(Params.COURT_SHAPE, Params.CourtShape.ROUND).set(Params.COURT_FLOORS, 3)
+                        .set(Params.COURT_TOP, Params.CourtTop.TERRACE));
         add("abbey", "Romanesque", "Round arches, heavy cylindrical piers and a squat crossing tower.", p -> size(p, BuildingType.CATHEDRAL, ABBEY)
                 .set(Params.BAY_WIDTH, 9)
                 .set(Params.TRANSEPT_ARMS, 1).set(Params.CHEVET, Chevet.APSE).set(Params.CHAPELS, Chapels.NONE)

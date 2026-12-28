@@ -1,0 +1,29 @@
+d stone=chalk,roofing=red,floodlights=accents,lighting=bright
+p Keep gabledkeep -2704 262 3 length=55,width=55,height=124,part_stages=5,part_tiers=2,part_windows=lancets,y=104,flyers=flanks
+p Spire tieredspire -2704 339 1 width=35,height=110,part_tiers=3,part_windows=lancets,y=108
+p Court cloister -2724 289 0 length=41,width=35,court_floors=2,court_top=terrace,y=104
+p Rose-front rosefront -2655 332 2 width=29,height=60,part_windows=lancets,y=104
+p Rose-gate gatefront -2620 250 2 length=23,width=49,height=52,part_stages=3,y=101,margin=6,edge=WALL,base=ARCADED
+p Guard-hall greathall -2638 290 1 length=19,width=17,height=15,part_stages=1,part_windows=sparse,part_roof=hip,y=104,margin=4,edge=WALL,base=ARCADED
+p Great-hall palacehall -2640 324 1 length=29,width=19,height=24,part_stages=2,part_windows=sparse,y=101,margin=6,edge=WALL,base=ARCADED
+p Great-tower statelytower -2636 374 0 width=21,height=80,part_stages=6,y=113,margin=6,base=ARCADED,edge=WALL
+p South-tower statelytower -2646 408 0 width=17,height=60,part_stages=5,turrets=corners,y=99,margin=7,base=ARCADED,edge=WALL
+p Water-hall palacehall -2586 355 3 length=31,width=17,height=26,part_stages=2,part_windows=sparse,y=76,margin=5,edge=WALL,base=ARCADED
+p Bastion roundwatchtower -2602 299 0 y=82,furnishings=true,margin=3,edge=WALL,base=BUTTRESSED
+p Sea-buttresses-east flyingbuttresses -2604 407 2 y=64,length=16,width=25,height=32,fit=FOUNDATION,base=PLAIN
+p Sea-buttresses-south flyingbuttresses -2638 440 3 y=64,length=16,width=25,height=32,fit=FOUNDATION,base=PLAIN
+p Spire-buttresses flyingbuttresses -2704 391 3 y=104,length=16,width=15,height=52,fit=FOUNDATION,base=PLAIN
+k Spire Keep GALLERY width=9,ya=168,yb=168
+k Rose-gate Keep GALLERY width=5,ya=124,yb=126,da=w,db=e
+k Great-tower Spire GALLERY width=5,ya=127,yb=124,da=w,db=e
+k Rose-gate -2560/63/250 STEPS width=9,ya=101,da=e0
+k Rose-gate Guard-hall GALLERY width=5,da=s0,db=n0
+k Rose-gate Keep PATH width=7,ya=101,yb=104,da=w,db=e0$
+k Great-hall Great-tower GALLERY width=5,ya=113,yb=113,da=s1,db=n0
+k Great-tower South-tower GALLERY width=5,ya=127,yb=125,da=s,db=n
+k Court Spire GALLERY width=5,da=s0,db=n0
+k Court Guard-hall GALLERY width=5,da=e0,db=w0
+k Water-hall Great-hall STEPS width=5,ya=89,da=w,db=e0
+k Water-hall -2586/63/382 STEPS width=5,da=s0
+k Bastion Water-hall ARCADE width=5,ya=91,yb=89,da=s,db=n
+k Bastion Guard-hall ARCADE width=5,ya=100,da=w,db=e0

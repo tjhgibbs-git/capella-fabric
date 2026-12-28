@@ -19,7 +19,8 @@ faithful Java port of the cathedral path of Capella (`tjhgibbs-git/mc-gothic-gen
   no castle, citadel, street, site or multi-structure scenes.
 - **Pristine only.** Rubble was bad and greenery was bloat: neither is ported. **Ruin is the one
   planned follow-up** (support graph + collapse cascade, as a document-level "Ruin" slider).
-- **No terrain.** The building floats, as Sylvan's trees do: no footing, terrace, steps, backfill.
+- **No terrain** in the generator: the building floats, as Sylvan's trees do. Compose mode (below) reverses this and the
+  single-building rule, in a mode of its own.
 - **Floor tiers are wanted later**: an option for a nave floor that is not one flat plate
   (different tiers, for gameplay). Capella's `cathedral/platform.ts` and `mezzanine.ts` implement
   this from a painted `platform` field; the port would drive them from a param instead.
@@ -55,6 +56,22 @@ After gate 5 the port deliberately diverged from Capella, so `OracleTest` is dis
 
 - `.schem` pastes in Axiom and WorldEdit (door at the paste point).
 - Placement speed for colossal (~500k blocks).
+
+## Unreleased: Compose mode (2026-12)
+
+A separate mode for laying out many buildings on real land. The generator screen gains only the button that opens it.
+
+- `core/compose` is free of Minecraft. `Project` holds `Piece`s and `Link`s; `Composer` turns it into `Cells` (one block per
+  place, highest `Layer` wins) from a `Ground`. `PieceBuilder` does earthworks, `LinkBuilder` links, `Sockets` finds doors,
+  walks and floors to connect to. Same project and land, same blocks: the client's ghosts rely on it.
+- `fabric` keeps the project and the land it replaced in the world folder, and applies only the difference, a slice per tick.
+- Links are built last, on the land as the pieces leave it (`Site`): piers avoid buildings and other links, steps leave a yard
+  through its edge, and a corner look-out is dropped if anything else stands in its place.
+- `Masses` builds the parts, `Grid` the many-naved minster, `Courtyard` the courts. Chalk stone, roof colours, sparse windows
+  and outside lights are ordinary settings.
+- `Walker` (tests) walks as a player does. Keep using it: most real faults were stairs cut by a neighbour, not ugly walls.
+- Not split: a yard is one level. Vary height by giving neighbours different levels.
+- Not checked: two players composing at once; locking and *Finish* by hand in the screen.
 
 ## Unreleased: cathedrals to play in (2026-12)
 

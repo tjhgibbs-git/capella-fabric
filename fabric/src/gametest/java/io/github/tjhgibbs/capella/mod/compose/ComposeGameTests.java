@@ -1,0 +1,155 @@
+package io.github.tjhgibbs.capella.mod.compose;
+
+import io.github.tjhgibbs.capella.core.compose.JsonOut;
+import io.github.tjhgibbs.capella.core.compose.Piece;
+import io.github.tjhgibbs.capella.core.params.Presets;
+import io.github.tjhgibbs.capella.core.util.Json;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.nio.file.Path;
+import java.util.Map;
+
+/** Compose mode against a real world: what it builds, and above all that it gives the land back. */
+public class ComposeGameTests {
+    private static final String EMPTY_64 = "capella-gametest:empty64";
+
+    /** A bumpy stone field with a pit, a tree and a chest with something in it. */
+    private static void land(GameTestHelper h) {
+        for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++) {
+            int top = 6 + (x / 9 + z / 7) % 4;
+            for (int y = 1; y <= top; y++) h.setBlock(new BlockPos(x, y, z), y == top ? Blocks.GRASS_BLOCK : y > top - 3 ? Blocks.DIRT : Blocks.STONE);
+        }
+        for (int y = 7; y < 14; y++) h.setBlock(new BlockPos(30, y, 32), Blocks.OAK_LOG);
+        h.setBlock(new BlockPos(26, 11, 32), Blocks.CHEST);
+        h.<ChestBlockEntity>getBlockEntity(new BlockPos(26, 11, 32), ChestBlockEntity.class).setItem(3, new ItemStack(Items.DIAMOND, 5));
+    }
+
+    private static BlockState[] snapshot(GameTestHelper h) {
+        BlockState[] out = new BlockState[64 * 64 * 60];
+        int i = 0;
+        for (int y = 0; y < 60; y++) for (int z = 0; z < 64; z++) for (int x = 0; x < 64; x++) out[i++] = h.getBlockState(new BlockPos(x, y, z));
+        return out;
+    }
+
+    private static int differs(BlockState[] a, BlockState[] b) {
+        int n = 0;
+        for (int i = 0; i < a.length; i++) if (!a[i].equals(b[i])) n++;
+        return n;
+    }
+
+    /** How many blocks differ, and the first of them. */
+    private static String difference(BlockState[] a, BlockState[] b) {
+        for (int i = 0; i < a.length; i++) {
+            if (!a[i].equals(b[i])) return differs(a, b) + " blocks; at " + i % 64 + "," + i / 4096 + "," + i / 64 % 64 + " " + a[i] + " became " + b[i];
+        }
+        return "none";
+    }
+
+    private static Map<String, Object> op(String op, Object... rest) {
+        JsonOut o = new JsonOut().put("op", op);
+        for (int i = 0; i < rest.length; i += 2) {
+            if (rest[i + 1] instanceof Integer n) o.put((String) rest[i], n);
+            else o.put((String) rest[i], (String) rest[i + 1]);
+        }
+        return Json.object(Json.parse(o.toString()));
+    }
+
+    private static void edit(GameTestHelper h, ComposeSite s, Map<String, Object> o) {
+        BlockPos c = h.absolutePos(new BlockPos(32, 8, 32));
+        String wrong = ComposeServer.edit(s, o, c.getX(), c.getZ());
+        if (wrong != null) h.fail("refused: " + wrong);
+    }
+
+    private static void settled(GameTestHelper h, ComposeSite s) {
+        h.assertTrue(!s.composing && !s.working() && s.result != null, "still building");
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 1200)
+    public void movingAndRemovingGivesTheLandBack(GameTestHelper h) {
+        // Grass dies under a new wall and spreads over bare earth by itself; that is the world's doing, not the project's.
+        var server = h.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule random_tick_speed 0");
+        land(h);
+        BlockState[] before = snapshot(h);
+        ComposeSite s = ComposeServer.create(h.getLevel(), "gametest");
+        Piece p = Piece.of("chapel", Presets.get("chapel").params(7));
+        BlockPos at = h.absolutePos(new BlockPos(22, 8, 30));
+        p.x = at.getX();
+        p.z = at.getZ();
+        p.lift = -2;
+        BlockState[][] seen = new BlockState[3][];
+        h.startSequence().thenExecute(() -> edit(h, s, op("piece", "piece", p.toJson())))
+                .thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    seen[0] = snapshot(h);
+                    h.assertTrue(differs(before, seen[0]) > 500, "nothing was built: " + differs(before, seen[0]) + " applied " + s.appliedCount() + " " + s.result.pieces().values().stream().map(i -> i.id() + " y" + i.y() + java.util.Arrays.toString(i.min()) + java.util.Arrays.toString(i.max())).toList() + " at " + at);
+                    h.assertTrue(!h.getBlockState(new BlockPos(26, 11, 32)).is(Blocks.CHEST), "the chest is still in the nave");
+                    Piece q = s.project.pieces.get(0).copy();
+                    q.z += 8;
+                    q.turns = 1;
+                    edit(h, s, op("piece", "piece", q.toJson()));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    seen[1] = snapshot(h);
+                    h.assertTrue(differs(seen[0], seen[1]) > 500, "it did not move");
+                    edit(h, s, op("undo"));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    h.assertTrue(differs(seen[0], snapshot(h)) == 0, "undo gave something else: " + differs(seen[0], snapshot(h)));
+                    // As if the world had been closed and opened again.
+                    s.saveWorld().run();
+                    Path folder = h.getLevel().getServer().getWorldPath(LevelResource.ROOT).resolve("capella").resolve("compose");
+                    ComposeSite again = new ComposeSite(h.getLevel(), s.project.copy(), folder);
+                    h.assertTrue(again.appliedCount() == s.appliedCount() && again.originalCount() == s.originalCount(), "saved and read back differently");
+                    edit(h, s, op("redo"));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    h.assertTrue(differs(seen[1], snapshot(h)) == 0, "redo gave something else: " + difference(seen[1], snapshot(h)));
+                    // A block changed by hand outside anything that moves is left alone.
+                    edit(h, s, op("remove", "id", s.project.pieces.get(0).id));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    BlockState[] after = snapshot(h);
+                    h.assertTrue(differs(before, after) == 0, "land not put back: " + difference(before, after));
+                    h.assertTrue(h.<ChestBlockEntity>getBlockEntity(new BlockPos(26, 11, 32), ChestBlockEntity.class).getItem(3).getCount() == 5, "the chest came back empty");
+                    edit(h, s, op("delete"));
+                }).thenExecuteAfter(20, () -> h.assertTrue(ComposeServer.site(h.getLevel(), s.project.id) == null, "the project is still there")).thenSucceed();
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void handWorkSurvivesAndLockedPiecesStay(GameTestHelper h) {
+        land(h);
+        ComposeSite s = ComposeServer.create(h.getLevel(), "gametest lock");
+        Piece p = Piece.of("chapel", Presets.get("chapel").params(7));
+        BlockPos at = h.absolutePos(new BlockPos(22, 8, 30));
+        p.x = at.getX();
+        p.z = at.getZ();
+        BlockPos[] mine = {null};
+        h.startSequence().thenExecute(() -> edit(h, s, op("piece", "piece", p.toJson())))
+                .thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    mine[0] = new BlockPos(p.x + 3, s.result.pieces().get(1).y() - 1, p.z);
+                    h.getLevel().setBlockAndUpdate(mine[0], Blocks.GOLD_BLOCK.defaultBlockState());
+                    Piece q = s.project.pieces.get(0).copy();
+                    q.locked = true;
+                    edit(h, s, op("piece", "piece", q.toJson()));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    h.assertTrue(h.getLevel().getBlockState(mine[0]).is(Blocks.GOLD_BLOCK), "a hand-placed block was overwritten");
+                    Piece q = s.project.pieces.get(0).copy();
+                    q.x += 5;
+                    h.assertTrue("locked".equals(ComposeServer.edit(s, op("piece", "piece", q.toJson()), q.x, q.z)), "a locked piece moved");
+                    h.assertTrue("locked".equals(ComposeServer.edit(s, op("remove", "id", 1), q.x, q.z)), "a locked piece was removed");
+                    edit(h, s, op("delete"));
+                }).thenExecuteAfter(20, () -> {
+                }).thenSucceed();
+    }
+}

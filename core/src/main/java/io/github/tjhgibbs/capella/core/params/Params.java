@@ -34,6 +34,78 @@ public final class Params {
     /** Farmhouse storeys, the ground floor included. */
     public static final Param.Int HOUSE_STOREYS = reg(new Param.Int("house_storeys", "Storeys", Category.SIZE, 2, 4, 2));
 
+    public enum Garth { WELL, FOUNTAIN, TREE, LAWN }
+    public enum CourtShape { SQUARE, OCTAGON, HEXAGON, ROUND }
+    public enum CourtTop { ROOF, TERRACE }
+    /** A courtyard's plan, inside its length and width. */
+    public static final Param.Choice<CourtShape> COURT_SHAPE = reg(new Param.Choice<>("court_shape", "Shape", Category.PLAN, CourtShape.class, CourtShape.SQUARE));
+    /** Floors of walks, one over another. */
+    public static final Param.Int COURT_FLOORS = reg(new Param.Int("court_floors", "Floors", Category.ELEVATION, 1, 4, 1));
+    /** A pitched roof, or a terrace to walk on. */
+    public static final Param.Choice<CourtTop> COURT_TOP = reg(new Param.Choice<>("court_top", "Top", Category.ELEVATION, CourtTop.class, CourtTop.ROOF));
+    /** What stands in the middle of a courtyard. */
+    public static final Param.Choice<Garth> GARTH = reg(new Param.Choice<>("garth", "Centrepiece", Category.PLAN, Garth.class, Garth.FOUNTAIN));
+
+    public enum PartRoof {
+        HIP, GABLE,
+        /** A gable over every bay, on all four sides. */
+        GABLES,
+        SPIRE, FLAT
+    }
+    public enum PartWindows {
+        TRACERY, LANCETS, SLITS,
+        /** Mostly blank wall: framed lit pairs low down, single tall slits above, a lit eye under the eaves. */
+        SPARSE,
+        BLIND
+    }
+    public enum Buttresses {
+        NONE,
+        /** Flying from the two long flanks, clear of the ends. */
+        FLANKS,
+        /** From all four sides. */
+        ALL
+    }
+    public enum Turrets {
+        NONE,
+        /** Corbelled out near the top. */
+        CORNERS,
+        /** Up from the ground. */
+        FULL
+    }
+    public enum GridTowers { EQUAL, RISING, FALLING, LOW }
+    public static final Param.Choice<PartRoof> PART_ROOF = reg(new Param.Choice<>("part_roof", "Roof", Category.ELEVATION, PartRoof.class, PartRoof.GABLE));
+    public static final Param.Choice<PartWindows> PART_WINDOWS = reg(new Param.Choice<>("part_windows", "Windows", Category.STYLE, PartWindows.class, PartWindows.TRACERY));
+    /** Window storeys in a part's walls. */
+    public static final Param.Int PART_STAGES = reg(new Param.Int("part_stages", "Stages", Category.ELEVATION, 1, 8, 1));
+    /** Blocks set one on another, each narrower. */
+    public static final Param.Int PART_TIERS = reg(new Param.Int("part_tiers", "Tiers", Category.ELEVATION, 1, 4, 2));
+    public static final Param.Bool PART_FLOORS = reg(new Param.Bool("part_floors", "Floors at each stage", Category.INTERIOR, false));
+    public static final Param.Choice<Buttresses> BUTTRESSES = reg(new Param.Choice<>("flyers", "Flying buttresses", Category.TOWERS, Buttresses.class, Buttresses.NONE));
+    public static final Param.Choice<Turrets> TURRETS = reg(new Param.Choice<>("turrets", "Corner turrets", Category.TOWERS, Turrets.class, Turrets.NONE));
+    public static final Param.Bool ROSE = reg(new Param.Bool("rose", "Rose windows", Category.STYLE, true));
+    /** Crossings from west to east: how many transepts there are. */
+    public static final Param.Int GRID_NAVES_ALONG = reg(new Param.Int("grid_along", "Transepts", Category.PLAN, 1, 6, 3));
+    /** Crossings from north to south: how many naves there are. */
+    public static final Param.Int GRID_NAVES_ACROSS = reg(new Param.Int("grid_across", "Naves", Category.PLAN, 1, 6, 3));
+    public static final Param.Int GRID_SPAN = reg(new Param.Int("grid_span", "Crossing to crossing", Category.PLAN, 28, 64, 40));
+    public static final Param.Int GRID_TOWER = reg(new Param.Int("grid_tower", "Tower height", Category.TOWERS, 0, 80, 20));
+    public static final Param.Choice<GridTowers> GRID_TOWERS = reg(new Param.Choice<>("grid_towers", "Towers", Category.TOWERS, GridTowers.class, GridTowers.RISING));
+
+    /** What roofs are covered with: the stone's own covering, or one of these whatever the stone. */
+    public enum Roofing { MATCH, SLATE, RED, TILE, COPPER, TEAL }
+    /** Light on the outside walls after dark. */
+    public enum Floodlights {
+        NONE,
+        /** Lanterns stood on ledges. */
+        LANTERNS,
+        /** Light with no lamp to be seen. */
+        HIDDEN,
+        /** Hidden light only under caps and collars, leaving the walls dark. */
+        ACCENTS
+    }
+    public static final Param.Choice<Roofing> ROOFING = reg(new Param.Choice<>("roofing", "Roofs", Category.MATERIALS, Roofing.class, Roofing.MATCH));
+    public static final Param.Choice<Floodlights> FLOODLIGHTS = reg(new Param.Choice<>("floodlights", "Outside lights", Category.MATERIALS, Floodlights.class, Floodlights.NONE));
+
     /** Signed percentage grade along the bridge, quantised to walkable half-block terraces. */
     public static final Param.Int BRIDGE_SLOPE = reg(new Param.Int("bridge_slope", "Slope (%)", Category.PLAN, -25, 25, 0));
     /** Relative heading in 22.5 degree steps; placement quarter-turns are added to it. */
@@ -158,6 +230,15 @@ public final class Params {
             case PARISH -> new int[][]{{28, 80}, {11, 25}, {6, 16}}[i];
             case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}}[i];
             case ABBEY -> new int[][]{{44, 110}, {34, 48}, {30, 60}}[i];
+            case COURTYARD -> new int[][]{{17, 81}, {17, 81}, {5, 12}}[i];
+            case GREAT_HALL -> new int[][]{{15, 121}, {11, 41}, {8, 80}}[i];
+            case ROSE_FRONT -> new int[][]{{5, 5}, {17, 61}, {16, 80}}[i];
+            case GATE_FRONT -> new int[][]{{13, 41}, {29, 81}, {24, 90}}[i];
+            case GABLED_KEEP -> new int[][]{{21, 81}, {21, 81}, {30, 180}}[i];
+            case TIERED_SPIRE -> new int[][]{{15, 61}, {15, 61}, {30, 180}}[i];
+            case STATELY_TOWER -> new int[][]{{15, 35}, {15, 35}, {40, 160}}[i];
+            case BUTTRESS_ROW -> new int[][]{{8, 25}, {3, 81}, {12, 90}}[i];
+            case CROSSING_GRID -> new int[][]{{1, 1}, {11, 25}, {12, 40}}[i];
             case CATHEDRAL -> new int[][]{{70, 240}, {40, 100}, {24, 80}}[i];
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> new int[][]{{7, 13}, {7, 13}, {8, 32}}[i];
             case BARRACKS, STABLES -> new int[][]{{15, 65}, {9, 21}, {5, 24}}[i];
@@ -178,6 +259,15 @@ public final class Params {
             case PARISH -> new int[]{46, 15, 12};
             case TOWER -> new int[]{9, 9, 30};
             case ABBEY -> new int[]{90, 40, 44};
+            case COURTYARD -> new int[]{33, 33, 6};
+            case GREAT_HALL -> new int[]{49, 19, 18};
+            case ROSE_FRONT -> new int[]{5, 29, 34};
+            case GATE_FRONT -> new int[]{19, 43, 42};
+            case GABLED_KEEP -> new int[]{41, 41, 100};
+            case TIERED_SPIRE -> new int[]{29, 29, 90};
+            case STATELY_TOWER -> new int[]{19, 19, 66};
+            case BUTTRESS_ROW -> new int[]{12, 25, 32};
+            case CROSSING_GRID -> new int[]{1, 15, 18};
             case CATHEDRAL -> new int[]{104, 52, 63};
             case GREAT_TOWER -> new int[]{21, 21, 84};
             case SENTRY_TOWER -> new int[]{9, 9, 16};
@@ -194,8 +284,27 @@ public final class Params {
     /** Whether a setting means anything for this type (the GUI hides the rest). */
     public static boolean applies(Param<?> p, BuildingType type) {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
+        if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
+        if (type.group == Group.PARTS) {
+            if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return p != PART_WINDOWS && p != LIGHTING || type != BuildingType.STATELY_TOWER && type != BuildingType.BUTTRESS_ROW || p == LIGHTING && type == BuildingType.STATELY_TOWER;
+            boolean grid = type == BuildingType.CROSSING_GRID;
+            if (p == LENGTH) return !grid && type != BuildingType.TIERED_SPIRE && type != BuildingType.STATELY_TOWER && type != BuildingType.ROSE_FRONT;
+            if (p == FURNISHINGS || p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
+            if (p == PART_STAGES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || type == BuildingType.GATE_FRONT || type == BuildingType.STATELY_TOWER;
+            if (p == PART_TIERS) return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE;
+            if (p == PART_ROOF) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
+            if (p == BUTTRESSES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP;
+            if (p == TURRETS) return type != BuildingType.BUTTRESS_ROW && type != BuildingType.ROSE_FRONT && type != BuildingType.GATE_FRONT;
+            if (p == ROSE) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
+            return grid && gridOnly(p);
+        }
+        if (partOnly(p)) return false;
         if (type.group == Group.HOUSES) return p == TYPE || p == FURNISHINGS || p == HOUSE_ROOF || p == HOUSE_LAYOUT
                 || type == BuildingType.FARMHOUSE && (p == HOUSE_CLADDING || p == HOUSE_STOREYS);
+        if (type == BuildingType.COURTYARD) return p == TYPE || p == LENGTH || p == WIDTH || p == HEIGHT || p == GARTH
+                || p == COURT_SHAPE || p == COURT_FLOORS || p == COURT_TOP
+                || p == TRACERY || p == FURNISHINGS || p == LIGHTING || p == STONE;
+        if (p == GARTH || p == COURT_SHAPE || p == COURT_FLOORS || p == COURT_TOP) return false;
         if (p == HOUSE_ROOF || p == HOUSE_LAYOUT || p == HOUSE_CLADDING || p == HOUSE_STOREYS) return false;
         boolean small = !type.cathedralPlan();
         if (p == TYPE || p == WIDTH || p == HEIGHT || p == STONE || p == LIGHTING) return true;
@@ -217,9 +326,18 @@ public final class Params {
         return !small;
     }
 
+    private static boolean gridOnly(Param<?> p) {
+        return p == GRID_NAVES_ALONG || p == GRID_NAVES_ACROSS || p == GRID_SPAN || p == GRID_TOWER || p == GRID_TOWERS;
+    }
+
+    private static boolean partOnly(Param<?> p) {
+        return gridOnly(p) || p == PART_ROOF || p == PART_WINDOWS || p == PART_STAGES || p == PART_TIERS || p == PART_FLOORS || p == TURRETS || p == BUTTRESSES || p == ROSE;
+    }
+
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER;
+        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
+                && type.group != Group.PARTS;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
@@ -264,6 +382,15 @@ public final class Params {
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
             case TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, FLOOR_TIERS, STONE);
+            case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
+            case ROSE_FRONT -> List.of(TYPE, WIDTH, HEIGHT, PART_WINDOWS, STONE);
+            case GATE_FRONT -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, STONE);
+            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
+            case BUTTRESS_ROW -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, STONE);
+            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, STONE);
+            case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, STONE);
+            case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
+            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
             case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
@@ -317,6 +444,8 @@ public final class Params {
         CHAPEL(Group.CHURCHES), PARISH(Group.CHURCHES),
         /** An abbey or collegiate church: the cathedral plan on a compact section, between the parish church and the cathedral. */
         ABBEY(Group.ABBEYS),
+        /** Arcaded walks round an open court: cloisters, and courts of other shapes and more floors (see Courtyard). */
+        COURTYARD(Group.ABBEYS),
         CATHEDRAL(Group.CATHEDRALS),
         /** A free-standing bell tower, parish-scale. */
         TOWER(Group.TOWERS),
@@ -330,6 +459,8 @@ public final class Params {
         BARRACKS(Group.GARRISON), STABLES(Group.GARRISON),
         SUSPENSION_BRIDGE(Group.BRIDGES), GOTHIC_BRIDGE(Group.BRIDGES),
         STONE_VIADUCT(Group.BRIDGES), TIMBER_TRESTLE(Group.BRIDGES),
+        /** Parts of great buildings, to stand alone or be joined up (see Masses). */
+        GREAT_HALL(Group.PARTS), ROSE_FRONT(Group.PARTS), GATE_FRONT(Group.PARTS), GABLED_KEEP(Group.PARTS), TIERED_SPIRE(Group.PARTS), STATELY_TOWER(Group.PARTS), BUTTRESS_ROW(Group.PARTS), CROSSING_GRID(Group.PARTS),
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES);
 
         public boolean bridge() {
@@ -429,7 +560,10 @@ public final class Params {
     public enum Cutwaters { CAPPED, REFUGES, PINNACLES }
 
     public enum Group {
-        CHURCHES, ABBEYS, CATHEDRALS, TOWERS, WALLS, GARRISON, BRIDGES, HOUSES
+        CHURCHES, ABBEYS, CATHEDRALS,
+        /** Offered in compose mode; the generator's list leaves them out. */
+        PARTS,
+        TOWERS, WALLS, GARRISON, BRIDGES, HOUSES
     }
 
     public enum Belfry {
@@ -437,7 +571,7 @@ public final class Params {
     }
 
     public enum Transepts {
-        NONE, ONE, TWO
+        NONE, ONE, TWO, THREE, FOUR
     }
 
     public enum Chevet {
@@ -485,7 +619,9 @@ public final class Params {
 
     /** Capella's palettes, by id. FROST (26.4 calcite and ice) is opt-in only: no default or preset uses it. */
     public enum Stone {
-        LIMESTONE("limestone"), DEEPSLATE("deepslate"), SANDSTONE("sandstone"), BLACKSTONE("blackstone-basalt"), FROST("frost");
+        LIMESTONE("limestone"), DEEPSLATE("deepslate"), SANDSTONE("sandstone"), BLACKSTONE("blackstone-basalt"), FROST("frost"),
+        /** Pale walls without the ice, under slate. */
+        CHALK("chalk");
 
         public final String paletteId;
 
