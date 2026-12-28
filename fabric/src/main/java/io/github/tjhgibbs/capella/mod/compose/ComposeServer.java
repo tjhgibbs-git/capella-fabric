@@ -27,6 +27,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -315,6 +317,12 @@ public final class ComposeServer {
             server.execute(() -> {
                 s.composing = false;
                 if (SITES.get(s.project.id) != s) return;
+                // New land can take minutes to generate. What was read so far is kept, so going again carries on from there.
+                if (failed instanceof CompletionException && failed.getCause() instanceof TimeoutException && s.waits++ < 10) {
+                    compose(s);
+                    return;
+                }
+                s.waits = 0;
                 if (failed != null) {
                     // Never drop the record of land that has not been put back.
                     s.deleting = false;

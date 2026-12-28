@@ -63,6 +63,8 @@ final class ComposeSite {
     /** Bumped by each edit; a composition for an older revision is dropped. */
     int revision;
     boolean composing, deleting;
+    /** Times in a row the land has been slow to load. */
+    int waits;
     private final Path folder;
 
     private Cells applied = new Cells();

@@ -288,6 +288,20 @@ class ComposerTest {
         }
     }
 
+    /** On a slope the side walls stand on the deck with no slit under them. */
+    @Test
+    void parapetsStandOnTheirDeck() {
+        for (Link.Kind kind : new Link.Kind[]{Link.Kind.GALLERY, Link.Kind.ARCADE}) for (double[] to : new double[][]{{50, 112, 0}, {40, 90, 40}}) {
+            Cells c = link(kind, new double[]{0, 100, 0}, to, 5, Site.EMPTY).cells();
+            c.forEach((x, y, z, id) -> {
+                String s = StateIds.name(id);
+                if (!s.contains("_slab[") || !s.contains("type=bottom")) return;
+                int over = c.get(x, y + 1, z);
+                assertTrue(over <= StateIds.AIR || StateIds.name(over).contains("["), "a slit under " + x + "," + (y + 1) + "," + z + " " + StateIds.name(over));
+            });
+        }
+    }
+
     /** Steps down from a walled yard go through its edge in the open, not under it. */
     @Test
     void stepsOpenTheYardTheyLeave() {
@@ -318,6 +332,34 @@ class ComposerTest {
             for (int y = 64; y < 100; y++) if (r.cells().get(x, y, z) > StateIds.AIR) solid = y;
             assertTrue(solid <= last, "nothing overhead at " + i);
             last = solid;
+        }
+    }
+
+    /** The fill behind a tall retaining wall never shows, not even at the sides of its arches. */
+    @Test
+    void retainingWallsHideTheirFill() {
+        // Land of a kind no wall is built from.
+        Ground.Source land = (x0, z0, x1, z1) -> {
+            Ground g = new Ground(x0, z0, x1, z1);
+            for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) g.set(x, z, 64, 64, "minecraft:mycelium", "minecraft:clay", "minecraft:netherrack");
+            return g;
+        };
+        for (String id : new String[]{"greathall", "statelytower"}) for (Piece.Base base : Piece.Base.values()) for (int high : new int[]{78, 100}) {
+            Project p = new Project();
+            Piece q = piece(p, id, 0, 0, 0);
+            q.autoY = false;
+            q.y = high;
+            q.margin = 6;
+            q.edge = Piece.Edge.WALL;
+            q.base = base;
+            Cells c = new Composer().compose(p, land).cells();
+            c.forEach((x, y, z, b) -> {
+                String s = StateIds.name(b);
+                if (y <= 65 || y >= high - 1 || !s.equals("minecraft:clay") && !s.equals("minecraft:netherrack")) return;
+                for (int[] d : Sockets.DIRS) {
+                    assertTrue(c.get(x + d[0], y, z + d[1]) > StateIds.AIR, id + " " + base + " at " + high + ": " + s + " shows at " + x + "," + y + "," + z);
+                }
+            });
         }
     }
 

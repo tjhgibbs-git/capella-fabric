@@ -397,7 +397,11 @@ final class LinkBuilder {
 
     private void parapet(int x, int z, double t, int full, double level, double off) {
         int base = (int) Math.floor(level);
-        if (level > base + 0.25) base++;
+        if (level > base + 0.25) {
+            // The wall stands on the half step itself, not over a slit beside it.
+            stone(style.trim, x, base, z);
+            base++;
+        }
         if (k.kind == Link.Kind.GALLERY) {
             int plate = full + 6;
             // Posts carry the roof; each bay between them is an arched light over a low wall.
@@ -408,12 +412,18 @@ final class LinkBuilder {
             boolean great = off <= 1;
             stone(style.trim, x, base, z);
             stone(style.trim, x, plate, z);
+            // Where the level changes the plate laps down to meet the lower one.
+            int lap = (int) Math.floor(Math.min(level(t - 1), level(t + 1))) + 5;
             for (int y = base + 1; y < plate; y++) {
+                if (y >= lap) {
+                    stone(style.trim, x, y, z);
+                    continue;
+                }
                 if (great) stone(style.wall, x, y, z);
                 else if (post <= 0.5 + (thick - 1) / 2) out.put(x, y, z, style.trim.wall(seed, x, y, z, 0), Layer.LINK);
                 else out.put(x, y, z, StateIds.AIR, Layer.LINK_AIR);
             }
-            if (!great && post > 0.5 && post < 1.6) {
+            if (!great && lap >= plate && post > 0.5 && post < 1.6) {
                 double toward = f > Math.rint(f) ? -1 : 1;
                 out.put(x, plate - 1, z, StateIds.of(style.trim.stairs(seed, x, plate - 1, z, 0) + "[facing=" + cardinal(ux * toward, uz * toward)
                         + ",half=top,shape=straight,waterlogged=false]"), Layer.LINK);

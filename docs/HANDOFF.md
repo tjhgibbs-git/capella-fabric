@@ -65,6 +65,8 @@ A separate mode for laying out many buildings on real land. The generator screen
   place, highest `Layer` wins) from a `Ground`. `PieceBuilder` does earthworks, `LinkBuilder` links, `Sockets` finds doors,
   walks and floors to connect to. Same project and land, same blocks: the client's ghosts rely on it.
 - `fabric` keeps the project and the land it replaced in the world folder, and applies only the difference, a slice per tick.
+- Links are built last, on the land as the pieces leave it (`Site`): piers avoid buildings and other links, steps leave a yard
+  through its edge, and a corner look-out is dropped if anything else stands in its place.
 - `Masses` builds the parts, `Grid` the many-naved minster, `Courtyard` the courts. Chalk stone, roof colours, sparse windows
   and outside lights are ordinary settings.
 - `Walker` (tests) walks as a player does. Keep using it: most real faults were stairs cut by a neighbour, not ugly walls.

@@ -779,6 +779,14 @@ final class PieceBuilder {
             double near = u / step, off = Math.abs(near - Math.rint(near)) * step;
             boolean pier = off < (broad ? 1.6 : 1.0);
             if (pier) {
+                // The sides of the recesses next to it are its own flanks, not the fill behind.
+                for (int r = 1; arches && r <= 3; r++) {
+                    int gx = cx - dx * r, gz = cz - dz * r;
+                    if (gx < 0 || gz < 0 || gx >= rw || gz >= rl || !mass[gz * rw + gx] && finished[gz * rw + gx] != datum) break;
+                    for (int yy = Math.min(land, ground.y(rx0 + gx, rz0 + gz)); yy < datum; yy++) {
+                        out.put(rx0 + gx, yy, rz0 + gz, (yy > land + 1 ? style.wall : style.plinth).block(seed, rx0 + gx, yy, rz0 + gz, 0), Layer.MASONRY);
+                    }
+                }
                 // A stepped buttress: one block out, two at the foot of a tall one.
                 int height = datum - land, reach = height >= 18 ? 2 : 1;
                 for (int r = 1; r <= reach; r++) {
@@ -800,6 +808,10 @@ final class PieceBuilder {
                     int bx = x - dx * r, bz = z - dz * r;
                     int foot = Math.max(land, ground.y(bx, bz));
                     for (int yy = foot + 1; yy <= soffit; yy++) out.put(bx, yy, bz, StateIds.AIR, Layer.MASONRY);
+                }
+                // The vault over the recess: masonry as far up as its neighbours open.
+                for (int r = 1; r < deep; r++) for (int yy = soffit + 1; yy <= crown + 1; yy++) {
+                    out.put(x - dx * r, yy, z - dz * r, style.wall.block(seed, x - dx * r, yy, z - dz * r, 0), Layer.MASONRY);
                 }
                 // The arch ring, as deep as the curve is steep there, so it never breaks up into steps.
                 double next = Math.max(0, across - 1);

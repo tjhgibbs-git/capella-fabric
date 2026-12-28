@@ -45,6 +45,14 @@ public class ComposeGameTests {
         return n;
     }
 
+    /** How many blocks differ, and the first of them. */
+    private static String difference(BlockState[] a, BlockState[] b) {
+        for (int i = 0; i < a.length; i++) {
+            if (!a[i].equals(b[i])) return differs(a, b) + " blocks; at " + i % 64 + "," + i / 4096 + "," + i / 64 % 64 + " " + a[i] + " became " + b[i];
+        }
+        return "none";
+    }
+
     private static Map<String, Object> op(String op, Object... rest) {
         JsonOut o = new JsonOut().put("op", op);
         for (int i = 0; i < rest.length; i += 2) {
@@ -66,6 +74,9 @@ public class ComposeGameTests {
 
     @GameTest(structure = EMPTY_64, maxTicks = 1200)
     public void movingAndRemovingGivesTheLandBack(GameTestHelper h) {
+        // Grass dies under a new wall and spreads over bare earth by itself; that is the world's doing, not the project's.
+        var server = h.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule random_tick_speed 0");
         land(h);
         BlockState[] before = snapshot(h);
         ComposeSite s = ComposeServer.create(h.getLevel(), "gametest");
@@ -101,13 +112,13 @@ public class ComposeGameTests {
                     edit(h, s, op("redo"));
                 }).thenExecuteAfter(5, () -> {
                 }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
-                    h.assertTrue(differs(seen[1], snapshot(h)) == 0, "redo gave something else");
+                    h.assertTrue(differs(seen[1], snapshot(h)) == 0, "redo gave something else: " + difference(seen[1], snapshot(h)));
                     // A block changed by hand outside anything that moves is left alone.
                     edit(h, s, op("remove", "id", s.project.pieces.get(0).id));
                 }).thenExecuteAfter(5, () -> {
                 }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
-                    int off = differs(before, snapshot(h));
-                    h.assertTrue(off == 0, off + " blocks of land not put back");
+                    BlockState[] after = snapshot(h);
+                    h.assertTrue(differs(before, after) == 0, "land not put back: " + difference(before, after));
                     h.assertTrue(h.<ChestBlockEntity>getBlockEntity(new BlockPos(26, 11, 32), ChestBlockEntity.class).getItem(3).getCount() == 5, "the chest came back empty");
                     edit(h, s, op("delete"));
                 }).thenExecuteAfter(20, () -> h.assertTrue(ComposeServer.site(h.getLevel(), s.project.id) == null, "the project is still there")).thenSucceed();

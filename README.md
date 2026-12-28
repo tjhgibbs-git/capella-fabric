@@ -148,8 +148,8 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
   step with the slope) or *floating*. Its edge is an earth bank, a wall, or whichever suits the drop. Walls hold back cuts
   as well as fills. A tall walled terrace gets a parapet, corner look-outs and, where no link crosses it, a vaulted undercroft.
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
-  arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, and
-  open a doorway where they arrive.
+  arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, open
+  a doorway where they arrive, and keep their piers off other buildings and paths.
 - **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, stately tower, tiered spire and gabled keep; flying
   buttresses to set against any wall (keeps and halls can also grow their own); a minster grid
   of any number of naves and transepts, each crossing with its tower, stepping down a hillside; and courtyards: square,
