@@ -117,6 +117,11 @@ public final class GeneratorScreen extends Screen {
         ClientPrefs.collapsed.remove(Presets.get(presetId).params(1).get(Params.TYPE).group);
     }
 
+    /** The settings last left on this screen, for compose mode to place; null if it has not been opened. */
+    static BuildingParams current() {
+        return lastParams == null ? null : lastParams.copy();
+    }
+
     private static long newSeed() {
         return ThreadLocalRandom.current().nextLong(1, 1L << 40);
     }
@@ -180,7 +185,11 @@ public final class GeneratorScreen extends Screen {
 
     private void buildPresetList() {
         presets.clear();
-        presets.bounds(PAD + 2, bodyTop() + 2, leftW() - 2, bodyBottom() - bodyTop() - 2);
+        // Compose mode sits under the list: a different way of working, not another building.
+        Button compose = addRenderableWidget(Button.builder(Component.translatable("capella.button.compose"), b -> openCompose())
+                .bounds(PAD, bodyBottom() - ROW + 2, leftW(), ROW - 2).tooltip(Tooltip.create(Component.translatable("capella.tooltip.compose"))).build());
+        compose.active = Minecraft.getInstance().level != null && ComposeClient.available();
+        presets.bounds(PAD + 2, bodyTop() + 2, leftW() - 2, bodyBottom() - bodyTop() - ROW - 4);
         // One foldable collection per group: churches, abbey churches, cathedrals, towers, walls.
         Map<Params.Group, List<Presets.Preset>> byGroup = new EnumMap<>(Params.Group.class);
         for (Presets.Preset p : Presets.all()) {
@@ -196,6 +205,12 @@ public final class GeneratorScreen extends Screen {
         }
         presets.scroll(presetScroll);
         presets.layout();
+    }
+
+    private void openCompose() {
+        lastParams = params.copy();
+        lastPreset = presetId;
+        Minecraft.getInstance().setScreenAndShow(new ComposeScreen(null));
     }
 
     private void addPresetRow(Presets.Preset p) {

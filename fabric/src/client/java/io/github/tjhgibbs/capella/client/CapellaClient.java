@@ -11,16 +11,21 @@ import net.minecraft.resources.Identifier;
 /** Client entrypoint: the key that opens the generator screen (H by default; Sylvan, the tree generator, has G). */
 public final class CapellaClient implements ClientModInitializer {
     static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(CapellaMod.MOD_ID, "main"));
-    static KeyMapping openKey;
+    static KeyMapping openKey, composeKey;
 
     @Override
     public void onInitializeClient() {
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.capella.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, CATEGORY));
+        composeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.capella.compose", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, CATEGORY));
+        ComposeClient.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             // Key mappings only register clicks while no screen has the input, so this cannot
             // open the generator on top of another screen.
             while (openKey.consumeClick()) {
                 mc.setScreenAndShow(new GeneratorScreen(null));
+            }
+            while (composeKey.consumeClick()) {
+                mc.setScreenAndShow(new ComposeScreen(null));
             }
         });
     }
