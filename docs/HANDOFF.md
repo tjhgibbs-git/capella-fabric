@@ -71,7 +71,7 @@ A separate mode for laying out many buildings on real land. The generator screen
   and outside lights are ordinary settings.
 - `Walker` (tests) walks as a player does. Keep using it: most real faults were stairs cut by a neighbour, not ugly walls.
 - Not split: a yard is one level. Vary height by giving neighbours different levels.
-- Not checked: two players composing at once; locking and *Finish* by hand in the screen; a tunnelled link in game.
+- Not checked: two players composing at once; locking and *Finish* by hand in the screen.
 
 ## Unreleased: cathedrals to play in (2026-12)
 

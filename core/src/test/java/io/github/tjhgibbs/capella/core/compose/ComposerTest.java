@@ -302,6 +302,23 @@ class ComposerTest {
         }
     }
 
+    /** Lamps stand singly, on both sides, however the way slants. */
+    @Test
+    void lampsStandSingly() {
+        for (Link.Kind kind : new Link.Kind[]{Link.Kind.PATH, Link.Kind.STEPS}) for (double[] to : new double[][]{{50, 72, 0}, {40, 72, 40}, {45, 72, 17}, {-20, 72, 48}}) for (int width : new int[]{5, 7}) {
+            Cells c = link(kind, new double[]{0, 64, 0}, to, width, Site.EMPTY).cells();
+            int[] n = {0};
+            c.forEach((x, y, z, id) -> {
+                if (!StateIds.name(id).startsWith("minecraft:lantern")) return;
+                n[0]++;
+                for (int[] d : Sockets.DIRS) for (int up = -1; up <= 1; up++) {
+                    assertFalse(StateIds.name(c.get(x + d[0], y + up, z + d[1])).startsWith("minecraft:lantern"), kind + " two lamps at " + x + "," + z);
+                }
+            });
+            assertTrue(n[0] >= 2 * (int) (Math.hypot(to[0], to[2]) / 9) - 2, kind + " to " + to[0] + "," + to[2] + " width " + width + " has " + n[0]);
+        }
+    }
+
     /** Steps down from a walled yard go through its edge in the open, not under it. */
     @Test
     void stepsOpenTheYardTheyLeave() {

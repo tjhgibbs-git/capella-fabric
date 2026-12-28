@@ -209,6 +209,13 @@ final class LinkBuilder {
         }
     }
 
+    /** Whether this is the one cell of its side that carries the lamp for its stretch of nine; on a slant two would fit the line. */
+    private boolean lampAt(int x, int z, double t, double c) {
+        double at = 9 * Math.rint((t - 4) / 9) + 4, inner = Math.max(half - thick / 2, thick * 0.65), outer = Math.max(half + thick / 2, thick * 1.55);
+        double out = Math.signum(c) * (inner + outer) / 2;
+        return at <= length && x == Math.round(a.ox() + ux * at - uz * out) && z == Math.round(a.oz() + uz * at + ux * out);
+    }
+
     private boolean edge(double c) {
         return Math.abs(c) > Math.max(half - thick / 2 - 0.01, thick * 0.65) && within(c);
     }
@@ -608,7 +615,7 @@ final class LinkBuilder {
         int rail = here + (stepAt(t + s) > here ? 1 : 0);
         if (rim && here - land > 2) out.put(x, rail, z, style.trim.wall(seed, x, here, z, 0), Layer.LINK);
         // A lamp on both sides every so often leads the eye up the flight.
-        if (rim && Math.floorMod(Math.round(t), 9) == 4) {
+        if (rim && lampAt(x, z, t, c)) {
             out.put(x, rail, z, style.trim.block(seed, x, rail, z, 0), Layer.LINK);
             out.put(x, rail + 1, z, "minecraft:lantern[hanging=false,waterlogged=false]", Layer.LINK);
         }
@@ -660,7 +667,7 @@ final class LinkBuilder {
         boolean rim = edge(c);
         int full = deck(x, z, level, rim ? style.trim : style.floorField);
         column(style.plinth, x, Math.min(land, full), full - 1, z);
-        if (rim && Math.floorMod(Math.round(t), 9) == 4) {
+        if (rim && lampAt(x, z, t, c)) {
             int at = level > Math.floor(level) + 0.25 ? full + 2 : full + 1;
             out.put(x, at - 1, z, style.trim.block(seed, x, at - 1, z, 0), Layer.LINK);
             out.put(x, at, z, style.trim.wall(seed, x, at, z, 0) + "[east=none,north=none,south=none,up=true,waterlogged=false,west=none]", Layer.LINK);
