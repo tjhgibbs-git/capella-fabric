@@ -34,6 +34,18 @@ public final class Params {
     /** Farmhouse storeys, the ground floor included. */
     public static final Param.Int HOUSE_STOREYS = reg(new Param.Int("house_storeys", "Storeys", Category.SIZE, 2, 4, 2));
 
+    public enum Garth { WELL, FOUNTAIN, TREE, LAWN }
+    public enum CourtShape { SQUARE, OCTAGON, HEXAGON, ROUND }
+    public enum CourtTop { ROOF, TERRACE }
+    /** A courtyard's plan, inside its length and width. */
+    public static final Param.Choice<CourtShape> COURT_SHAPE = reg(new Param.Choice<>("court_shape", "Shape", Category.PLAN, CourtShape.class, CourtShape.SQUARE));
+    /** Floors of walks, one over another. */
+    public static final Param.Int COURT_FLOORS = reg(new Param.Int("court_floors", "Floors", Category.ELEVATION, 1, 4, 1));
+    /** A pitched roof, or a terrace to walk on. */
+    public static final Param.Choice<CourtTop> COURT_TOP = reg(new Param.Choice<>("court_top", "Top", Category.ELEVATION, CourtTop.class, CourtTop.ROOF));
+    /** What stands in the middle of a courtyard. */
+    public static final Param.Choice<Garth> GARTH = reg(new Param.Choice<>("garth", "Centrepiece", Category.PLAN, Garth.class, Garth.FOUNTAIN));
+
     /** Signed percentage grade along the bridge, quantised to walkable half-block terraces. */
     public static final Param.Int BRIDGE_SLOPE = reg(new Param.Int("bridge_slope", "Slope (%)", Category.PLAN, -25, 25, 0));
     /** Relative heading in 22.5 degree steps; placement quarter-turns are added to it. */
@@ -158,6 +170,7 @@ public final class Params {
             case PARISH -> new int[][]{{28, 80}, {11, 25}, {6, 16}}[i];
             case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}}[i];
             case ABBEY -> new int[][]{{44, 110}, {34, 48}, {30, 60}}[i];
+            case COURTYARD -> new int[][]{{17, 81}, {17, 81}, {5, 12}}[i];
             case CATHEDRAL -> new int[][]{{70, 240}, {40, 100}, {24, 80}}[i];
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> new int[][]{{7, 13}, {7, 13}, {8, 32}}[i];
             case BARRACKS, STABLES -> new int[][]{{15, 65}, {9, 21}, {5, 24}}[i];
@@ -178,6 +191,7 @@ public final class Params {
             case PARISH -> new int[]{46, 15, 12};
             case TOWER -> new int[]{9, 9, 30};
             case ABBEY -> new int[]{90, 40, 44};
+            case COURTYARD -> new int[]{33, 33, 6};
             case CATHEDRAL -> new int[]{104, 52, 63};
             case GREAT_TOWER -> new int[]{21, 21, 84};
             case SENTRY_TOWER -> new int[]{9, 9, 16};
@@ -196,6 +210,10 @@ public final class Params {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.group == Group.HOUSES) return p == TYPE || p == FURNISHINGS || p == HOUSE_ROOF || p == HOUSE_LAYOUT
                 || type == BuildingType.FARMHOUSE && (p == HOUSE_CLADDING || p == HOUSE_STOREYS);
+        if (type == BuildingType.COURTYARD) return p == TYPE || p == LENGTH || p == WIDTH || p == HEIGHT || p == GARTH
+                || p == COURT_SHAPE || p == COURT_FLOORS || p == COURT_TOP
+                || p == TRACERY || p == FURNISHINGS || p == LIGHTING || p == STONE;
+        if (p == GARTH || p == COURT_SHAPE || p == COURT_FLOORS || p == COURT_TOP) return false;
         if (p == HOUSE_ROOF || p == HOUSE_LAYOUT || p == HOUSE_CLADDING || p == HOUSE_STOREYS) return false;
         boolean small = !type.cathedralPlan();
         if (p == TYPE || p == WIDTH || p == HEIGHT || p == STONE || p == LIGHTING) return true;
@@ -219,7 +237,7 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER;
+        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
@@ -264,6 +282,7 @@ public final class Params {
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
             case TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, FLOOR_TIERS, STONE);
+            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
             case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
@@ -317,6 +336,8 @@ public final class Params {
         CHAPEL(Group.CHURCHES), PARISH(Group.CHURCHES),
         /** An abbey or collegiate church: the cathedral plan on a compact section, between the parish church and the cathedral. */
         ABBEY(Group.ABBEYS),
+        /** Arcaded walks round an open court: cloisters, and courts of other shapes and more floors (see Courtyard). */
+        COURTYARD(Group.ABBEYS),
         CATHEDRAL(Group.CATHEDRALS),
         /** A free-standing bell tower, parish-scale. */
         TOWER(Group.TOWERS),

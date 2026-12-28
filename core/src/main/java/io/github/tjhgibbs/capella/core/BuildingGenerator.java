@@ -73,6 +73,7 @@ public final class BuildingGenerator {
             return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
                     new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
         }
+        if (params.get(Params.TYPE) == Params.BuildingType.COURTYARD) return generateCourtyard(params, turns);
         if (params.get(Params.TYPE).fortification()) return generateFortification(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.GREAT_TOWER) return generateGreatTower(params, turns);
         if (!params.get(Params.TYPE).cathedralPlan()) return generateSmall(params, turns);
@@ -129,6 +130,16 @@ public final class BuildingGenerator {
     private static GeneratedBuilding generateFortification(BuildingParams params, int turns) {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Fortification.build(params, turns);
+        Finish.apply(volume, params);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private static GeneratedBuilding generateCourtyard(BuildingParams params, int turns) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Courtyard.build(params, turns);
         Finish.apply(volume, params);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);

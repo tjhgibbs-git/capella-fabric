@@ -72,6 +72,19 @@ public final class Presets {
                         .set(Params.CROSSING_HEIGHT, 26).set(Params.CROSSING_CAP, Cap.FLAT)
                         .set(Params.WEST_TOWERS, 1).set(Params.WEST_TOWER_HEIGHT, 66).set(Params.TOWER_CAP, Cap.SPIRE)
                         .set(Params.ARCH_PROFILE, 0.82).set(Params.PIER_FORM, PierForm.CLUSTERED).set(Params.TRACERY, Tracery.BAR));
+        add("cloister", "Cloister", "Four vaulted walks under one roof, arcaded round a garden court with a fountain.",
+                p -> size(p, BuildingType.COURTYARD, 33, 33, 6));
+        add("smallcloister", "Little cloister", "A close-set cloister round a well, for a priory or a castle ward.",
+                p -> size(p, BuildingType.COURTYARD, 21, 21, 5).set(Params.GARTH, Params.Garth.WELL).set(Params.TRACERY, Tracery.LANCET));
+        add("greatcloister", "Great cloister", "Broad walks and tall traceried bays round a long garth with an old tree.",
+                p -> size(p, BuildingType.COURTYARD, 57, 45, 8).set(Params.GARTH, Params.Garth.TREE));
+        add("octagoncourt", "Octagon court", "An eight-sided court with two floors of arcaded galleries.",
+                p -> size(p, BuildingType.COURTYARD, 41, 41, 7).set(Params.COURT_SHAPE, Params.CourtShape.OCTAGON).set(Params.COURT_FLOORS, 2));
+        add("hexagoncourt", "Hexagon court", "A six-sided court under one mitred roof, planted round a well.",
+                p -> size(p, BuildingType.COURTYARD, 37, 41, 6).set(Params.COURT_SHAPE, Params.CourtShape.HEXAGON).set(Params.GARTH, Params.Garth.WELL));
+        add("roundcourt", "Round court", "Three ring galleries stacked round a fountain, with a battlemented terrace on top.",
+                p -> size(p, BuildingType.COURTYARD, 45, 45, 7).set(Params.COURT_SHAPE, Params.CourtShape.ROUND).set(Params.COURT_FLOORS, 3)
+                        .set(Params.COURT_TOP, Params.CourtTop.TERRACE));
         add("abbey", "Romanesque", "Round arches, heavy cylindrical piers and a squat crossing tower.", p -> size(p, BuildingType.CATHEDRAL, ABBEY)
                 .set(Params.BAY_WIDTH, 9)
                 .set(Params.TRANSEPT_ARMS, 1).set(Params.CHEVET, Chevet.APSE).set(Params.CHAPELS, Chapels.NONE)

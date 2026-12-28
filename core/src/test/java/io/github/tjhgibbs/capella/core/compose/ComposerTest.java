@@ -1,0 +1,230 @@
+package io.github.tjhgibbs.capella.core.compose;
+
+import io.github.tjhgibbs.capella.core.Walker;
+import io.github.tjhgibbs.capella.core.params.Presets;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.IntBinaryOperator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ComposerTest {
+    private static final IntBinaryOperator SLOPE = (x, z) -> 80 + Math.floorDiv(x, 2) + (int) Math.round(3 * Math.sin(z * 0.1));
+
+    private static Piece piece(Project p, String preset, int x, int z, int turns) {
+        Piece q = Piece.of(preset, Presets.get(preset).params(1));
+        q.x = x;
+        q.z = z;
+        q.turns = turns;
+        return p.add(q);
+    }
+
+    private static Walker.World world(Composer.Result r, IntBinaryOperator land) {
+        return (x, y, z) -> {
+            int id = r.cells().get(x, y, z);
+            if (id != 0) return StateIds.name(id);
+            return y <= land.applyAsInt(x, z) ? "minecraft:stone" : "minecraft:air";
+        };
+    }
+
+    private static Map<Long, Integer> blocks(Cells c) {
+        Map<Long, Integer> out = new HashMap<>();
+        c.forEach((x, y, z, id) -> out.put(Ground.cell(x, y, z), id));
+        return out;
+    }
+
+    private static Link join(Project p, Composer.Result r, Piece a, Piece b, Link.Kind kind) {
+        Socket[] s = Composer.pair(r.pieces().get(a.id).sockets(), r.pieces().get(b.id).sockets(), kind);
+        assertNotNull(s, "a way to join " + a.preset + " and " + b.preset + " by " + kind);
+        Link k = new Link();
+        k.kind = kind;
+        k.width = kind.defaultWidth();
+        k.a = Link.End.socket(a.id, s[0].id());
+        k.b = Link.End.socket(b.id, s[1].id());
+        return p.add(k);
+    }
+
+    @Test
+    void projectsSurviveSaving() {
+        Project p = new Project();
+        p.id = "x";
+        p.name = "Castle \"one\" \\ é";
+        Piece a = piece(p, "chapel", 3, -4, 1);
+        a.fit = Piece.Fit.FOUNDATION;
+        Link k = new Link();
+        k.kind = Link.Kind.ROPE;
+        k.a = Link.End.socket(a.id, "n12.2");
+        k.b = Link.End.ground(5, 70, -9);
+        p.add(k);
+        assertEquals(p.toJson(), Project.fromJson(p.toJson()).toJson());
+        assertEquals(p.name, Project.fromJson(p.toJson()).name);
+        assertTrue(p.copy().remove(a.id));
+        Project q = p.copy();
+        q.remove(a.id);
+        assertTrue(q.links.isEmpty(), "a link goes with its building");
+    }
+
+    @Test
+    void sectionKeysRoundTrip() {
+        for (int[] c : new int[][]{{0, 0, 0}, {-1, -4, -1}, {1874999, 19, -1874999}, {-1875000, -4, 3}}) {
+            long k = Cells.key(c[0], c[1], c[2]);
+            assertEquals(List.of(c[0], c[1], c[2]), List.of(Cells.keyX(k), Cells.keyY(k), Cells.keyZ(k)));
+        }
+        long c = Ground.cell(-29_999_999, -64, 29_999_999);
+        assertEquals(List.of(-29_999_999, -64, 29_999_999), List.of(Composer.cx(c), Composer.cy(c), Composer.cz(c)));
+    }
+
+    @Test
+    void buildingsAreHeldUpAndDugIn() {
+        for (String preset : new String[]{"parish", "squarekeep", "cloister", "octagoncourt", "cathedral", "farmhouse"}) {
+            for (Piece.Fit fit : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION}) for (int turns = 0; turns < 2; turns++) {
+                Project p = new Project();
+                Piece a = piece(p, preset, 0, 0, turns);
+                a.fit = fit;
+                Composer.Result r = new Composer().compose(p, Ground.of(SLOPE));
+                Walker.World w = world(r, SLOPE);
+                var v = Composer.shape(a.params, turns).volume();
+                int y = r.pieces().get(a.id).y(), held = 0;
+                for (int x = 0; x < v.width; x++) for (int z = 0; z < v.length; z++) {
+                    int low = -1;
+                    for (int yy = 0; yy <= v.originY && low < 0; yy++) if (!StateIds.isAir(v.get(x, yy, z))) low = yy;
+                    if (low < 0) continue;
+                    int wx = x - v.originX, wz = z - v.originZ, top = y - v.originY + low;
+                    // Blind arches hollow the face, but nothing hangs: there is always a block right beneath.
+                    assertFalse(StateIds.isAir(w.at(wx, top - 1, wz)), preset + " " + fit + " hangs at " + wx + "," + wz);
+                    held++;
+                    // The hill never comes up through the floor.
+                    for (int yy = low; yy < Math.min(v.height, low + 12); yy++) {
+                        String own = v.get(x, yy, z), got = w.at(wx, y - v.originY + yy, wz);
+                        if (yy > v.originY && StateIds.isAir(own)) assertFalse(got.equals("minecraft:stone") && !own.equals(got), preset + " buried at " + wx + "," + yy + "," + wz);
+                    }
+                }
+                assertTrue(held > 50);
+            }
+        }
+    }
+
+    @Test
+    void floatLeavesTheLandAlone() {
+        Project p = new Project();
+        Piece a = piece(p, "chapel", 0, 0, 0);
+        a.fit = Piece.Fit.FLOAT;
+        a.autoY = false;
+        a.y = 200;
+        Composer.Result r = new Composer().compose(p, Ground.of(SLOPE));
+        r.cells().forEach((x, y, z, id) -> assertTrue(y >= 195, "touched the land at " + y));
+    }
+
+    @Test
+    void everyKindOfLinkCanBeWalkedFromOneBuildingIntoTheOther() {
+        IntBinaryOperator valley = (x, z) -> 100 - Math.max(0, 34 - Math.abs(x - 50));
+        for (Link.Kind kind : Link.Kind.values()) for (int skew : new int[]{0, 17}) {
+            if (kind == Link.Kind.STEPS) continue;
+            Project p = new Project();
+            Piece a = piece(p, "squarekeep", 0, 0, 2), b = piece(p, "squarekeep", 90, skew, 0);
+            Composer c = new Composer();
+            Composer.Result r = c.compose(p, Ground.of(valley));
+            Link k = join(p, r, a, b, kind);
+            r = c.compose(p, Ground.of(valley));
+            assertEquals("", r.links().get(k.id).problem(), kind.name());
+            Walker.World w = world(r, valley);
+            Socket s = Sockets.resolve(r.pieces().get(a.id).sockets(), k.a.socket), e = Sockets.resolve(r.pieces().get(b.id).sockets(), k.b.socket);
+            int in = s.depth() + 1, out = e.depth() + 1;
+            Set<Long> seen = Walker.walk(w, s.x() - s.dx() * in, s.y(), s.z() - s.dz() * in, 400_000);
+            assertTrue(seen.contains(Walker.key(e.x() - e.dx() * out, e.y(), e.z() - e.dz() * out)), kind + " skew " + skew + ": walked " + seen.size() + " from " + s + " to " + e);
+        }
+    }
+
+    @Test
+    void stepsClimbFromTheGroundToADoor() {
+        IntBinaryOperator hill = (x, z) -> x < -12 ? 70 : 80;
+        Project p = new Project();
+        Piece a = piece(p, "chapel", 0, 0, 0);
+        a.steps = false;
+        a.fit = Piece.Fit.FOUNDATION;
+        Composer c = new Composer();
+        Composer.Result r = c.compose(p, Ground.of(hill));
+        Socket door = r.pieces().get(a.id).sockets().stream().filter(s -> s.kind() == Socket.Kind.DOOR && s.dx() == -1).findFirst().orElseThrow();
+        Link k = new Link();
+        k.kind = Link.Kind.STEPS;
+        k.a = Link.End.ground(-22, 71, 6);
+        k.b = Link.End.socket(a.id, door.id());
+        p.add(k);
+        r = c.compose(p, Ground.of(hill));
+        assertEquals("", r.links().get(k.id).problem());
+        Set<Long> seen = Walker.walk(world(r, hill), -24, 71, 7, 200_000);
+        assertTrue(seen.contains(Walker.key(door.x() - door.dx() * 3, door.y(), door.z())), "walked " + seen.size() + " to " + door);
+    }
+
+    @Test
+    void linksSayWhyTheyCannotBeBuilt() {
+        Socket east = new Socket("e0", Socket.Kind.FLOOR, 0, 100, 0, 1, 0, 5, 1);
+        assertEquals("steep", Composer.problem(Link.Kind.ARCADE, east, null, null, new int[]{20, 140, 0}));
+        assertEquals("angle", Composer.problem(Link.Kind.ARCADE, east, null, null, new int[]{-40, 100, 0}));
+        assertEquals("long", Composer.problem(Link.Kind.FLYING, east, null, null, new int[]{200, 100, 0}));
+        assertEquals("short", Composer.problem(Link.Kind.ARCADE, east, null, null, new int[]{4, 100, 0}));
+        assertEquals("", Composer.problem(Link.Kind.ARCADE, east, null, null, new int[]{40, 100, 0}));
+    }
+
+    @Test
+    void editingGivesTheSameBlocksAsStartingAfresh() {
+        Project p = new Project();
+        Composer kept = new Composer();
+        Ground.Source land = Ground.of(SLOPE);
+        Piece a = piece(p, "squarekeep", 0, 0, 0), b = piece(p, "squarekeep", 5, 70, 0);
+        Composer.Result r = kept.compose(p, land);
+        join(p, r, a, b, Link.Kind.TRESTLE);
+        kept.compose(p, land);
+        Piece moved = b.copy();
+        moved.x += 9;
+        moved.turns = 1;
+        p.replace(moved);
+        assertEquals(blocks(new Composer().compose(p, land).cells()), blocks(kept.compose(p, land).cells()));
+        p.remove(moved.id);
+        Project only = new Project();
+        piece(only, "squarekeep", 0, 0, 0);
+        assertEquals(blocks(new Composer().compose(only, land).cells()), blocks(kept.compose(p, land).cells()));
+    }
+
+    @Test
+    void treesComeDownWhole() {
+        Ground.Source flat = Ground.of((x, z) -> 70);
+        Ground.Source wood = (x0, z0, x1, z1) -> {
+            Ground g = flat.sample(x0, z0, x1, z1);
+            for (int tx : new int[]{-3, -30}) {
+                for (int y = 71; y < 77; y++) g.trees.put(Ground.cell(tx, y, 0), Ground.LOG);
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) if (dx != 0 || dz != 0) g.trees.put(Ground.cell(tx + dx, 76, dz), Ground.LEAVES);
+                if (g.covers(tx, 0, tx, 0)) g.set(tx, 0, 70, 76, "minecraft:grass_block", "minecraft:dirt", "minecraft:stone");
+            }
+            return g;
+        };
+        Project p = new Project();
+        Piece a = piece(p, "chapel", 0, 0, 0);
+        a.steps = false;
+        Cells cells = new Composer().compose(p, wood).cells();
+        assertEquals(StateIds.AIR, cells.get(-3, 73, 0));
+        assertEquals(StateIds.AIR, cells.get(-5, 76, 2));
+        assertEquals(StateIds.NONE, cells.get(-30, 73, 0));
+        assertEquals(StateIds.NONE, cells.get(-32, 76, 2));
+    }
+
+    @Test
+    void everyBuildingOffersSomewhereToConnect() {
+        for (Presets.Preset preset : Presets.all()) {
+            if (preset.id().equals("colossal")) continue;
+            Piece q = Piece.of(preset.id(), preset.params(1));
+            List<Socket> s = Composer.shape(q.params, 0).sockets();
+            // A wall without a walk has nowhere to stand.
+            if (q.type().bridge() || q.type().wall() && !q.building().bool(io.github.tjhgibbs.capella.core.params.Params.WALKABLE)) continue;
+            assertFalse(s.isEmpty(), preset.id());
+            assertEquals(s.size(), s.stream().map(Socket::id).distinct().count(), preset.id() + " ids are unique");
+        }
+    }
+}
