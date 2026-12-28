@@ -37,8 +37,14 @@ public final class Finish {
     public static boolean apply(Volume v, BuildingParams p) {
         // Before the lights: a hearth becomes candles, which the lighting setting then dims.
         boolean changed = decorative(v, p) | lightsAndWindows(v, p);
-        if (Params.applies(Params.ROOFING, p.get(Params.TYPE))) changed |= roofs(v, p) | Floodlight.apply(v, p.get(Params.FLOODLIGHTS));
+        if (Params.applies(Params.ROOFING, p.get(Params.TYPE))) changed |= roofs(v, p) | floodlights(v, p);
         return changed;
+    }
+
+    private static boolean floodlights(Volume v, BuildingParams p) {
+        Params.Floodlights kind = p.get(Params.FLOODLIGHTS);
+        // Parts set their own accents, on the collars of their shafts and turrets.
+        return !(kind == Params.Floodlights.ACCENTS && p.get(Params.TYPE).group == Params.Group.PARTS) && Floodlight.apply(v, kind);
     }
 
     /** For each column, the level its roof starts from; out of reach where what is on top is not part of a broad surface of roofing. */

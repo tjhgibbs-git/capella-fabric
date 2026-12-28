@@ -93,6 +93,7 @@ final class LinkBuilder {
         int z0 = (int) Math.floor(Math.min(a.z, b.z)) - pad, z1 = (int) Math.ceil(Math.max(a.z, b.z)) + pad;
         ground = source.sample(x0, z0, x1, z1);
         if (k.kind == Link.Kind.WALL) profile();
+        else if (k.kind == Link.Kind.PATH) grade();
         else piers();
         for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
             double t = (x - a.ox()) * ux + (z - a.oz()) * uz, c = -(x - a.ox()) * uz + (z - a.oz()) * ux;
@@ -107,10 +108,12 @@ final class LinkBuilder {
             if (a.socket == null && t < -0.5 || b.socket == null && t > length + 0.5) continue;
             if (k.kind == Link.Kind.WALL) wall(x, z, t, c);
             else if (k.kind == Link.Kind.STEPS) steps(x, z, t, c);
+            else if (k.kind == Link.Kind.PATH) path(x, z, t, c);
             else if (k.kind.timber()) timber(x, z, t, c);
             else bridge(x, z, t, c);
             if (t < 0 || t > length) continue;
             if (k.kind == Link.Kind.STEPS) cutting(x, z, c, stepAt(t));
+            else if (k.kind == Link.Kind.PATH) cutting(x, z, c, (int) Math.floor(gradeAt(t)) - 1);
             else if (k.kind != Link.Kind.WALL && !k.kind.timber()) cutting(x, z, c, (int) Math.floor(level(t)) - 1);
         }
         if (k.kind == Link.Kind.GALLERY) roof(x0, z0, x1, z1);
@@ -498,12 +501,66 @@ final class LinkBuilder {
             out.put(x, here, z, PieceBuilder.stair(style.trim.stairs(seed, x, here, z, 0), cardinal(ux * s, uz * s)), Layer.LINK);
             if (rim) stone(style.wall, x, here, z);
         }
-        if (rim && here - land > 2) out.put(x, here + (stepAt(t + s) > here ? 1 : 0), z, style.trim.wall(seed, x, here, z, 0), Layer.LINK);
+        int rail = here + (stepAt(t + s) > here ? 1 : 0);
+        if (rim && here - land > 2) out.put(x, rail, z, style.trim.wall(seed, x, here, z, 0), Layer.LINK);
+        // A lamp on both sides every so often leads the eye up the flight.
+        if (rim && Math.floorMod(Math.round(t), 9) == 4) {
+            out.put(x, rail, z, style.trim.block(seed, x, rail, z, 0), Layer.LINK);
+            out.put(x, rail + 1, z, "minecraft:lantern[hanging=false,waterlogged=false]", Layer.LINK);
+        }
+    }
+
+    // ---- Paths -----------------------------------------------------------------------------------
+
+    private double[] grades;
+
+    /** The path's level at each block along: the land, smoothed, never steeper than a slab at a time, and tied to both ends. */
+    private void grade() {
+        int n = (int) Math.ceil(length) + 1;
+        double[] land = new double[n];
+        for (int i = 0; i < n; i++) land[i] = ground.y((int) Math.round(a.ox() + ux * i), (int) Math.round(a.oz() + uz * i)) + 1;
+        grades = new double[n];
+        for (int i = 0; i < n; i++) {
+            double sum = 0;
+            int m = 0;
+            for (int j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++, m++) sum += land[j];
+            double off = Math.max(0, i - 1) * 0.5, left = Math.max(0, n - 2 - i) * 0.5;
+            grades[i] = Math.clamp(Math.clamp(sum / m, a.y - off, a.y + off), b.y - left, b.y + left);
+        }
+        for (int i = 1; i < n; i++) grades[i] = Math.clamp(grades[i], grades[i - 1] - 0.5, grades[i - 1] + 0.5);
+        for (int i = n - 2; i >= 0; i--) grades[i] = Math.clamp(grades[i], grades[i + 1] - 0.5, grades[i + 1] + 0.5);
+    }
+
+    private double gradeAt(double t) {
+        return Math.round(grades[Math.clamp((int) Math.round(t), 0, grades.length - 1)] * 2) / 2.0;
+    }
+
+    private void path(int x, int z, double t, double c) {
+        double level = gradeAt(t);
+        int land = ground.y(x, z);
+        if (!within(c)) {
+            // Undergrowth is kept back from the edges; a trunk in the way takes its tree with it.
+            for (int y = land + 1; y <= land + 2; y++) out.put(x, y, z, StateIds.AIR, Layer.CUT);
+            return;
+        }
+        boolean rim = edge(c);
+        int full = deck(x, z, level, rim ? style.trim : style.floorField);
+        column(style.plinth, x, Math.min(land, full), full - 1, z);
+        if (rim && Math.floorMod(Math.round(t), 9) == 4) {
+            int at = level > Math.floor(level) + 0.25 ? full + 2 : full + 1;
+            out.put(x, at - 1, z, style.trim.block(seed, x, at - 1, z, 0), Layer.LINK);
+            out.put(x, at, z, style.trim.wall(seed, x, at, z, 0) + "[east=none,north=none,south=none,up=true,waterlogged=false,west=none]", Layer.LINK);
+            out.put(x, at + 1, z, "minecraft:lantern[hanging=false,waterlogged=false]", Layer.LINK);
+        }
     }
 
     private int stepAt(double t) {
         // One extra level of run, so the last tread is flush with the ground it leads to.
-        double f = Math.clamp((Math.round(t) + 0.5) / (Math.round(length) + 1), 0, 1);
+        double n = Math.round(length) + 1, at = Math.clamp(Math.round(t) + 0.5, 0, n);
+        // A long flight with run to spare rests at a landing every dozen steps.
+        int rests = Math.clamp((int) Math.min((Math.abs(rise) - 1) / 12, (n - Math.abs(rise)) / 5), 0, 9);
+        double each = (n - rests * 5) / (rests + 1), whole = Math.floor(at / (each + 5));
+        double f = Math.clamp((whole * each + Math.min(each, at - whole * (each + 5))) / (n - rests * 5), 0, 1);
         return a.y + (int) (rise >= 0 ? Math.floor(rise * f + 1e-6) : -Math.floor(-rise * f + 1e-6));
     }
 
@@ -522,7 +579,7 @@ final class LinkBuilder {
         stone(rim ? style.trim : style.floorField, x, full, z);
         air(x, full + 1, full + 3, z);
         double off = (x - p.x) * p.dx + (z - p.z) * p.dz;
-        boolean solid = k.kind == Link.Kind.WALL || k.kind == Link.Kind.STEPS || full - land <= 6;
+        boolean solid = k.kind == Link.Kind.WALL || k.kind == Link.Kind.STEPS || k.kind == Link.Kind.PATH || full - land <= 6;
         // Corbelled off the building it meets, or carried down where the ground is close.
         int deep = solid ? full - land + 1 : (int) (6 - 1.5 * off);
         column(style.wall, x, full - deep, full - 1, z);
@@ -531,7 +588,7 @@ final class LinkBuilder {
             stone(style.trim, x, full + 1, z);
             for (int y = full + 2; y < full + 6; y++) stone(style.wall, x, y, z);
             stone(style.trim, x, full + 6, z);
-        } else if (k.kind != Link.Kind.STEPS) {
+        } else if (k.kind != Link.Kind.STEPS && k.kind != Link.Kind.PATH) {
             stone(style.trim, x, full + 1, z);
             if (k.kind == Link.Kind.WALL || k.crenellated) stone(style.wall, x, full + 2, z);
         }

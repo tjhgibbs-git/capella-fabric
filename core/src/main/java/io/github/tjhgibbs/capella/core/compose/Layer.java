@@ -9,6 +9,8 @@ package io.github.tjhgibbs.capella.core.compose;
 final class Layer {
     static final int CUT = 10;
     static final int FILL = 20;
+    /** What stands on a yard's edge: gives way where a neighbour's wall is already there. */
+    static final int PARAPET = 24;
     static final int MASONRY = 25;
     static final int LINK_AIR = 28;
     static final int LINK = 30;

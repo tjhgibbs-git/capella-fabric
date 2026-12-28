@@ -26,7 +26,9 @@ public final class Link {
         /** A curtain wall with a wall-walk, following the land between its ends. */
         WALL,
         /** A straight flight. */
-        STEPS;
+        STEPS,
+        /** A paved and lit way over the ground, keeping to the land between its ends. */
+        PATH;
 
         /** Steepest rise per block of run. */
         public double maxSlope() {
@@ -38,7 +40,7 @@ public final class Link {
         }
 
         public int minLength() {
-            return this == STEPS || this == WALL ? 2 : 4;
+            return this == STEPS || this == WALL || this == PATH ? 2 : 4;
         }
 
         public int maxLength() {

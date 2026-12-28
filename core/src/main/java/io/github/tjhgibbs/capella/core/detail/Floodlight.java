@@ -27,7 +27,7 @@ public final class Floodlight {
     /** The light itself, or null for none. Never the full 15: pools of light with dusk between them show off relief. */
     public static String state(Floodlights kind) {
         return switch (kind) {
-            case NONE -> null;
+            case NONE, ACCENTS -> null;
             case LANTERNS -> "minecraft:lantern[hanging=false,waterlogged=false]";
             case HIDDEN -> "minecraft:light[level=13,waterlogged=false]";
         };
@@ -35,8 +35,10 @@ public final class Floodlight {
 
     static boolean apply(Volume v, Floodlights kind) {
         if (kind == Floodlights.NONE) return false;
+        boolean accents = kind == Floodlights.ACCENTS;
+        int apart = accents ? APART * 3 / 2 : APART;
         int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ, n = v.paletteSize();
-        boolean[] full = new boolean[n], stands = new boolean[n], any = new boolean[n];
+        boolean[] full = new boolean[n], stands = new boolean[n], any = new boolean[n], hood = new boolean[n];
         for (int id = 1; id < n; id++) {
             BlockState s = v.stateOfId(id);
             String b = s.name;
@@ -44,6 +46,7 @@ public final class Floodlight {
             any[id] = true;
             boolean thin = b.endsWith("_pane") || b.endsWith("_wall") || b.endsWith("_fence") || b.endsWith("lantern") || b.endsWith("_chain")
                     || b.endsWith("rod") || b.endsWith("candle") || b.endsWith("_door") || b.endsWith("trapdoor") || b.endsWith("carpet");
+            hood[id] = b.endsWith("_stairs") && "top".equals(s.prop("half"));
             full[id] = !thin && !b.endsWith("_slab") && !b.endsWith("_stairs") && !b.endsWith("glass");
             stands[id] = full[id] || b.endsWith("_wall") || b.endsWith("_stairs") && "top".equals(s.prop("half")) || b.endsWith("_slab") && "top".equals(s.prop("type"));
         }
@@ -73,25 +76,31 @@ public final class Floodlight {
             }
         }
         Map<Long, List<int[]>> placed = new HashMap<>();
-        int id = v.intern(kind == Floodlights.HIDDEN ? new BlockState("minecraft:light", Map.of("level", "13", "waterlogged", "false"))
+        int id = v.intern(kind != Floodlights.LANTERNS ? new BlockState("minecraft:light", Map.of("level", "13", "waterlogged", "false"))
                 : new BlockState("minecraft:lantern", Map.of("hanging", "false", "waterlogged", "false")));
         boolean changed = false;
         for (int y = Math.max(0, -v.minY); y < sy - 1; y++) for (int z = 1; z < sz - 1; z++) for (int x = 1; x < sx - 1; x++) {
             int i = y * layer + z * sx + x, wx = v.minX + x, wy = v.minY + y, wz = v.minZ + z;
-            if (!out[i] || !out[i + layer]) continue;
+            if (!out[i]) continue;
+            if (accents) {
+                // Only under a moulding, against a wall.
+                int over = v.idAt(wx, wy + 1, wz);
+                if (over >= n || !hood[over]) continue;
+            } else if (!out[i + layer]) continue;
             int below = v.idAt(wx, wy - 1, wz);
-            boolean footing = below < n && (kind == Floodlights.HIDDEN ? any[below] || wy == 0 : stands[below]);
+            boolean footing = accents || below < n && (kind == Floodlights.HIDDEN ? any[below] || wy == 0 : stands[below]);
             if (!footing) continue;
             boolean wall = false;
             for (int d = 0; d < 4 && !wall; d++) {
+                if (accents && wy < RISE) break;
                 int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0, solid = 0;
                 for (int k = 0; k < RISE; k++) {
-                    int o = v.idAt(wx + dx, wy + k, wz + dz);
+                    int o = v.idAt(wx + dx, wy + (accents ? -k : k), wz + dz);
                     if (o < n && full[o]) solid++;
                 }
                 wall = solid >= RISE - 1;
             }
-            if (!wall || near(placed, wx, wy, wz)) continue;
+            if (!wall || near(placed, wx, wy, wz, apart)) continue;
             v.setId(wx, wy, wz, id, RasterPass.DECORATION);
             placed.computeIfAbsent(key(wx, wy, wz), k -> new ArrayList<>()).add(new int[]{wx, wy, wz});
             changed = true;
@@ -103,11 +112,11 @@ public final class Floodlight {
         return (long) Math.floorDiv(x, APART) * 73856093L ^ (long) Math.floorDiv(y, STOREY) * 19349663L ^ (long) Math.floorDiv(z, APART) * 83492791L;
     }
 
-    private static boolean near(Map<Long, List<int[]>> placed, int x, int y, int z) {
-        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) {
+    private static boolean near(Map<Long, List<int[]>> placed, int x, int y, int z, int apart) {
+        for (int a = -2; a <= 2; a++) for (int b = -1; b <= 1; b++) for (int c = -2; c <= 2; c++) {
             for (int[] o : placed.getOrDefault(key(x + a * APART, y + b * STOREY, z + c * APART), List.of())) {
                 int dx = o[0] - x, dz = o[2] - z;
-                if (dx * dx + dz * dz < APART * APART && Math.abs(o[1] - y) < STOREY) return true;
+                if (dx * dx + dz * dz < apart * apart && Math.abs(o[1] - y) < STOREY) return true;
             }
         }
         return false;

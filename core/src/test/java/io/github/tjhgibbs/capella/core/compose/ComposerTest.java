@@ -2,6 +2,7 @@ package io.github.tjhgibbs.capella.core.compose;
 
 import io.github.tjhgibbs.capella.core.Walker;
 import io.github.tjhgibbs.capella.core.hash.Hash;
+import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import org.junit.jupiter.api.Test;
 
@@ -316,6 +317,60 @@ class ComposerTest {
                 });
                 assertTrue(raw[0] <= 4, preset + " on " + on + " " + fit + " lift " + lift + ": " + raw[0] + " bare of " + raw[1] + " dug");
             }
+        }
+    }
+
+    /** A terrace over a drop has stores behind its arches that can be walked down to, and one crossed by a link does without. */
+    @Test
+    void aTallTerraceHidesAnUndercroft() {
+        IntBinaryOperator drop = (x, z) -> 60;
+        Project p = new Project();
+        Piece a = piece(p, "greathall", 0, 0, 0);
+        a.params = a.building().set(Params.LENGTH, 31).set(Params.WIDTH, 31).encode();
+        a.fit = Piece.Fit.TERRACE;
+        a.edge = Piece.Edge.WALL;
+        a.base = Piece.Base.ARCADED;
+        a.margin = 6;
+        a.autoY = false;
+        a.y = 90;
+        a.steps = false;
+        Composer.Result r = new Composer().compose(p, Ground.of(drop));
+        Socket door = r.pieces().get(a.id).sockets().stream().filter(s -> s.kind() == Socket.Kind.DOOR).findFirst().orElseThrow();
+        Set<Long> seen = Walker.walk(world(r, drop), door.x() + door.dx(), door.y(), door.z() + door.dz(), 400_000);
+        int[] low = r.pieces().get(a.id).min(), high = r.pieces().get(a.id).max();
+        int below = 0;
+        for (int x = low[0] - 8; x <= high[0] + 8; x++) for (int z = low[2] - 8; z <= high[2] + 8; z++) if (seen.contains(Walker.key(x, 80, z))) below++;
+        assertTrue(below > 150, "walked on " + below + " blocks of undercroft");
+    }
+
+    @Test
+    void aPathIsLitAndNeverSteeperThanASlab() {
+        Project p = new Project();
+        Link k = new Link();
+        k.kind = Link.Kind.PATH;
+        k.width = 5;
+        IntBinaryOperator hills = LANDS.get("gentle");
+        k.a = Link.End.ground(0, hills.applyAsInt(0, 0) + 1, 0);
+        k.b = Link.End.ground(70, hills.applyAsInt(70, 25) + 1, 25);
+        p.add(k);
+        Composer.Result r = new Composer().compose(p, Ground.of(hills));
+        assertEquals("", r.links().get(k.id).problem());
+        Set<Long> seen = Walker.walk(world(r, hills), 0, k.a.y, 0, 400_000);
+        assertTrue(seen.contains(Walker.key(70, k.b.y, 25)) || seen.contains(Walker.key(69, k.b.y, 25)), "the far end is reached");
+        int[] lamps = {0};
+        r.cells().forEach((x, y, z, id) -> { if (StateIds.name(id).startsWith("minecraft:lantern")) lamps[0]++; });
+        assertTrue(lamps[0] >= 12, lamps[0] + " lamps");
+    }
+
+    @Test
+    void aTowerThatComesUnlitIsLit() {
+        for (Params.Lighting lighting : Params.Lighting.values()) {
+            Project p = new Project();
+            Piece a = piece(p, "roundwatchtower", 0, 0, 0);
+            a.params = a.building().set(Params.LIGHTING, lighting).encode();
+            int[] lamps = {0};
+            new Composer().compose(p, Ground.of((x, z) -> 70)).cells().forEach((x, y, z, id) -> { if (StateIds.name(id).contains("lantern")) lamps[0]++; });
+            assertEquals(lighting != Params.Lighting.NONE, lamps[0] >= 4, lighting + ": " + lamps[0]);
         }
     }
 }

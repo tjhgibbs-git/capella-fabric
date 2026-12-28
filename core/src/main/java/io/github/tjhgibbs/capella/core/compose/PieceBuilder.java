@@ -28,6 +28,8 @@ final class PieceBuilder {
     private static final int STEPS_MAX = 28;
     /** A cut this deep or deeper is faced with a wall rather than left as bare earth. */
     static final int CUT_FACE = 3;
+    /** Drops from here up get a parapet to stand behind instead of a kerb. */
+    private static final int PARAPET = 6;
     /** Blocks along a draped wall that share a level. */
     private static final int SLICE = 4;
 
@@ -45,6 +47,7 @@ final class PieceBuilder {
     private final int[] low, high;
     private final boolean[] contact;
     private final boolean[] solidId;
+    private final Params.Lighting lighting;
     /** Each column's own ground floor, relative to the building's; for buildings that step up a hill. */
     private final int[] floors;
     private int[] shift;
@@ -60,7 +63,8 @@ final class PieceBuilder {
         this.v = v;
         this.source = source;
         BuildingParams params = p.building();
-        style = Style.of(params.get(Params.STONE));
+        style = Style.of(params.get(Params.STONE)).withRoof(params.get(Params.ROOFING));
+        lighting = params.bool(Params.FURNISHINGS) ? params.get(Params.LIGHTING) : Params.Lighting.NONE;
         seed = params.seed();
         rank = Piece.rank(params.get(Params.TYPE));
         ox = p.x - v.originX;
@@ -109,6 +113,9 @@ final class PieceBuilder {
         if (drape) drape();
 
         emit();
+        for (Socket s : local) {
+            if (linked.contains(s.id())) for (int d = 0; d < 4; d++) crossed[d] |= Sockets.DIRS[d][0] == s.dx() && Sockets.DIRS[d][1] == s.dz();
+        }
         if (p.fit != Piece.Fit.FLOAT) earthworks(margin);
         List<Socket> sockets = new ArrayList<>();
         for (Socket s : local) sockets.add(s.at(p.x, y + shiftAt(s.x() + v.originX, s.z() + v.originZ), p.z));
@@ -236,6 +243,29 @@ final class PieceBuilder {
             }
         }
         if (p.fit == Piece.Fit.DRAPE) walkSteps(body);
+        lamps(body);
+    }
+
+    /** Lanterns under the ceilings of a building that comes without a single light: somewhere to live, not only to look at. */
+    private void lamps(int body) {
+        if (lighting == Params.Lighting.NONE || rank == 0) return;
+        for (String s : v.palette()) if (s.contains("lantern") || s.contains("torch") || s.contains("candle") || s.contains("campfire") || s.startsWith("minecraft:light[")) return;
+        List<int[]> hung = new ArrayList<>();
+        boolean[] inside = new boolean[v.width * v.length];
+        for (int yy = v.height - 2; yy > v.originY + 2; yy--) {
+            enclosed(yy, inside);
+            // Well out from the walls first, then wherever is still dark.
+            for (int clear = 3; clear >= 1; clear--) for (int z = clear; z < v.length - clear; z++) for (int x = clear; x < v.width - clear; x++) {
+                if (!inside[z * v.width + x] || !solidId[v.idAt(x, yy + 1, z)] || v.get(x, yy + 1, z).contains("_stairs")) continue;
+                boolean room = true;
+                for (int k = 0; k < 4 && room; k++) room = !solidId[v.idAt(x, yy - k, z)];
+                for (int d = 1; d <= clear && room; d++) for (int[] o : Sockets.DIRS) room &= !solidId[v.idAt(x + o[0] * d, yy, z + o[1] * d)];
+                for (int[] o : hung) room &= Math.abs(o[1] - yy) > 4 || Math.hypot(o[0] - x, o[2] - z) >= 8;
+                if (!room) continue;
+                hung.add(new int[]{x, yy, z});
+                out.put(ox + x, y - v.originY + yy + shiftAt(x, z), oz + z, (lighting == Params.Lighting.DIM ? "minecraft:soul_lantern" : "minecraft:lantern") + "[hanging=true,waterlogged=false]", body);
+            }
+        }
     }
 
     /** A lamp nobody can see gives way to anything built where it is. */
@@ -313,6 +343,51 @@ final class PieceBuilder {
         return y - 1 + shiftAt(rx + rx0 - ox, rz + rz0 - oz) + floorAt(rx + rx0 - ox, rz + rz0 - oz);
     }
 
+    /** The box round a building whose terrace is measured from it, in this grid; or null. */
+    private int[] box;
+    /** Sides, as in {@link Sockets#DIRS}, that a link leaves by, and so cuts through or stands a pier on the yard's edge. */
+    private final boolean[] crossed = new boolean[4];
+
+    /** Measures a walled terrace from the box round a building that nearly fills it, so its sides do not follow every buttress. */
+    private boolean square(double[] dist, int[] from) {
+        int x0 = rw, z0 = rl, x1 = -1, z1 = -1, n = 0;
+        for (int z = 0; z < rl; z++) for (int x = 0; x < rw; x++) if (contactAt(x, z)) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            z0 = Math.min(z0, z);
+            z1 = Math.max(z1, z);
+            n++;
+        }
+        if (n < 0.7 * (x1 - x0 + 1) * (z1 - z0 + 1)) return false;
+        box = new int[]{x0, z0, x1, z1};
+        // A corner the building leaves out can be further from it than the search went; it goes with its neighbours.
+        ArrayDeque<Integer> spread = new ArrayDeque<>();
+        for (int i = 0; i < from.length; i++) if (from[i] >= 0) spread.add(i);
+        while (!spread.isEmpty()) {
+            int i = spread.poll(), x = i % rw, z = i / rw;
+            for (int[] d : Sockets.DIRS) {
+                int nx = x + d[0], nz = z + d[1], o = nz * rw + nx;
+                if (nx < 0 || nz < 0 || nx >= rw || nz >= rl || from[o] >= 0) continue;
+                from[o] = from[i];
+                dist[o] = 1;
+                spread.add(o);
+            }
+        }
+        for (int i = 0; i < dist.length; i++) {
+            if (from[i] < 0 || dist[i] == 0) continue;
+            int x = i % rw, z = i / rw;
+            dist[i] = Math.max(0.5, apart(Math.max(0, Math.max(x0 - x, x - x1)), Math.max(0, Math.max(z0 - z, z - z1))));
+        }
+        return true;
+    }
+
+    /** How far one column is from another. A walled terrace is set out with straight sides and cut corners, as masons would. */
+    private double apart(int dx, int dz) {
+        if (p.fit != Piece.Fit.TERRACE || p.edge != Piece.Edge.WALL) return Math.hypot(dx, dz);
+        int a = Math.abs(dx), b = Math.abs(dz);
+        return Math.max(Math.max(a, b), (a + b) * 0.72);
+    }
+
     private record Node(double d, int x, int z, int sx, int sz) {
     }
 
@@ -334,13 +409,14 @@ final class PieceBuilder {
             for (int az = -1; az <= 1; az++) for (int ax = -1; ax <= 1; ax++) {
                 int nx = n.x + ax, nz = n.z + az;
                 if (nx < 0 || nz < 0 || nx >= rw || nz >= rl) continue;
-                double d = Math.hypot(nx - n.sx, nz - n.sz);
+                double d = apart(nx - n.sx, nz - n.sz);
                 if (d > reach + 1.5 || d >= dist[nz * rw + nx] - 1e-9) continue;
                 dist[nz * rw + nx] = d;
                 from[nz * rw + nx] = n.sz * rw + n.sx;
                 q.add(new Node(d, nx, nz, n.sx, n.sz));
             }
         }
+        boolean squared = p.fit == Piece.Fit.TERRACE && p.edge == Piece.Edge.WALL && square(dist, from);
         boolean terrace = p.fit == Piece.Fit.TERRACE;
         // How far out each stretch of edge banks before it meets the land; where it never would, a wall holds it.
         double[] meets = new double[rw * rl];
@@ -352,6 +428,7 @@ final class PieceBuilder {
             if (off <= Math.ceil(k)) meets[from[i]] = Math.min(meets[from[i]], k);
         }
         boolean[] retained = terrace ? retained(dist, from, margin, meets) : new boolean[rw * rl];
+        if (squared) Arrays.fill(retained, true);
         int[] bank = new int[rw * rl];
         // Settling a bank against its neighbours can show it has nowhere to go; that stretch becomes wall instead.
         for (int round = 0; terrace && round < 4; round++) {
@@ -402,15 +479,110 @@ final class PieceBuilder {
                 for (int yy = Math.min(land, datum) - 1; yy <= top; yy++) {
                     out.put(x, yy, z, (yy == top ? style.trim : style.plinth).block(seed, x, yy, z, 0), Layer.MASONRY);
                 }
-                if (datum - land >= 3) out.put(x, datum + 1, z, slab(style.trim.slab(seed, x, datum + 1, z, 0)), Layer.MASONRY);
+                if (datum - land >= PARAPET) {
+                    // A real parapet over a real drop: something to stand behind, and to stop a fall.
+                    out.put(x, datum + 1, z, style.wall.block(seed, x, datum + 1, z, 0), Layer.PARAPET);
+                    if (Math.floorMod(x + z, 4) < 2) out.put(x, datum + 2, z, style.trim.block(seed, x, datum + 2, z, 0), Layer.PARAPET);
+                } else if (datum - land >= 3) out.put(x, datum + 1, z, slab(style.trim.slab(seed, x, datum + 1, z, 0)), Layer.MASONRY);
                 finished[i] = top;
             } else if (terrace && bank[i] != land) {
                 level(i, x, z, land, bank[i], false);
             }
         }
         if (p.base != Piece.Base.PLAIN) dress(mass, massTop);
+        if (squared) bartizans(margin);
         holdBack();
         light(mass, massTop);
+    }
+
+    /** A little roofed look-out corbelled off each corner of a walled terrace that stands over a drop. */
+    private void bartizans(int margin) {
+        if (margin < 4 || p.base == Piece.Base.PLAIN) return;
+        int out0 = margin - 1;
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
+            int cx = rx0 + (sx < 0 ? box[0] : box[2]) + sx * out0, cz = rz0 + (sz < 0 ? box[1] : box[3]) + sz * out0;
+            int datum = y - 1, fall = Integer.MAX_VALUE;
+            for (int dz = -3; dz <= 3; dz += 3) for (int dx = -3; dx <= 3; dx += 3) fall = Math.min(fall, datum - ground.y(cx + dx, cz + dz));
+            if (fall < DRESSED * 2) continue;
+            for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) {
+                double d = Math.hypot(dx, dz);
+                int x = cx + dx, z = cz + dz;
+                for (int k = 1; k <= 5; k++) if (d <= 3.3 - k * 0.55) out.put(x, datum - k, z, style.wall.block(seed, x, datum - k, z, 0), Layer.PARAPET);
+                if (d <= 3.3) out.put(x, datum, z, style.trim.block(seed, x, datum, z, 0), Layer.PARAPET);
+                boolean ring = d > 2.3 && d <= 3.3, in = dx * -sx + dz * -sz >= 3;
+                for (int k = 1; k <= 4 && d <= 3.3; k++) {
+                    boolean loop = (dx == 0 || dz == 0) && (k == 2 || k == 3);
+                    if (ring && !loop && !(in && k <= 3)) out.put(x, datum + k, z, (k == 4 ? style.trim : style.wall).block(seed, x, datum + k, z, 0), Layer.PARAPET);
+                    else out.put(x, datum + k, z, StateIds.AIR, Layer.PARAPET);
+                }
+                for (int k = 0; k <= 6; k++) if (d <= 4.2 - k * 0.65) {
+                    if (d > 4.2 - (k + 1) * 0.65 && d > 0.5) out.put(x, datum + 5 + k, z, stair(style.roof.stairs(seed, x, datum + 5 + k, z, 0), Math.abs(dx) >= Math.abs(dz) ? toward(-dx, 0) : toward(0, -dz)), Layer.PARAPET);
+                    else out.put(x, datum + 5 + k, z, style.roof.block(seed, x, datum + 5 + k, z, 0), Layer.PARAPET);
+                }
+            }
+            out.put(cx, datum + 4, cz, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.PARAPET);
+            out.put(cx, datum + 12, cz, "minecraft:end_rod[facing=up]", Layer.PARAPET);
+        }
+    }
+
+    /**
+     * A vaulted walk behind the arches of a tall terrace, with loops looking out through every arch, store rooms
+     * opening off it, and a stair down from the yard.
+     */
+    private void undercroft(boolean[] mass, int[] top, int rx, int rz, int ax, int az, int dx, int dz, int n, double step) {
+        if (p.fit != Piece.Fit.TERRACE || p.margin < 5 || n < 30) return;
+        for (int d = 0; d < 4; d++) if (crossed[d] && Sockets.DIRS[d][0] == dx && Sockets.DIRS[d][1] == dz) return;
+        int datum = top[rz * rw + rx];
+        for (int u = 3; u < n - 3; u++) {
+            int cx = rx + ax * u, cz = rz + az * u;
+            for (int d = 0; d <= 8; d++) {
+                int ox = cx - dx * d, oz = cz - dz * d;
+                if (ox < 0 || oz < 0 || ox >= rw || oz >= rl || !mass[oz * rw + ox] && !contactAt(ox, oz) && finished[oz * rw + ox] != datum) return;
+            }
+            if (datum - ground.y(rx0 + cx + dx, rz0 + cz + dz) < 13) return;
+        }
+        int floor = datum - 10, down = datum - floor, from = 5, to = n - 6;
+        for (int u = from; u <= to; u++) for (int d = 3; d <= 7; d++) {
+            int x = rx0 + rx + ax * u - dx * d, z = rz0 + rz + az * u - dz * d, k = u - from;
+            boolean walk = d >= 4 && d <= 6, flight = d == 4 || d == 5, shut = u == from || u == to;
+            if (k >= 1 && k <= down && flight) {
+                // The stair: open to the sky until there is headroom under the yard.
+                int tread = datum + 1 - k;
+                for (int yy = floor; yy < tread; yy++) out.put(x, yy, z, style.wall.block(seed, x, yy, z, 0), Layer.MASONRY);
+                out.put(x, tread, z, stair(style.trim.stairs(seed, x, tread, z, 0), toward(-ax, -az)), Layer.MASONRY);
+                int sky = k <= 5 ? datum + 3 : tread + 4;
+                for (int yy = tread + 1; yy <= sky; yy++) out.put(x, yy, z, StateIds.AIR, Layer.MASONRY);
+                if (k > 5) out.put(x, tread + 5, z, style.trim.block(seed, x, tread + 5, z, 0), Layer.MASONRY);
+                continue;
+            }
+            if (k < down - 1) {
+                if (d == 3 && k >= 1 && k <= 6 || flight && k == 6) out.put(x, datum + 1, z, style.trim.wall(seed, x, datum + 1, z, 0) + "[east=none,north=none,south=none,up=true,waterlogged=false,west=none]", Layer.MASONRY);
+                if (k >= 5) for (int yy = floor; yy < datum; yy++) if (d == 3 || d == 6) out.put(x, yy, z, style.wall.block(seed, x, yy, z, 0), Layer.MASONRY);
+                if (k < 5 && (d == 3 || d == 6)) for (int yy = floor; yy < datum; yy++) out.put(x, yy, z, style.wall.block(seed, x, yy, z, 0), Layer.MASONRY);
+                continue;
+            }
+            for (int yy = floor; yy <= floor + 6; yy++) {
+                boolean air = walk && !shut && yy > floor && yy <= floor + (d == 5 ? 5 : 4);
+                out.put(x, yy, z, air ? StateIds.AIR : StateIds.of((yy == floor ? style.floorField : yy == floor + 6 || walk ? style.trim : style.wall).block(seed, x, yy, z, 0)), Layer.MASONRY);
+            }
+            double near = u / step, off = Math.abs(near - Math.floor(near) - 0.5) * step;
+            int bay = (int) Math.floor(near);
+            if (off <= 0.6 && d == 3 && !shut) for (int yy = floor + 2; yy <= floor + 3; yy++) out.put(x, yy, z, StateIds.AIR, Layer.MASONRY);
+            if (off <= 0.6 && d == 5 && !shut) out.put(x, floor + 5, z, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.MASONRY);
+            if (d != 7 || off > 3.4 || bay % 2 == 0 || u - 4 < from + down || u + 4 > to) continue;
+            // A store behind every other arch, under the building itself.
+            for (int e = 7; e <= 12; e++) {
+                int sx = x - dx * (e - 7), sz = z - dz * (e - 7), gx = sx - rx0, gz = sz - rz0;
+                if (gx < 1 || gz < 1 || gx >= rw - 1 || gz >= rl - 1 || !contactAt(gx, gz) && !mass[gz * rw + gx]) break;
+                boolean side = off > 2.5, end = e == 12, mouth = e == 7 && off > 1.2;
+                for (int yy = floor; yy <= floor + 5; yy++) {
+                    boolean air = !side && !end && !mouth && yy > floor && yy < floor + (e == 7 ? 4 : 5);
+                    out.put(sx, yy, sz, air ? StateIds.AIR : StateIds.of((yy == floor ? style.floorField : style.wall).block(seed, sx, yy, sz, 0)), Layer.MASONRY);
+                }
+                if (!side && e == 11 && off > 1.2) out.put(sx, floor + 1, sz, "minecraft:barrel[facing=up,open=false]", Layer.MASONRY);
+                if (off <= 0.6 && e == 9) out.put(sx, floor + 4, sz, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.MASONRY);
+            }
+        }
     }
 
     /** Faces every cut into the hill with masonry, as high as the land behind it, with a coping and piers where there is room. */
@@ -584,13 +756,14 @@ final class PieceBuilder {
 
     private void dressRun(boolean[] mass, int[] top, int rx, int rz, int ax, int az, int dx, int dz, int n) {
         boolean arches = p.base == Piece.Base.ARCADED;
-        int bays = Math.max(1, (int) Math.round((n - 1) / (arches ? 7.0 : 6.0)));
+        int bays = Math.max(1, (int) Math.round((n - 1) / (arches ? tall(mass, top, rx, rz, ax, az, dx, dz, n) ? 10.0 : 7.0 : 6.0)));
+        boolean broad = arches && step(n, bays) >= 8;
         double step = (n - 1) / (double) bays;
         for (int u = 0; u < n; u++) {
             int cx = rx + ax * u, cz = rz + az * u, i = cz * rw + cx, datum = top[i];
             int x = rx0 + cx, z = rz0 + cz, land = ground.y(x + dx, z + dz);
             double near = u / step, off = Math.abs(near - Math.rint(near)) * step;
-            boolean pier = off < 1.0;
+            boolean pier = off < (broad ? 1.6 : 1.0);
             if (pier) {
                 // A stepped buttress: one block out, two at the foot of a tall one.
                 int height = datum - land, reach = height >= 18 ? 2 : 1;
@@ -604,24 +777,42 @@ final class PieceBuilder {
                     clear(bx, bz, Math.max(foot, head), ground.top(bx, bz));
                 }
             } else if (arches) {
-                double half = (step - 1.0) / 2, across = Math.abs(near - Math.floor(near) - 0.5) * step;
+                double half = (step - (broad ? 3.0 : 1.0)) / 2, across = Math.abs(near - Math.floor(near) - 0.5) * step;
                 int crown = datum - 3, spring = crown - (int) Math.round(half * 1.5);
                 double rise = Math.sqrt(Math.max(0, 4 * half * half - (across + half) * (across + half)));
                 int soffit = Math.min(crown, spring + (int) Math.round(rise * 0.87));
-                int deep = datum - land >= 12 && mass[(cz - 2 * dz) * rw + cx - 2 * dx] ? 2 : 1;
+                int deep = datum - land >= 12 && mass[(cz - 2 * dz) * rw + cx - 2 * dx] ? broad && mass[(cz - 3 * dz) * rw + cx - 3 * dx] ? 3 : 2 : 1;
                 for (int r = 0; r < deep; r++) {
                     int bx = x - dx * r, bz = z - dz * r;
                     int foot = Math.max(land, ground.y(bx, bz));
                     for (int yy = foot + 1; yy <= soffit; yy++) out.put(bx, yy, bz, StateIds.AIR, Layer.MASONRY);
                 }
-                if (soffit + 1 < datum) out.put(x, soffit + 1, z, style.trim.block(seed, x, soffit + 1, z, 0), Layer.MASONRY);
+                // The arch ring, as deep as the curve is steep there, so it never breaks up into steps.
+                double next = Math.max(0, across - 1);
+                int inner = Math.min(crown, spring + (int) Math.round(Math.sqrt(Math.max(0, 4 * half * half - (next + half) * (next + half))) * 0.87));
+                for (int yy = soffit + 1; yy <= Math.max(soffit + 1, inner) && yy < datum; yy++) out.put(x, yy, z, style.trim.block(seed, x, yy, z, 0), Layer.MASONRY);
                 int bx = x - dx * deep, bz = z - dz * deep;
                 for (int yy = Math.min(land, ground.y(bx, bz)); yy <= soffit; yy++) {
-                    out.put(bx, yy, bz, style.wall.block(seed, bx, yy, bz, 0.2), Layer.MASONRY);
+                    out.put(bx, yy, bz, (broad ? style.plinth : style.wall).block(seed, bx, yy, bz, 0.2), Layer.MASONRY);
                 }
             }
             if (!p.fit.equals(Piece.Fit.TERRACE)) out.put(x, datum - 1, z, style.trim.block(seed, x, datum - 1, z, 0), Layer.MASONRY);
         }
+        if (broad) undercroft(mass, top, rx, rz, ax, az, dx, dz, n, step);
+    }
+
+    private static double step(int n, int bays) {
+        return (n - 1) / (double) bays;
+    }
+
+    /** Whether most of a run stands high enough for wide, deep arches. */
+    private boolean tall(boolean[] mass, int[] top, int rx, int rz, int ax, int az, int dx, int dz, int n) {
+        int high = 0;
+        for (int u = 0; u < n; u++) {
+            int cx = rx + ax * u, cz = rz + az * u;
+            if (top[cz * rw + cx] - ground.y(rx0 + cx + dx, rz0 + cz + dz) >= 18) high++;
+        }
+        return high * 2 > n && n >= 19;
     }
 
     static String toward(int dx, int dz) {

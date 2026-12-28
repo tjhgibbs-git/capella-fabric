@@ -52,7 +52,12 @@ public final class Params {
         GABLES,
         SPIRE, FLAT
     }
-    public enum PartWindows { TRACERY, LANCETS, SLITS, BLIND }
+    public enum PartWindows {
+        TRACERY, LANCETS, SLITS,
+        /** Mostly blank wall: framed lit pairs low down, single tall slits above, a lit eye under the eaves. */
+        SPARSE,
+        BLIND
+    }
     public enum Turrets {
         NONE,
         /** Corbelled out near the top. */
@@ -86,7 +91,9 @@ public final class Params {
         /** Lanterns stood on ledges. */
         LANTERNS,
         /** Light with no lamp to be seen. */
-        HIDDEN
+        HIDDEN,
+        /** Hidden light only under caps and collars, leaving the walls dark. */
+        ACCENTS
     }
     public static final Param.Choice<Roofing> ROOFING = reg(new Param.Choice<>("roofing", "Roofs", Category.MATERIALS, Roofing.class, Roofing.MATCH));
     public static final Param.Choice<Floodlights> FLOODLIGHTS = reg(new Param.Choice<>("floodlights", "Outside lights", Category.MATERIALS, Floodlights.class, Floodlights.NONE));

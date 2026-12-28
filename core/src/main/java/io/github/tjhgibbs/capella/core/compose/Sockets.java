@@ -43,6 +43,9 @@ public final class Sockets {
         return out;
     }
 
+    /** A stair the right way up: in the way like any fixture, but behind a wall it leads somewhere and must not be cut. */
+    private static final byte STEP = 4;
+
     private static byte kind(String state) {
         if (StateIds.isAir(state) || state.equals("minecraft:structure_void")) return 0;
         int b = state.indexOf('[');
@@ -50,6 +53,7 @@ public final class Sockets {
         if (n.endsWith("_door")) return 2;
         if (n.endsWith("carpet") || n.endsWith("_button") || n.endsWith("torch") || n.endsWith("pressure_plate")
                 || n.endsWith("candle") || n.endsWith("ladder") || n.endsWith("_chain") || n.equals("minecraft:light") || n.endsWith("vine") || n.endsWith("_banner")) return 0;
+        if (n.endsWith("_stairs") && state.contains("half=bottom")) return STEP;
         if (n.endsWith("lantern") || n.endsWith("_fence") || n.endsWith("_wall") || n.endsWith("_pane") || n.endsWith("bars")
                 || n.endsWith("trapdoor") || n.endsWith("_bed") || n.endsWith("_stairs")) return 3;
         return 1;
@@ -134,6 +138,7 @@ public final class Sockets {
                 face = i;
             }
             door |= feet == 2;
+            if (walls > 0 && (feet == STEP || head == STEP)) return null;
             if (!clear) walls++;
             // Wall is only cut so deep; a way already open can be a long porch.
             if (i - face > (walls == 0 ? MAX_PORCH : MAX_WALL)) return null;

@@ -86,6 +86,12 @@ public final class Style {
             throw new IllegalStateException(key + ": no slab");
         }
 
+        /** Whether any of the mix comes as a wall block. */
+        public boolean hasWall() {
+            for (Suite s : suites) if (s.wall() != null) return true;
+            return false;
+        }
+
         public String wall(double seed, int x, int y, int z, double bias) {
             Suite s = pick(seed, x, y, z, bias);
             if (s.wall() != null) return s.wall();

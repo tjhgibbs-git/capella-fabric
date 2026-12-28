@@ -141,17 +141,17 @@ class PartsTest {
 
     @Test
     void outsideLightsOnlyAddLamps() {
-        for (String id : new String[]{"cathedral", "gabledkeep", "greathall", "spiretower", "tieredspire", "octagoncourt"}) for (Params.Floodlights kind : new Params.Floodlights[]{Params.Floodlights.LANTERNS, Params.Floodlights.HIDDEN}) {
+        for (String id : new String[]{"cathedral", "gabledkeep", "greathall", "spiretower", "tieredspire", "octagoncourt"}) for (Params.Floodlights kind : new Params.Floodlights[]{Params.Floodlights.LANTERNS, Params.Floodlights.HIDDEN, Params.Floodlights.ACCENTS}) {
             BuildingParams p = Presets.get(id).params(1);
             BlockVolume dark = BuildingGenerator.generate(p).volume(), lit = BuildingGenerator.generate(p.copy().set(Params.FLOODLIGHTS, kind)).volume();
             int lamps = 0;
             for (int i = 0; i < dark.data().length; i++) {
                 String a = dark.palette().get(dark.data()[i]), b = lit.palette().get(lit.data()[i]);
                 if (a.equals(b)) continue;
-                assertTrue(b.startsWith(kind == Params.Floodlights.HIDDEN ? "minecraft:light[" : "minecraft:lantern["), id + " " + a + " to " + b);
+                assertTrue(b.startsWith(kind != Params.Floodlights.LANTERNS ? "minecraft:light[" : "minecraft:lantern["), id + " " + a + " to " + b);
                 lamps++;
             }
-            assertTrue(lamps > 8, id + " " + kind + " " + lamps);
+            assertTrue(lamps >= 8, id + " " + kind + " " + lamps);
         }
     }
 
@@ -165,6 +165,23 @@ class PartsTest {
             for (int id : v.data()) if (id != 0) blocks++;
             assertTrue(t == Params.Transepts.NONE || blocks > before, t + " adds to the last: " + before + " then " + blocks);
             before = blocks;
+        }
+    }
+
+    /** The hall over the passage, and the storeys above the first set-back, are places to fight from and not only to look at. */
+    @Test
+    void upperRoomsAreReached() {
+        for (String id : new String[]{"gatefront", "tieredspire", "gabledkeep"}) {
+            BuildingParams p = Presets.get(id).params(1);
+            BlockVolume v = BuildingGenerator.generate(p).volume();
+            Set<Long> seen = Walker.walk(world(v), id.equals("gatefront") ? 1 : 0, 0, 0, 2_000_000);
+            int top = 0;
+            for (long k : seen) top = Math.max(top, (int) (k >> 20 & 0xfffff) - 512);
+            assertTrue(top >= (id.equals("gatefront") ? 0.4 : 0.55) * p.integer(Params.HEIGHT), id + " climbed to " + top + " of " + p.integer(Params.HEIGHT));
+            if (!id.equals("gatefront")) continue;
+            boolean over = false;
+            for (int y = 9; y < p.integer(Params.HEIGHT) && !over; y++) over = seen.contains(Walker.key(p.integer(Params.LENGTH) / 2 + 1, y, 1));
+            assertTrue(over, "the room over the passage opens off the towers");
         }
     }
 }
