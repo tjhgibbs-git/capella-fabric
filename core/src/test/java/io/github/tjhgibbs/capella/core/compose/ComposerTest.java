@@ -235,6 +235,92 @@ class ComposerTest {
         }
     }
 
+    private static LinkBuilder.Result link(Link.Kind kind, double[] a, double[] b, int width, Site site) {
+        Link k = new Link();
+        k.kind = kind;
+        k.width = width;
+        Ground.Source flat = Ground.of((x, z) -> 63);
+        return LinkBuilder.build(k, new LinkBuilder.Point(a[0], (int) a[1], a[2], 0, 0, null, 0), new LinkBuilder.Point(b[0], (int) b[1], b[2], 0, 0, null, 0), site, site.over(flat));
+    }
+
+    /** A bridge over a building spans it, and one over a path or another bridge leaves that open. */
+    @Test
+    void piersKeepOffBuildingsAndOtherWays() {
+        int[] box = {30, -20, 52, 20}, roof = new int[23 * 41];
+        java.util.Arrays.fill(roof, 80);
+        Ground land = Ground.of((x, z) -> 63).sample(25, -25, 57, 25);
+        int[] finished = new int[land.w * land.l];
+        java.util.Arrays.fill(finished, 63);
+        Site over = new Site(List.of(new Site.Plot(9, 25, -25, land.w, land.l, land, finished, box, roof)), List.of(new Site.Way(68, 64, -30, 68, 64, 30, 3)));
+        for (int high : new int[]{95, 110, 140}) for (Link.Kind kind : new Link.Kind[]{Link.Kind.GALLERY, Link.Kind.ARCADE}) {
+            Cells c = link(kind, new double[]{0, high, 0}, new double[]{90, high, 3}, 7, over).cells();
+            int[] met = {0, 0};
+            c.forEach((x, y, z, id) -> {
+                if (id <= StateIds.AIR) return;
+                if (x >= box[0] && x <= box[2] && y <= 80) met[0]++;
+                if (Math.abs(x - 68) <= 3 && y <= 68) met[1]++;
+            });
+            assertEquals(0, met[0], kind + " at " + high + " stands in the building");
+            assertEquals(0, met[1], kind + " at " + high + " stands in the way");
+        }
+    }
+
+    /** At any angle and slope the roof of a gallery has no gap between one column and the next. */
+    @Test
+    void galleryRoofsAreClosed() {
+        for (double[] to : new double[][]{{50, 100, 0}, {50, 88, 0}, {40, 108, 40}, {45, 94, 20}, {-20, 106, 48}}) for (int width : new int[]{5, 7, 9}) {
+            Cells c = link(Link.Kind.GALLERY, new double[]{0, 100, 0}, to, width, Site.EMPTY).cells();
+            Map<Long, Integer> top = new HashMap<>();
+            c.forEach((x, y, z, id) -> {
+                if (id > StateIds.AIR) top.merge(Ground.cell(x, 0, z), y, Math::max);
+            });
+            for (Map.Entry<Long, Integer> e : top.entrySet()) {
+                int x = Composer.cx(e.getKey()), z = Composer.cz(e.getKey());
+                double t = (x * to[0] + z * to[2]) / Math.hypot(to[0], to[2]);
+                if (t < 1 || t > Math.hypot(to[0], to[2]) - 1) continue;
+                for (int[] d : Sockets.DIRS) {
+                    Integer o = top.get(Ground.cell(x + d[0], 0, z + d[1]));
+                    if (o == null || o < 90 || e.getValue() < 90) continue;
+                    // Lower than this are the open lights under the eaves.
+                    for (int y = Math.max(o, e.getValue() - 1); y <= e.getValue(); y++) assertTrue(c.get(x, y, z) > StateIds.AIR, "gap at " + x + "," + y + "," + z + " to " + to[0] + "," + to[1] + "," + to[2] + " width " + width);
+                }
+            }
+        }
+    }
+
+    /** Steps down from a walled yard go through its edge in the open, not under it. */
+    @Test
+    void stepsOpenTheYardTheyLeave() {
+        IntBinaryOperator land = (x, z) -> 64;
+        Project p = new Project();
+        Piece hall = piece(p, "greathall", 0, 0, 0);
+        hall.autoY = false;
+        hall.y = 84;
+        hall.margin = 8;
+        hall.edge = Piece.Edge.WALL;
+        Composer composer = new Composer();
+        Socket s = composer.compose(p, Ground.of(land)).pieces().get(hall.id).sockets().stream().filter(q -> q.kind() == Socket.Kind.DOOR && q.y() == 84).findFirst().orElseThrow();
+        Link k = new Link();
+        k.kind = Link.Kind.STEPS;
+        k.width = 5;
+        k.a = Link.End.socket(hall.id, s.id());
+        int bx = s.x() + s.dx() * 50, bz = s.z() + s.dz() * 50;
+        k.b = Link.End.ground(bx, 65, bz);
+        p.add(k);
+        Composer.Result r = composer.compose(p, Ground.of(land));
+        assertEquals("", r.links().get(k.id).problem());
+        Walker.World w = world(r, land);
+        Set<Long> reached = Walker.walk(w, bx, 65, bz, 200_000);
+        assertTrue(reached.contains(Walker.key(s.x() + s.dx() * 2, 84, s.z() + s.dz() * 2)), "climbed");
+        int last = 200;
+        for (int i = 3; i < 48; i++) {
+            int x = s.x() + s.dx() * i, z = s.z() + s.dz() * i, solid = 0;
+            for (int y = 64; y < 100; y++) if (r.cells().get(x, y, z) > StateIds.AIR) solid = y;
+            assertTrue(solid <= last, "nothing overhead at " + i);
+            last = solid;
+        }
+    }
+
     private static double noise(double x, double z, int s) {
         int xi = (int) Math.floor(x), zi = (int) Math.floor(z);
         double fx = x - xi, fz = z - zi;

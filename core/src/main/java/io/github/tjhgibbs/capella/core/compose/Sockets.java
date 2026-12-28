@@ -89,7 +89,7 @@ public final class Sockets {
                 // A long face offers its middle and both quarters; a short one its middle.
                 int[] at = r.size() > 30 ? new int[]{r.size() / 2, r.size() / 5, r.size() - 1 - r.size() / 5} : new int[]{r.size() / 2};
                 for (int k : at) {
-                    Hit h = r.get(k);
+                    Hit h = r.get(door ? k : centred(v, g, dx, dz, r, k, y));
                     int x = alongX ? (dx > 0 ? v.width - 1 - h.face : h.face) : h.across;
                     int z = alongX ? h.across : (dz > 0 ? v.length - 1 - h.face : h.face);
                     found.add(new Socket("", h.kind, x - v.originX, y - v.originY, z - v.originZ, dx, dz,
@@ -118,6 +118,29 @@ public final class Sockets {
             named.add(new Socket(NAMES[d] + s.y() + (n > 1 ? "." + n : ""), s.kind(), s.x(), s.y(), s.z(), dx, dz, s.width(), s.depth()));
         }
         return named;
+    }
+
+    /** The place within two blocks of {@code k} where the wall is most alike to both sides: the middle of a window or bay. */
+    private static int centred(BlockVolume v, byte[] g, int dx, int dz, List<Hit> run, int k, int y) {
+        int best = k;
+        double least = Double.MAX_VALUE;
+        for (int o = -2; o <= 2; o++) {
+            if (k + o < 1 || k + o >= run.size() - 1) continue;
+            Hit h = run.get(k + o);
+            double unlike = Math.abs(o) * 0.5;
+            for (int n = 1; n <= 5; n++) for (int up = 0; up <= 6; up++) for (int in = -1; in <= 1; in++) {
+                if (solid(at(v, g, dx, dz, h.across - n, y + up, h.face + in)) != solid(at(v, g, dx, dz, h.across + n, y + up, h.face + in))) unlike++;
+            }
+            if (unlike < least) {
+                least = unlike;
+                best = k + o;
+            }
+        }
+        return best;
+    }
+
+    private static boolean solid(byte kind) {
+        return kind == 1;
     }
 
     private static boolean hasDoor(List<List<Hit>> runs) {

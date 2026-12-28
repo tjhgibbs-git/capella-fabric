@@ -47,8 +47,13 @@ final class LinkBuilder {
     /** How thick a one-block course must be across, and along, at this angle to have no gaps. */
     private final double thick;
     private Ground ground;
+    private Site site = Site.EMPTY;
     private double[] pierAt = {};
+    /** The highest building under each bay, which its arch must clear. */
+    private int[] under = {};
     private double pierHalf;
+    /** Ends with a door or a way under them: the bridge is corbelled off the wall there instead of standing on a pier. */
+    private boolean corbelA, corbelB;
     private int[] walls;
 
     private LinkBuilder(Link k, Point a, Point b) {
@@ -79,21 +84,29 @@ final class LinkBuilder {
         return "";
     }
 
-    static Result build(Link k, Point a, Point b, Ground.Source source) {
+    /** The columns a link may touch: x0, z0, x1, z1. */
+    static int[] area(Link k, Point a, Point b) {
+        int pad = k.width / 2 + 4;
+        return new int[]{(int) Math.floor(Math.min(a.x, b.x)) - pad, (int) Math.floor(Math.min(a.z, b.z)) - pad,
+                (int) Math.ceil(Math.max(a.x, b.x)) + pad, (int) Math.ceil(Math.max(a.z, b.z)) + pad};
+    }
+
+    static Result build(Link k, Point a, Point b, Site site, Ground.Source source) {
         String problem = problem(k.kind, a, b);
         LinkBuilder l = new LinkBuilder(k, a, b);
         int[] none = {0, 0, 0};
         if (!problem.isEmpty()) return new Result(l.out, problem, (int) Math.round(l.length), l.rise, none, none);
+        l.site = site;
         return l.run(source);
     }
 
     private Result run(Ground.Source source) {
-        int pad = half + 4;
-        int x0 = (int) Math.floor(Math.min(a.x, b.x)) - pad, x1 = (int) Math.ceil(Math.max(a.x, b.x)) + pad;
-        int z0 = (int) Math.floor(Math.min(a.z, b.z)) - pad, z1 = (int) Math.ceil(Math.max(a.z, b.z)) + pad;
+        int[] area = area(k, a, b);
+        int x0 = area[0], z0 = area[1], x1 = area[2], z1 = area[3];
         ground = source.sample(x0, z0, x1, z1);
         if (k.kind == Link.Kind.WALL) profile();
         else if (k.kind == Link.Kind.PATH) grade();
+        else if (k.kind == Link.Kind.STEPS) lead();
         else piers();
         for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
             double t = (x - a.ox()) * ux + (z - a.oz()) * uz, c = -(x - a.ox()) * uz + (z - a.oz()) * ux;
@@ -116,7 +129,10 @@ final class LinkBuilder {
             else if (k.kind == Link.Kind.PATH) cutting(x, z, c, (int) Math.floor(gradeAt(t)) - 1);
             else if (k.kind != Link.Kind.WALL && !k.kind.timber()) cutting(x, z, c, (int) Math.floor(level(t)) - 1);
         }
-        if (k.kind == Link.Kind.GALLERY) roof(x0, z0, x1, z1);
+        if (k.kind == Link.Kind.GALLERY) {
+            roof(x0, z0, x1, z1);
+            lanterns();
+        }
         doorway(a);
         doorway(b);
         lights();
@@ -219,6 +235,52 @@ final class LinkBuilder {
         pierAt = new double[bays + 1];
         for (int i = 0; i <= bays; i++) pierAt[i] = length * i / bays;
         pierHalf = k.kind == Link.Kind.TRESTLE ? 0.5 : drop > 24 ? 2 : 1.5;
+        // No pier comes down on a building: it moves along to clear ground, or its two bays become one.
+        double[] kept = new double[pierAt.length];
+        int m = 1;
+        for (int i = 1; i < bays; i++) {
+            double t = pierAt[i], room = length / bays * 0.6;
+            for (double off = 0; off <= room; off = off > 0 ? -off : -off + 1) {
+                if (blocked(t + off)) continue;
+                if (t + off - kept[m - 1] >= 5 && length - t - off >= 5) kept[m++] = t + off;
+                break;
+            }
+        }
+        kept[m++] = length;
+        corbelA = a.socket != null && crossed(0);
+        corbelB = b.socket != null && crossed(length);
+        pierAt = java.util.Arrays.copyOf(kept, m);
+        under = new int[m - 1];
+        for (int i = 0; i + 1 < m; i++) {
+            under[i] = Integer.MIN_VALUE;
+            for (double t = pierAt[i] + pierHalf; t <= pierAt[i + 1] - pierHalf; t++) for (int c = -half; c <= half; c++) {
+                int top = site.roof((int) Math.round(a.ox() + ux * t - uz * c), (int) Math.round(a.oz() + uz * t + ux * c), a.piece, b.piece);
+                // Only what the bridge passes over; a taller building beside the end is not in the way.
+                if (top < level(t) - 3) under[i] = Math.max(under[i], top);
+            }
+        }
+    }
+
+    private boolean crossed(double t) {
+        for (double d = -pierHalf - 0.5; d <= pierHalf + 0.5; d++) for (int c = -half - 1; c <= half + 1; c++) {
+            int x = (int) Math.round(a.ox() + ux * (t + d) - uz * c), z = (int) Math.round(a.oz() + uz * (t + d) + ux * c);
+            if (site.way(x, z, level(t) - 4, ground.y(x, z))) return true;
+        }
+        return false;
+    }
+
+    private boolean blocked(double t) {
+        if (crossed(t)) return true;
+        for (double d = -pierHalf - 0.5; d <= pierHalf + 0.5; d++) for (int c = -half - 1; c <= half + 1; c++) {
+            if (site.inside((int) Math.round(a.ox() + ux * (t + d) - uz * c), (int) Math.round(a.oz() + uz * (t + d) + ux * c))) return true;
+        }
+        return false;
+    }
+
+    private int bay(double t) {
+        int i = 0;
+        while (i + 2 < pierAt.length && t > pierAt[i + 1]) i++;
+        return i;
     }
 
     private double pierOff(double t) {
@@ -232,11 +294,13 @@ final class LinkBuilder {
         int land = ground.y(x, z);
         boolean flying = k.kind == Link.Kind.FLYING;
         double off = flying ? 9 : pierOff(t);
-        boolean pier = off <= pierHalf;
+        // Where there is no pier the arch springs from a corbel.
+        boolean corbel = corbelA && t < length / 2 && t <= pierHalf || corbelB && t > length / 2 && t >= length - pierHalf;
+        boolean pier = off <= pierHalf && !corbel;
         if (!within(c)) {
             // A buttress standing out from each pier, weathered at its head.
             int head = (int) Math.floor(level) - 4;
-            if (flying || off > pierHalf - 0.45 || Math.abs(c) > half + thick / 2 + 1 || head <= land) return;
+            if (flying || corbel || off > pierHalf - 0.45 || Math.abs(c) > half + thick / 2 + 1 || head <= land) return;
             column(style.wall, x, land - 1, head - 1, z);
             double side = Math.signum(c);
             out.put(x, head, z, PieceBuilder.stair(style.trim.stairs(seed, x, head, z, 0), cardinal(uz * side, -ux * side)), Layer.LINK);
@@ -257,9 +321,20 @@ final class LinkBuilder {
             if (land + 1 < full - 1) stone(style.plinth, x, land + 1, z);
         } else arches(x, z, t, full, land, rim);
         if (rim) parapet(x, z, t, full, level, off);
-        else if (k.kind == Link.Kind.GALLERY && Math.abs(c) < 0.5 && !pierAtMiddle(t)) {
-            out.put(x, full + 5, z, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.LINK);
-            out.put(x, full + 6, z, style.timberLog + "[axis=" + (Math.abs(ux) > Math.abs(uz) ? "z" : "x") + "]", Layer.LINK);
+    }
+
+    /** One lantern hung in the middle of each bay of a gallery; two or more in a long one. */
+    private void lanterns() {
+        for (int i = 0; i + 1 < pierAt.length; i++) {
+            double wide = pierAt[i + 1] - pierAt[i];
+            int n = Math.max(1, (int) Math.round(wide / 12));
+            for (int j = 0; j < n; j++) {
+                double t = pierAt[i] + wide * (j + 0.5) / n;
+                int x = (int) Math.round(a.ox() + ux * t), z = (int) Math.round(a.oz() + uz * t);
+                int y = (int) Math.floor(level((x - a.ox()) * ux + (z - a.oz()) * uz)) + 4;
+                out.put(x, y, z, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.LINK);
+                out.put(x, y + 1, z, style.timberLog + "[axis=" + (Math.abs(ux) > Math.abs(uz) ? "z" : "x") + "]", Layer.LINK);
+            }
         }
     }
 
@@ -282,21 +357,14 @@ final class LinkBuilder {
         }
         if (k.lights != Floodlights.HIDDEN || k.kind == Link.Kind.WALL) return;
         for (int i = 0; i + 1 < pierAt.length; i++) {
-            double t = (pierAt[i] + pierAt[i + 1]) / 2, r = (pierAt[1] - pierAt[0]) / 2 - pierHalf;
+            double t = (pierAt[i] + pierAt[i + 1]) / 2, r = (pierAt[i + 1] - pierAt[i]) / 2 - pierHalf;
             int x = (int) Math.round(a.ox() + ux * t), z = (int) Math.round(a.oz() + uz * t), y = (int) level(t) - 5 - (int) (r * 0.6);
             if (y > ground.y(x, z) && out.get(x, y, z) == 0) out.put(x, y, z, lamp, Layer.LINK_AIR);
         }
     }
 
-    /** Lamp places: the middle of every bay. */
-    private boolean pierAtMiddle(double t) {
-        for (int i = 0; i + 1 < pierAt.length; i++) if (Math.abs(t - (pierAt[i] + pierAt[i + 1]) / 2) <= 0.5) return false;
-        return true;
-    }
-
     private void arches(int x, int z, double t, int full, int land, boolean rim) {
-        int i = 0;
-        while (i + 2 < pierAt.length && t > pierAt[i + 1]) i++;
+        int i = bay(t);
         double r = (pierAt[i + 1] - pierAt[i]) / 2 - pierHalf, across = Math.min(r, Math.abs(t - (pierAt[i] + pierAt[i + 1]) / 2));
         // An equilateral pointed arch: each side struck from the other's springing.
         double up = Math.sqrt(Math.max(0, 4 * r * r - (across + r) * (across + r)));
@@ -304,7 +372,16 @@ final class LinkBuilder {
         // The arch keeps to a level line although the deck may slope over it.
         double mid = (pierAt[i] + pierAt[i + 1]) / 2;
         int head = (int) Math.floor(Math.min(level(mid - r), level(mid + r))) - 3;
-        for (int tier = 0; ; tier++) {
+        int clear = under[i] == Integer.MIN_VALUE ? land : Math.max(land, under[i]);
+        if (clear > land && head - crown < clear + 3) {
+            // Flattened to pass over the roofs below.
+            int low = Math.max(2, head - clear - 3);
+            rise = (int) Math.round(rise * low / (double) crown);
+            crown = low;
+        }
+        // A bay widened to clear a building is one great arch, with no lesser ones under it.
+        boolean great = crown > TIER - 3 || clear > land;
+        for (int tier = 0; tier == 0 || !great; tier++) {
             int spring = head - crown, soffit = spring + rise;
             int topOf = tier == 0 ? full - 2 : head + 2;
             if (tier > 0 && !(head - crown > land + 5)) break;
@@ -324,9 +401,10 @@ final class LinkBuilder {
         if (k.kind == Link.Kind.GALLERY) {
             int plate = full + 6;
             // Posts carry the roof; each bay between them is an arched light over a low wall.
-            double step = pierAt[1] - pierAt[0];
+            int bay = bay(t);
+            double step = pierAt[bay + 1] - pierAt[bay];
             int lights = Math.max(1, (int) Math.round(step / 4));
-            double w = step / lights, f = t / w, post = Math.abs(f - Math.rint(f)) * w;
+            double w = step / lights, f = (t - pierAt[bay]) / w, post = Math.abs(f - Math.rint(f)) * w;
             boolean great = off <= 1;
             stone(style.trim, x, base, z);
             stone(style.trim, x, plate, z);
@@ -354,43 +432,59 @@ final class LinkBuilder {
 
     // ---- The gallery's roof ----------------------------------------------------------------------
 
-    private int roofRise(int x, int z) {
+    /** How far in from the eaves a column is, and which way is up the slope; null off the roof. */
+    private record Slope(int rise, int dx, int dz, boolean ridge) {
+    }
+
+    private Slope slope(int x, int z) {
         double t = (x - a.ox()) * ux + (z - a.oz()) * uz, c = -(x - a.ox()) * uz + (z - a.oz()) * ux;
-        if (behind(a, x, z) || behind(b, x, z)) return -1;
-        double in = half + thick / 2 + 1 - Math.abs(c);
+        if (behind(a, x, z) || behind(b, x, z)) return null;
+        if (t < -half - LANDING - 2 || t > length + half + LANDING + 2) return null;
+        if (a.socket == null && t < -1 || b.socket == null && t > length + 1) return null;
+        double in = half + thick / 2 + 1 - Math.abs(c), nx = uz * Math.signum(c), nz = -ux * Math.signum(c);
+        boolean ridge = Math.abs(c) <= thick / 2;
         for (Point p : new Point[]{a, b}) {
             // Over a landing the roof follows the landing's own square-on line.
-            if (p.socket != null && (x - p.x) * p.dx + (z - p.z) * p.dz < LANDING) {
-                double side = Math.abs((x - p.x) * p.dz + (z - p.z) * p.dx);
-                in = Math.max(in, half + 1.5 - side);
-            }
+            if (p.socket == null || (x - p.x) * p.dx + (z - p.z) * p.dz >= LANDING) continue;
+            double side = (x - p.x) * Math.abs(p.dz) + (z - p.z) * Math.abs(p.dx);
+            if (half + 1.5 - Math.abs(side) <= in) continue;
+            in = half + 1.5 - Math.abs(side);
+            nx = -Math.signum(side) * Math.abs(p.dz);
+            nz = -Math.signum(side) * Math.abs(p.dx);
+            ridge = Math.abs(side) < 0.5;
         }
-        if (in < 0 || t < -half - LANDING - 2 || t > length + half + LANDING + 2) return -1;
-        if (a.socket == null && t < -1 || b.socket == null && t > length + 1) return -1;
-        return (int) Math.floor(in + 1e-6);
+        if (in < 0) return null;
+        boolean alongX = Math.abs(nx) >= Math.abs(nz);
+        return new Slope((int) Math.floor(in + 1e-6), alongX ? (int) Math.signum(nx) : 0, alongX ? 0 : (int) Math.signum(nz), ridge);
+    }
+
+    private int roofAt(int x, int z, Slope s) {
+        return (int) Math.floor(level((x - a.ox()) * ux + (z - a.oz()) * uz)) + 5 + s.rise;
     }
 
     private void roof(int x0, int z0, int x1, int z1) {
         for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
-            int r = roofRise(x, z);
-            if (r < 0) continue;
-            double t = (x - a.ox()) * ux + (z - a.oz()) * uz;
-            int y = (int) Math.floor(level(t)) + 5 + r, dx = 0, dz = 0, best = r;
+            Slope s = slope(x, z);
+            if (s == null) continue;
+            int y = roofAt(x, z, s), floor = y - s.rise - 5, solid = s.ridge ? y - 1 : y;
+            // Closed down to the lowest roof beside it, so neither a slope nor a change of level leaves a gap.
             for (int[] d : Sockets.DIRS) {
-                int o = roofRise(x + d[0], z + d[1]);
-                if (o > best || o == best && o > r && Math.abs(d[0] * uz - d[1] * ux) > Math.abs(dx * uz - dz * ux)) {
-                    best = o;
-                    dx = d[0];
-                    dz = d[1];
-                }
+                Slope o = slope(x + d[0], z + d[1]);
+                if (o != null) solid = Math.min(solid, roofAt(x + d[0], z + d[1], o));
             }
-            Style.Mix mix = r == 0 ? style.ridge : style.roof;
-            if (best > r) out.put(x, y, z, PieceBuilder.stair(mix.stairs(seed, x, y, z, 0), PieceBuilder.toward(dx, dz)), Layer.LINK);
-            else {
-                stone(style.roof, x, y - 1, z);
-                out.put(x, y, z, style.ridge.slab(seed, x, y, z, 0) + "[type=bottom,waterlogged=false]", Layer.LINK);
+            for (int yy = floor + 3; yy < solid; yy++) out.put(x, yy, z, StateIds.AIR, Layer.LINK_AIR);
+            for (int yy = s.rise == 0 ? solid : Math.max(solid, floor + 5); yy < y; yy++) stone(style.roof, x, yy, z);
+            Slope below = slope(x - s.dx, z - s.dz);
+            Style.Mix mix = s.rise == 0 ? style.ridge : style.roof;
+            if (s.ridge) out.put(x, y, z, style.ridge.slab(seed, x, y, z, 0) + "[type=bottom,waterlogged=false]", Layer.LINK);
+            else if (below != null && roofAt(x - s.dx, z - s.dz, below) >= y) stone(mix, x, y, z);
+            else out.put(x, y, z, PieceBuilder.stair(mix.stairs(seed, x, y, z, 0), PieceBuilder.toward(s.dx, s.dz)), Layer.LINK);
+            // A gable closes the end against the building, over the door.
+            for (Point p : new Point[]{a, b}) {
+                if (p.socket == null || Math.abs((x - p.x) * p.dx + (z - p.z) * p.dz) > 0.25) continue;
+                if (Math.abs((x - p.x) * p.dz + (z - p.z) * p.dx) > half + 0.25) continue;
+                for (int yy = p.y + 4; yy < y; yy++) stone(yy == p.y + 4 ? style.trim : style.wall, x, yy, z);
             }
-            for (int yy = (int) Math.floor(level(t)) + 3; yy < y - (best > r ? 0 : 1); yy++) out.put(x, yy, z, StateIds.AIR, Layer.LINK_AIR);
         }
     }
 
@@ -529,6 +623,16 @@ final class LinkBuilder {
         }
         for (int i = 1; i < n; i++) grades[i] = Math.clamp(grades[i], grades[i - 1] - 0.5, grades[i - 1] + 0.5);
         for (int i = n - 2; i >= 0; i--) grades[i] = Math.clamp(grades[i], grades[i + 1] - 0.5, grades[i + 1] + 0.5);
+        // Small ups and downs on the way are evened out; a real hill or hollow is followed.
+        double[] up = new double[n], down;
+        for (int i = 0; i < n; i++) up[i] = Math.clamp(grades[i], Math.min(a.y, b.y), Math.max(a.y, b.y));
+        double[] kept = up.clone();
+        down = up.clone();
+        double s = b.y >= a.y ? 1 : -1, most = 0;
+        for (int i = 1; i < n; i++) up[i] = s * Math.max(s * up[i], s * up[i - 1]);
+        for (int i = n - 2; i >= 0; i--) down[i] = s * Math.min(s * down[i], s * down[i + 1]);
+        for (int i = 0; i < n; i++) most = Math.max(most, Math.max(Math.abs(up[i] - down[i]), Math.abs(kept[i] - grades[i])));
+        if (most <= 4) for (int i = 0; i < n; i++) grades[i] = (up[i] + down[i]) / 2;
     }
 
     private double gradeAt(double t) {
@@ -554,14 +658,35 @@ final class LinkBuilder {
         }
     }
 
+    /** Level paving at the top of a flight, as far as the yard it leaves goes: the stair opens the yard's edge, not a trench in it. */
+    private int lead;
+
+    private void lead() {
+        Point top = rise < 0 ? a : b;
+        if (rise == 0 || top.socket == null) return;
+        int most = (int) (length - Math.abs(rise) - 2);
+        for (int i = 0; i <= most; i++) {
+            double t = rise < 0 ? i : length - i;
+            int high = Integer.MIN_VALUE;
+            for (int c = -half; c <= half; c++) {
+                high = Math.max(high, ground.y((int) Math.round(a.ox() + ux * t - uz * c), (int) Math.round(a.oz() + uz * t + ux * c)));
+            }
+            if (high < top.y - 1) return;
+            lead = i + 1;
+        }
+    }
+
+    /** The level of the flight, always worked out from its foot so that both ends meet their floors whichever way it was drawn. */
     private int stepAt(double t) {
-        // One extra level of run, so the last tread is flush with the ground it leads to.
-        double n = Math.round(length) + 1, at = Math.clamp(Math.round(t) + 0.5, 0, n);
+        double up = Math.round(rise >= 0 ? t : length - t) + 0.5;
+        // One extra level of run, so the last tread is flush with the floor it leads to.
+        double n = Math.round(length) + 1 - lead, at = Math.clamp(up, 0, n);
+        int tall = Math.abs(rise);
         // A long flight with run to spare rests at a landing every dozen steps.
-        int rests = Math.clamp((int) Math.min((Math.abs(rise) - 1) / 12, (n - Math.abs(rise)) / 5), 0, 9);
+        int rests = Math.clamp((int) Math.min((tall - 1) / 12, (n - tall) / 5), 0, 9);
         double each = (n - rests * 5) / (rests + 1), whole = Math.floor(at / (each + 5));
         double f = Math.clamp((whole * each + Math.min(each, at - whole * (each + 5))) / (n - rests * 5), 0, 1);
-        return a.y + (int) (rise >= 0 ? Math.floor(rise * f + 1e-6) : -Math.floor(-rise * f + 1e-6));
+        return Math.min(a.y, b.y) + (int) Math.floor(tall * f + 1e-6);
     }
 
     // ---- Ends ------------------------------------------------------------------------------------

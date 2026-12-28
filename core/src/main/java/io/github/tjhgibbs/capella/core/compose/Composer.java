@@ -132,29 +132,72 @@ public final class Composer {
             all.merge(r.cells());
         }
         Map<Integer, LinkInfo> linkInfo = new LinkedHashMap<>();
+        List<Cells> joined = new ArrayList<>();
         for (Link k : p.links) {
             LinkBuilder.Point a = point(k.a, built), b = point(k.b, built);
             if (a == null || b == null) {
                 linkInfo.put(k.id, new LinkInfo(k.id, "missing", 0, 0, new double[3], new double[3]));
                 continue;
             }
-            String key = k.toJson() + a + b;
+            // A link stands on the ground as the pieces near it leave it, so it is theirs to change too.
+            int[] area = LinkBuilder.area(k, a, b);
+            List<Site.Plot> near = new ArrayList<>();
+            StringBuilder made = new StringBuilder();
+            for (Map.Entry<Integer, PieceBuilder.Result> e : built.entrySet()) {
+                Site.Plot plot = e.getValue().plot();
+                if (plot.x0() > area[2] || plot.z0() > area[3] || plot.x0() + plot.w() <= area[0] || plot.z0() + plot.l() <= area[1]) continue;
+                near.add(plot);
+                made.append('|').append(e.getKey()).append(pieces.get(e.getKey()).key);
+            }
+            List<Site.Way> ways = new ArrayList<>();
+            for (Link o : p.links) {
+                if (o.id == k.id) continue;
+                LinkBuilder.Point oa = point(o.a, built), ob = point(o.b, built);
+                if (oa == null || ob == null || !LinkBuilder.problem(o.kind, oa, ob).isEmpty()) continue;
+                int[] its = LinkBuilder.area(o, oa, ob);
+                if (its[0] > area[2] || its[1] > area[3] || its[2] < area[0] || its[3] < area[1]) continue;
+                ways.add(new Site.Way(oa.x(), oa.y(), oa.z(), ob.x(), ob.y(), ob.z(), o.width / 2 + 1));
+            }
+            Site site = new Site(near, ways);
+            String key = k.toJson() + a + b + made + ways;
             Built had = links.get(k.id);
             if (had == null || !had.key.equals(key)) {
                 Ground[] seen = new Ground[1];
-                had = new Built(key, LinkBuilder.build(k, a, b, watch(source, seen)), seen[0]);
+                had = new Built(key, LinkBuilder.build(k, a, b, site, site.over(watch(source, seen))), seen[0]);
                 links.put(k.id, had);
             }
             LinkBuilder.Result r = (LinkBuilder.Result) had.result;
             if (had.ground != null) grounds.add(had.ground);
             all.merge(r.cells());
+            joined.add(r.cells());
             linkInfo.put(k.id, new LinkInfo(k.id, r.problem(), r.length(), r.rise(), new double[]{a.x(), a.y(), a.z()}, new double[]{b.x(), b.y(), b.z()}));
         }
         pieces.keySet().removeIf(id -> p.piece(id) == null);
         links.keySet().removeIf(id -> p.link(id) == null);
+        lookouts(all, built, joined);
         fell(all, grounds);
         connect(all);
         return new Result(all, info, linkInfo);
+    }
+
+    /** Adds the corner look-outs that have room: clear of every other piece, of the links, and of each other. */
+    private static void lookouts(Cells all, Map<Integer, PieceBuilder.Result> built, List<Cells> links) {
+        List<PieceBuilder.Lookout> kept = new ArrayList<>();
+        built.forEach((id, r) -> {
+            for (PieceBuilder.Lookout o : r.lookouts()) {
+                boolean clear = true;
+                for (PieceBuilder.Lookout k : kept) clear &= Math.max(Math.abs(k.x() - o.x()), Math.abs(k.z() - o.z())) > 9;
+                if (!clear) continue;
+                boolean[] hit = {false};
+                o.cells().forEach((x, y, z, b) -> {
+                    for (Cells l : links) hit[0] |= l.get(x, y, z) != 0;
+                    for (Map.Entry<Integer, PieceBuilder.Result> e : built.entrySet()) hit[0] |= !e.getKey().equals(id) && e.getValue().cells().get(x, y, z) > StateIds.AIR;
+                });
+                if (hit[0]) continue;
+                kept.add(o);
+                all.merge(o.cells());
+            }
+        });
     }
 
     private static Ground.Source watch(Ground.Source source, Ground[] seen) {

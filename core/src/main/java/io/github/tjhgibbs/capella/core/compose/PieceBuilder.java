@@ -33,8 +33,14 @@ final class PieceBuilder {
     /** Blocks along a draped wall that share a level. */
     private static final int SLICE = 4;
 
-    record Result(Cells cells, int y, List<Socket> sockets, int[] min, int[] max, List<String> notes) {
+    /** A corner look-out, kept apart so it can be left off where something else stands in its way. */
+    record Lookout(int x, int z, Cells cells) {
     }
+
+    record Result(Cells cells, int y, List<Socket> sockets, int[] min, int[] max, List<String> notes, Site.Plot plot, List<Lookout> lookouts) {
+    }
+
+    private final List<Lookout> lookouts = new ArrayList<>();
 
     private final Piece p;
     private final BlockVolume v;
@@ -130,7 +136,13 @@ final class PieceBuilder {
             drop = Math.min(drop, s);
         }
         return new Result(out, y, sockets, new int[]{ox, y - v.originY + drop, oz},
-                new int[]{ox + v.width - 1, y - v.originY + v.height - 1 + lift, oz + v.length - 1}, notes);
+                new int[]{ox + v.width - 1, y - v.originY + v.height - 1 + lift, oz + v.length - 1}, notes, plot(), lookouts);
+    }
+
+    private Site.Plot plot() {
+        int[] roof = new int[high.length];
+        for (int i = 0; i < roof.length; i++) roof[i] = high[i] < 0 ? Integer.MIN_VALUE : y - v.originY + shift[i] + high[i];
+        return new Site.Plot(p.id, rx0, rz0, rw, rl, ground, finished, new int[]{ox, oz, ox + v.width - 1, oz + v.length - 1}, roof);
     }
 
     private int shiftAt(int x, int z) {
@@ -504,24 +516,26 @@ final class PieceBuilder {
             int datum = y - 1, fall = Integer.MAX_VALUE;
             for (int dz = -3; dz <= 3; dz += 3) for (int dx = -3; dx <= 3; dx += 3) fall = Math.min(fall, datum - ground.y(cx + dx, cz + dz));
             if (fall < DRESSED * 2) continue;
+            Cells own = new Cells();
             for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) {
                 double d = Math.hypot(dx, dz);
                 int x = cx + dx, z = cz + dz;
-                for (int k = 1; k <= 5; k++) if (d <= 3.3 - k * 0.55) out.put(x, datum - k, z, style.wall.block(seed, x, datum - k, z, 0), Layer.PARAPET);
-                if (d <= 3.3) out.put(x, datum, z, style.trim.block(seed, x, datum, z, 0), Layer.PARAPET);
+                for (int k = 1; k <= 5; k++) if (d <= 3.3 - k * 0.55) own.put(x, datum - k, z, style.wall.block(seed, x, datum - k, z, 0), Layer.PARAPET);
+                if (d <= 3.3) own.put(x, datum, z, style.trim.block(seed, x, datum, z, 0), Layer.PARAPET);
                 boolean ring = d > 2.3 && d <= 3.3, in = dx * -sx + dz * -sz >= 3;
                 for (int k = 1; k <= 4 && d <= 3.3; k++) {
                     boolean loop = (dx == 0 || dz == 0) && (k == 2 || k == 3);
-                    if (ring && !loop && !(in && k <= 3)) out.put(x, datum + k, z, (k == 4 ? style.trim : style.wall).block(seed, x, datum + k, z, 0), Layer.PARAPET);
-                    else out.put(x, datum + k, z, StateIds.AIR, Layer.PARAPET);
+                    if (ring && !loop && !(in && k <= 3)) own.put(x, datum + k, z, (k == 4 ? style.trim : style.wall).block(seed, x, datum + k, z, 0), Layer.PARAPET);
+                    else own.put(x, datum + k, z, StateIds.AIR, Layer.PARAPET);
                 }
                 for (int k = 0; k <= 6; k++) if (d <= 4.2 - k * 0.65) {
-                    if (d > 4.2 - (k + 1) * 0.65 && d > 0.5) out.put(x, datum + 5 + k, z, stair(style.roof.stairs(seed, x, datum + 5 + k, z, 0), Math.abs(dx) >= Math.abs(dz) ? toward(-dx, 0) : toward(0, -dz)), Layer.PARAPET);
-                    else out.put(x, datum + 5 + k, z, style.roof.block(seed, x, datum + 5 + k, z, 0), Layer.PARAPET);
+                    if (d > 4.2 - (k + 1) * 0.65 && d > 0.5) own.put(x, datum + 5 + k, z, stair(style.roof.stairs(seed, x, datum + 5 + k, z, 0), Math.abs(dx) >= Math.abs(dz) ? toward(-dx, 0) : toward(0, -dz)), Layer.PARAPET);
+                    else own.put(x, datum + 5 + k, z, style.roof.block(seed, x, datum + 5 + k, z, 0), Layer.PARAPET);
                 }
             }
-            out.put(cx, datum + 4, cz, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.PARAPET);
-            out.put(cx, datum + 12, cz, "minecraft:end_rod[facing=up]", Layer.PARAPET);
+            own.put(cx, datum + 4, cz, "minecraft:lantern[hanging=true,waterlogged=false]", Layer.PARAPET);
+            own.put(cx, datum + 12, cz, "minecraft:end_rod[facing=up]", Layer.PARAPET);
+            lookouts.add(new Lookout(cx, cz, own));
         }
     }
 
