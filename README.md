@@ -136,6 +136,28 @@ are cleared when pasted into terrain. Smaller buildings omit balconies or sunken
 there is insufficient room. Existing saved parameter strings remain readable; the new seeded
 layouts change the result when regenerating a small church.
 
+## Compose mode: many buildings, one site
+
+![A citadel on a sea cliff, laid out and built with Compose mode](docs/images/compose-citadel.jpg)
+
+**Compose mode…** at the foot of the Capella screen opens a second, separate mode for laying out a whole place in the live
+world. The generator and its screen are unchanged. Pick a building, see its ghost on the land, click to place it, drag to move
+it; everything rebuilds itself round the change, and undo puts the land back, trees included.
+
+- **Meeting the land.** Each building is a *terrace* (a level yard, cut in and built up), a *foundation*, *draped* (walls that
+  step with the slope) or *floating*. Its edge is an earth bank, a wall, or whichever suits the drop. Walls hold back cuts
+  as well as fills. A tall walled terrace gets a parapet, corner look-outs and, where no link crosses it, a vaulted undercroft.
+- **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
+  arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, and
+  open a doorway where they arrive.
+- **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, tiered spire and gabled keep; a minster grid
+  of any number of naves and transepts, each crossing with its tower, stepping down a hillside; and courtyards: square,
+  round, hexagonal or octagonal, of one or more storeys. These are in the ordinary generator too.
+- **Good to know.** A project is a file in the world folder (`capella/compose`). Moving or removing a building discards blocks
+  changed by hand inside it: lock it to guard them, or choose *Finish* to turn the whole project into ordinary blocks.
+
+To lay out a scene from a text file and check that players can get round it, see [docs/CLOUD_SETUP.md](docs/CLOUD_SETUP.md).
+
 ## Fabric multiplayer and dedicated servers
 
 The same Fabric mod JAR can be installed in a Minecraft 26.4 Fabric **client** or **dedicated Fabric server**. Install Fabric API alongside it on the side(s) using the mod. The `core` generator is bundled in the mod JAR; no separate core installation is needed.

@@ -1,0 +1,62 @@
+diff --git a/block-scraper b/block-scraper
+index 6d706a9..930919a 100755
+--- a/block-scraper
++++ b/block-scraper
+@@ -893,6 +893,7 @@ def build_parser():
+     s = add("world", "Create and join a throwaway singleplayer world (flat, seed 1, frozen time by default)")
+     s.add_argument("--flat", action="store_true", help="the default; accepted for clarity")
+     s.add_argument("--normal", action="store_true", help="vanilla default world settings instead")
++    s.add_argument("--seed", default="", help="world seed (default: 1 for flat, random for --normal)")
+     s.add_argument("--creative", action="store_true", help="creative mode, commands allowed")
+     s.add_argument("--cheats", action="store_true", help="allow commands")
+     s = add("command", "Run a command on the integrated server with full permissions (in a world), e.g. 'time set noon'")
+@@ -1046,7 +1047,7 @@ def remote(o):
+     if c == "render-distance":
+         return "render-distance", {"chunks": o.chunks}
+     if c == "world":
+-        return "world", {"normal": o.normal, "creative": o.creative, "cheats": o.cheats}
++        return "world", {"normal": o.normal, "creative": o.creative, "cheats": o.cheats, "seed": o.seed}
+     if c == "command":
+         return "command", {"text": o.text}
+     if c == "hud":
+diff --git a/block-scraper-mod/src/main/java/dev/blockscraper/mod/Commands.java b/block-scraper-mod/src/main/java/dev/blockscraper/mod/Commands.java
+index e6abdeb..98715e0 100644
+--- a/block-scraper-mod/src/main/java/dev/blockscraper/mod/Commands.java
++++ b/block-scraper-mod/src/main/java/dev/blockscraper/mod/Commands.java
+@@ -140,7 +140,7 @@ final class Commands {
+ 			case "scale" -> scale(r.integer("scale"));
+ 			case "lang" -> lang(r.string("code"));
+ 			case "render-distance" -> renderDistance(r.integer("chunks"));
+-			case "world" -> world(r.flag("normal"), r.flag("creative"), r.flag("cheats"));
++			case "world" -> world(r.flag("normal"), r.flag("creative"), r.flag("cheats"), r.string("seed"));
+ 			case "command" -> command(r.string("text"));
+ 			case "leave" -> leave();
+ 			case "hud" -> hud(r.flag("on"));
+@@ -308,6 +308,8 @@ final class Commands {
+ 		}
+ 		int set = context.computeOnClient(client -> {
+ 			client.options.renderDistance().set(chunks);
++			// The server only sends as far as it was last told.
++			client.options.broadcastOptions();
+ 			return client.options.renderDistance().get();
+ 		});
+ 		tick(1);
+@@ -345,7 +347,7 @@ final class Commands {
+ 
+ 	// --- world -------------------------------------------------------------------------------------------------
+ 
+-	private JsonElement world(boolean normal, boolean creative, boolean cheats) {
++	private JsonElement world(boolean normal, boolean creative, boolean cheats, String seed) {
+ 		if (world == null) {
+ 			// Join and wait for chunks at Fabric's 5-chunk distance (rendering grows with its square, and is slow
+ 			// under llvmpipe), then go back to the session's distance: farther chunks fill in on later ticks.
+@@ -354,6 +356,9 @@ final class Commands {
+ 			try {
+ 				// Consistent settings = flat, seed 1, no mobs, frozen time and weather.
+ 				world = context.worldBuilder().setUseConsistentSettings(!normal).adjustSettings(s -> {
++					if (!seed.isEmpty()) {
++						s.setSeed(seed);
++					}
+ 					if (creative) {
+ 						s.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+ 					}
