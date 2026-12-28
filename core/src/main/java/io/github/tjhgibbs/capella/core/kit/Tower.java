@@ -67,6 +67,16 @@ public final class Tower {
         public List<String> supports;
         /** Footprints a corner buttress must not land in (the stair turret's). */
         public List<Rect> keepOut;
+        /** Stage joints from foot to head inclusive, when the building sets them out; nullable (= evenly by height). */
+        public double[] joints;
+        /** Faces the belfry stage opens in; nullable (= {@link #pierced}). */
+        public List<Dir> belfryFaces;
+        /** The face a larger body stands against below {@link #roofClearY}; nullable. */
+        public Dir innerFace;
+        /** Where the tower rises clear of the roofs around it; nullable (= everywhere). */
+        public Double roofClearY;
+        /** Whether a flat cap builds its own vice; false where something else climbs the shaft. */
+        public boolean vice = true;
 
         public TowerSpec(String id, double x0, double x1, double z0, double z1, double baseY, double topY,
                          double thickness, List<Dir> pierced, TowerCap cap, double spirePitch,
@@ -111,6 +121,31 @@ public final class Tower {
             return this;
         }
 
+        public TowerSpec joints(double[] j) {
+            joints = j;
+            return this;
+        }
+
+        public TowerSpec belfryFaces(List<Dir> f) {
+            belfryFaces = f;
+            return this;
+        }
+
+        public TowerSpec innerFace(Dir d) {
+            innerFace = d;
+            return this;
+        }
+
+        public TowerSpec roofClearY(Double y) {
+            roofClearY = y;
+            return this;
+        }
+
+        public TowerSpec vice(boolean v) {
+            vice = v;
+            return this;
+        }
+
         public TowerSpec supports(List<String> s) {
             supports = s;
             return this;
@@ -141,16 +176,14 @@ public final class Tower {
         if (spec.grounded) s.ground(new Rect(spec.id, spec.x0, spec.x1, spec.z0, spec.z1));
         buildOpenFaceClosure(s, spec, shellId);
 
-        int stages = (int) stageCount(height);
-        IntToDoubleFunction stageY = n -> spec.baseY + Js.round((height * n) / stages);
+        int stages = spec.joints != null ? spec.joints.length - 1 : (int) stageCount(height);
+        IntToDoubleFunction stageY = n -> spec.joints != null ? spec.joints[n] : spec.baseY + Js.round((height * n) / stages);
 
         // String courses at the stage joints: what the eye counts the storeys with.
         for (int n = 1; n < stages; n++) {
             double y = stageY.applyAsDouble(n);
             s.add(new AddOptions(shellId + "/course-" + Js.str(n), ElementKind.WALL, MaterialRole.MASONRY_TRIM, LevelName.TOWER,
-                    new Geometry.Shell(Box.of(spec.x0 - 1, y, spec.z0 - 1, spec.x1 + 1, y + 1, spec.z1 + 1), spec.thickness + 1,
-                            ShellFaces.ALL.withTop(false).withBottom(false).withEast(
-                                    spec.open != Open.EAST || spec.openTopY != null && y >= spec.openTopY)))
+                    courseAt(spec, y))
                     .parent(shellId).supports(shellId));
         }
 
@@ -159,6 +192,18 @@ public final class Tower {
         Cap.buildCap(s, spec, shellId);
         buildInteriorFloors(s, spec, shellId, stages, stageY);
         buildAtticAccess(s, spec, shellId);
+    }
+
+    /** One course round the shaft, stopping at any face still inside the building at that height. */
+    private static Geometry.Shell courseAt(TowerSpec spec, double y) {
+        boolean clear = spec.roofClearY == null || y >= spec.roofClearY;
+        boolean east = spec.open != Open.EAST || spec.openTopY != null && y >= spec.openTopY && clear;
+        boolean north = clear || spec.innerFace != Dir.NORTH, south = clear || spec.innerFace != Dir.SOUTH;
+        ShellFaces faces = ShellFaces.ALL.withTop(false).withBottom(false).withEast(east).withNorth(north).withSouth(south);
+        // On a set-out tower the course must not poke past a face it does not run along.
+        boolean trim = spec.roofClearY != null;
+        return new Geometry.Shell(Box.of(spec.x0 - 1, y, spec.z0 - (trim && !north ? 0 : 1),
+                spec.x1 + (trim && !east ? 0 : 1), y + 1, spec.z1 + (trim && !south ? 0 : 1)), spec.thickness + 1, faces);
     }
 
     /** The band that closes an open face above the fabric it opens into. */
@@ -192,13 +237,20 @@ public final class Tower {
                 String xName = xNames[xi], zName = zNames[zi];
                 double cx = xs[xi], cz = zs[zi];
                 // The east corners of a tower open to the east are inside the building.
-                if (spec.open == Open.EAST && xName.equals("e")) continue;
+                boolean eastInside = spec.open == Open.EAST && xName.equals("e");
+                if (eastInside && spec.roofClearY == null) continue;
+                boolean inner = spec.innerFace == Dir.NORTH && zName.equals("n") || spec.innerFace == Dir.SOUTH && zName.equals("s");
                 for (int n = 0; n < stages; n++) {
-                    double projection = Math.max(1, spec.buttressProjection - n);
+                    // Clear of the roofs all four corners are alike; below, only what faces open air is buttressed.
+                    boolean clear = spec.roofClearY != null && stageY.applyAsDouble(n) >= spec.roofClearY;
+                    if (eastInside && !clear) continue;
+                    double projection = clear ? 1 : Math.max(1, spec.buttressProjection - n);
+                    double across = inner && !clear ? 0 : projection;
+                    double foot = clear ? stageY.applyAsDouble(n) : spec.baseY;
                     double x0 = xName.equals("w") ? cx - projection : cx - size;
                     double x1 = xName.equals("w") ? cx + size : cx + projection;
-                    double z0 = zName.equals("n") ? cz - projection : cz - size;
-                    double z1 = zName.equals("n") ? cz + size : cz + projection;
+                    double z0 = zName.equals("n") ? cz - across : cz - size;
+                    double z1 = zName.equals("n") ? cz + size : cz + across;
                     boolean blocked = false;
                     if (spec.keepOut != null) {
                         for (Rect r : spec.keepOut) {
@@ -211,7 +263,7 @@ public final class Tower {
                     if (blocked) break;
                     s.add(new AddOptions(shellId + "/buttress-" + xName + zName + "-" + Js.str(n + 1), ElementKind.BUTTRESS,
                             MaterialRole.MASONRY_MAIN, LevelName.TOWER,
-                            Parts.solid(Box.of(x0, spec.baseY, z0, x1, stageY.applyAsDouble(n + 1), z1)))
+                            Parts.solid(Box.of(x0, foot, z0, x1, stageY.applyAsDouble(n + 1), z1)))
                             .parent(shellId).supports(shellId));
                     if (n == 0 && spec.grounded) s.ground(new Rect(spec.id + "-" + xName + zName, x0, x1, z0, z1));
                 }
@@ -221,7 +273,9 @@ public final class Tower {
 
     /** Lancets in the upper middle stage and a tall belfry opening in the top one. */
     private static void buildOpenings(ShellBuilder s, TowerSpec spec, String shellId, int stages, IntToDoubleFunction stageY) {
-        for (Dir face : spec.pierced) {
+        Set<Dir> faces = new LinkedHashSet<>(spec.pierced);
+        if (spec.belfryFaces != null) faces.addAll(spec.belfryFaces);
+        for (Dir face : faces) {
             Axis along = face == Dir.NORTH || face == Dir.SOUTH ? Axis.X : Axis.Z;
             double lo = along == Axis.X ? spec.x0 : spec.z0;
             double hi = along == Axis.X ? spec.x1 : spec.z1;
@@ -245,15 +299,19 @@ public final class Tower {
                 }
             }
             for (int n = 1; n < stages; n++) {
-                double y0 = stageY.applyAsDouble(n - 1);
-                double y1 = stageY.applyAsDouble(n);
+                // Set-out joints name the belfry itself: the stage under the cap.
+                boolean setOut = spec.joints != null;
+                double y0 = stageY.applyAsDouble(setOut ? n : n - 1);
+                double y1 = stageY.applyAsDouble(setOut ? n + 1 : n);
                 boolean belfry = n == stages - 1;
-                if (!belfry && n < stages - 2) continue;
+                if (!setOut && !belfry && n < stages - 2) continue;
+                if (!(belfry && spec.belfryFaces != null ? spec.belfryFaces : spec.pierced).contains(face)) continue;
                 double clear = y1 - y0;
                 if (clear < 8) continue;
                 double width = belfry ? Math.max(3, Js.round((hi - lo) * 0.45)) : Math.max(2, Js.round((hi - lo) * 0.2));
-                double centre = Js.round((lo + hi) / 2);
-                double from = centre - Math.floor(width / 2);
+                // Same parity as the face, or the opening stands half a block off its centre.
+                if ((long) (hi - lo - width) % 2 != 0) width++;
+                double from = (lo + hi - width) / 2;
                 double sillY = y0 + Js.round(clear * (belfry ? 0.2 : 0.35));
                 double crownY = y1 - 2;
                 s.add(new AddOptions("aperture/" + spec.id + "-" + face.id() + "-" + (belfry ? "belfry" : "stage-" + Js.str(n)),

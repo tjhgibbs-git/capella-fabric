@@ -55,19 +55,49 @@ public final class CathedralPlan {
     }
 
     private static double pierWidthFor(PlanParams plan, double referenceSpan) {
-        double base = plan.pierForm == PlanParams.PierForm.CYLINDRICAL ? 3 : plan.pierForm == PlanParams.PierForm.COMPOUND ? 4 : 5;
-        // An abbey's narrower bays need slimmer piers to keep the aisles in view through the arcade.
-        if (plan.compact) base = Math.max(3, base - 1);
-        // Never let a pier eat its own bay: an arcade needs a hole in it.
-        return Math.max(3, Math.min(base, referenceSpan - 4));
+        // Always even: piers stand on bay boundaries, which are block edges, so only an even pier is
+        // centred on one. An odd one sits a block nearer one bay and every opening inherits it.
+        // An abbey's narrower bays need slimmer piers to keep the aisles in view through the arcade,
+        // and no pier may eat its own bay: an arcade needs a hole in it.
+        return plan.pierForm == PlanParams.PierForm.CLUSTERED && !plan.compact && referenceSpan >= 11 ? 6 : 4;
     }
 
-    /** Plan size of a (square) west tower: over the aisle with aisles, flanking the nave without. */
+    /**
+     * Plan size of a (square) west tower. Every tower stands on walls the church already has: a
+     * twin tower reaches from the nave's face to the outer wall (to the second arcade, where there
+     * are two aisles); a single one stands on the two nave arcades. {@link #towerSpan} places it.
+     */
     private static double towerSizeFor(PlanParams plan, double wallThickness, double arcadeDepth) {
         if (plan.westTowers == 0) return 0;
-        return plan.aisles > 0
-                ? Math.min(arcadeDepth + plan.aisleWidth + wallThickness, plan.naveWidth)
-                : Math.max(8, Js.round(plan.naveWidth * 0.5));
+        if (plan.westTowers == 1) return plan.naveWidth + 2 * wallThickness;
+        if (plan.aisles == 0) return Math.max(9, Js.round(plan.naveWidth * 0.5));
+        return arcadeDepth + plan.aisleWidth + (plan.aisles > 1 ? arcadeDepth : wallThickness);
+    }
+
+    /** A west tower's extent across the church; {@code side} is north, south or centre. The twins are exact mirrors. */
+    public static Band towerSpan(PlanLayout layout, String side) {
+        double t = layout.wallThickness;
+        return switch (side) {
+            case "north" -> new Band(layout.naveZ0 - layout.towerSize, layout.naveZ0);
+            case "south" -> new Band(layout.naveZ1, layout.naveZ1 + layout.towerSize);
+            default -> new Band(layout.naveZ0 - t, layout.naveZ1 + t);
+        };
+    }
+
+    /** East face of the west towers, which is also the east end of the bay they stand over. */
+    public static double towerEastX(PlanLayout layout) {
+        return layout.towerSize > 0 ? layout.westX - layout.wallThickness + layout.towerSize : layout.westX;
+    }
+
+    /**
+     * An opening of about {@code want} centred exactly in [lo, hi): narrowed by one where its
+     * parity would put it half a block off. Returns its start and width.
+     */
+    static double[] centred(double lo, double hi, double want) {
+        double span = hi - lo;
+        double width = Math.min(want, span);
+        if (((long) (span - width)) % 2 != 0) width = width > 3 ? width - 1 : width + 1;
+        return new double[]{lo + (span - width) / 2, width};
     }
 
     /** How far the chevet reaches east of the last bay, wall included. The apse is a semicircle. */
@@ -96,7 +126,8 @@ public final class CathedralPlan {
         for (int i = 1; i <= plan.naveBays; i++) {
             boolean isCrossing = crossingBays.contains(i);
             boolean isTowerBay = i == 1 && towerSize > 0;
-            double span = isCrossing ? plan.naveWidth : isTowerBay ? towerSize : plan.bayWidth;
+            // The tower stands on the west wall too, so its bay is that much shorter and both end together.
+            double span = isCrossing ? plan.naveWidth : isTowerBay ? towerSize - 2 : plan.bayWidth;
             boolean east = principal > 0 && i > principal;
             Bay.Kind kind = isCrossing ? Bay.Kind.CROSSING : isTowerBay ? Bay.Kind.TOWER : east ? Bay.Kind.CHOIR : Bay.Kind.NAVE;
             bays.add(new Bay(i, x, x + span, span, kind, isCrossing, east));
@@ -403,7 +434,7 @@ public final class CathedralPlan {
         portals.add(new Portal(new Vec3(westX - wallThickness, levels.floorY, axisZ), Dir.WEST, greatWidth,
                 Math.min(14, levels.arcadeSpringY - levels.floorY + 4), levels.floorY, Portal.Kind.WEST_GREAT, null));
         for (Crossing crossing : crossings) {
-            double x = Js.round((crossing.bay.x0 + crossing.bay.x1) / 2);
+            double x = (crossing.bay.x0 + crossing.bay.x1) / 2;
             // An arm that crosses the choir stands on the raised sanctuary, so its door is higher.
             double floorY = crossing.bay.raised ? levels.choirFloorY : levels.floorY;
             for (Object[] side : new Object[][]{{Dir.NORTH, axisZ - crossing.reach}, {Dir.SOUTH, axisZ + crossing.reach}}) {

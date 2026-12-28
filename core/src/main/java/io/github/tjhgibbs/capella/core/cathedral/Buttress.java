@@ -31,7 +31,7 @@ public final class Buttress {
     /** The flyer's arch bulges this fraction of its run below the coping. */
     private static final double FLYER_ARCH_RISE = 0.3;
     /** How far the pinnacle sits in from the buttress face. */
-    private static final double PINNACLE_DEPTH = 3;
+    private static final double PINNACLE_DEPTH = 4;
 
     private Buttress() {
     }
@@ -85,7 +85,8 @@ public final class Buttress {
         int dir = side.equals("north") ? -1 : 1;
         boolean compact = layout.plan.compact;
         // An abbey's bays are narrower: a slimmer pier leaves the aisle windows room between.
-        double width = compact ? 4 : Math.max(5, layout.pierWidth);
+        // Four fills the wall between two windows exactly; even, so it is centred on the bay boundary.
+        double width = 4;
         double headY = hasAisles ? L.aisleWallTopY : L.naveWallTopY;
         double deliveryY = hasAisles ? headY : L.vaultSpringY;
         double inboardRun = layout.wallThickness + bands.aisles.size() * layout.plan.aisleWidth
@@ -132,7 +133,7 @@ public final class Buttress {
     }
 
     private static List<Boundary> boundariesOf(PlanLayout layout) {
-        double towerEastX = layout.towerSize > 0 ? layout.westX - layout.wallThickness + layout.towerSize : layout.westX;
+        double towerEastX = CathedralPlan.towerEastX(layout);
         List<Boundary> all = new ArrayList<>();
         for (Bay bay : layout.bays) all.add(new Boundary(bay, false, bay.x0));
         Bay last = layout.bays.isEmpty() ? null : layout.bays.get(layout.bays.size() - 1);
@@ -192,9 +193,8 @@ public final class Buttress {
 
         if (plan.pinnacleHeight > 0) {
             double innerP = Math.max(0, plan.depth - plan.pinnacleDepth);
-            double shaft = Math.max(3, plan.width - 2);
-            double cx = Js.round((x0 + x1) / 2);
-            double px0 = cx - Math.floor(shaft / 2);
+            double shaft = plan.width;
+            double px0 = x0;
             Pinnacle.buildPinnacle(s, new Pinnacle.Options("pinnacle/" + side + "/bay-" + plan.bay.index + suffix,
                     px0, px0 + shaft,
                     dir < 0 ? z0Of.applyAsDouble(plan.depth) : z1Of.applyAsDouble(innerP),
@@ -203,7 +203,7 @@ public final class Buttress {
         }
 
         if (plan.flyer == null) return;
-        double width = Math.min(3, plan.width - 2);
+        double width = 2;
         double fx0 = plan.x - Math.floor(width / 2);
         buildFlyer(s, "flyer/" + side + "/bay-" + plan.bay.index + suffix, fx0, fx0 + width, plan.flyer, List.of(id + "/head"));
 
@@ -264,7 +264,7 @@ public final class Buttress {
         if (layout.crossings.isEmpty()) return;
         Levels L = layout.levels;
         double t = layout.wallThickness;
-        double width = Math.max(5, layout.pierWidth);
+        double width = 6;
         Thrust.Force thrust = Thrust.vaultThrust(layout.plan.naveWidth, layout.plan.bayWidth, L.vaultCrownY - L.vaultSpringY, L.vaultThickness);
         double demand = Thrust.overturningDemand(thrust.h(), L.vaultSpringY - L.floorY);
         double height = L.naveWallTopY - L.floorY;
@@ -281,11 +281,11 @@ public final class Buttress {
                 double armLength = Math.abs(far - near);
                 double count = Math.max(1, Js.round(armLength / Math.max(4, layout.plan.bayWidth)));
                 for (int n = 1; n <= count; n++) {
-                    double z = Js.round(near + dir * (armLength * n) / count);
+                    double z = near + dir * Js.round((armLength * n) / count);
                     boolean atEnd = n == count;
                     for (int k = 0; k < 2; k++) {
                         String name = k == 0 ? "west" : "east";
-                        double faceX = k == 0 ? c.bay.x0 - t : c.bay.x1;
+                        double faceX = k == 0 ? c.bay.x0 - t : c.bay.x1 + t;
                         int xDir = k == 0 ? -1 : 1;
                         double zc = atEnd ? z - dir * Math.ceil(width / 2) : z;
                         double z0 = zc - Math.floor(width / 2);

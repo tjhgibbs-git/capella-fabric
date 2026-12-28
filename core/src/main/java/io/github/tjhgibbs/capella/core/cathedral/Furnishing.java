@@ -27,7 +27,6 @@ public final class Furnishing {
     private static final String TIMBER = "minecraft:spruce_planks";
     private static final String TIMBER_STAIRS = "minecraft:spruce_stairs";
     private static final String TIMBER_SLAB = "minecraft:spruce_slab";
-    private static final String TIMBER_FENCE = "minecraft:spruce_fence";
     private static final String CHAIN = "minecraft:iron_chain";
     private static final String LANTERN = "minecraft:lantern";
 
@@ -37,8 +36,10 @@ public final class Furnishing {
     private final int turns;
     private final Map<String, BlockState> cache = new HashMap<>();
     private final int floorY, choirY, axisZ, naveZ0, naveZ1;
+    private final boolean tiers;
 
-    private Furnishing(Volume v, PlanLayout layout, Detailer.Kit kit) {
+    private Furnishing(Volume v, PlanLayout layout, Detailer.Kit kit, boolean tiers) {
+        this.tiers = tiers;
         this.v = v;
         this.layout = layout;
         this.kit = kit;
@@ -52,8 +53,8 @@ public final class Furnishing {
     }
 
     /** Which parts to put in: each is an Interior setting. */
-    public record Options(boolean furnishings, boolean galleryStairs, boolean vaultBosses) {
-        public static final Options ALL = new Options(true, true, true);
+    public record Options(boolean furnishings, boolean galleryStairs, boolean vaultBosses, boolean towerRooms, boolean tiers) {
+        public static final Options ALL = new Options(true, true, true, true, true);
     }
 
     public static void furnish(Volume v, PlanLayout layout, Detailer.Kit kit, Options o) {
@@ -61,18 +62,26 @@ public final class Furnishing {
     }
 
     public static void furnish(Volume v, PlanLayout layout, Detailer.Kit kit, Options o, long seed) {
-        Furnishing f = new Furnishing(v, layout, kit);
+        Furnishing f = new Furnishing(v, layout, kit, o.tiers());
+        // The fabric's last word on itself, before anything stands in it.
+        Symmetry.mirror(v, layout);
+        List<int[]> sunk = o.tiers() ? NaveTiers.build(v, layout, kit) : List.of();
         // Bosses first, so a chandelier's chain hangs from one.
         if (o.vaultBosses()) f.bosses();
         if (o.galleryStairs()) GalleryStairs.build(v, layout, kit);
-        if (!o.furnishings()) return;
-        f.floor();
-        f.pulpit();
-        f.font();
-        f.pews();
-        f.choir();
-        f.altar();
-        f.lights();
+        if (o.towerRooms()) CathedralRooms.build(v, layout, kit, seed, o.furnishings());
+        if (o.furnishings()) f.fittings(seed);
+        NaveTiers.carve(v, sunk);
+    }
+
+    private void fittings(long seed) {
+        floor();
+        pulpit();
+        font();
+        pews();
+        choir();
+        altar();
+        lights();
         CathedralInteriors.furnish(v, layout, kit, seed);
     }
 
@@ -132,6 +141,21 @@ public final class Furnishing {
         return b.kind == Bay.Kind.NAVE && !b.raised;
     }
 
+    /** Cells from the axis, which is a joint between two blocks: 0 for the pair either side of it. */
+    private int off(int z) {
+        return z < axisZ ? axisZ - 1 - z : z - axisZ;
+    }
+
+    /** Standing height over a floor that may be sunk or stepped, or MIN_VALUE where the column is not clear floor. */
+    private int ground(int x, int z) {
+        for (int y = floorY + 3; y >= floorY - 4; y--) {
+            if (!solid(x, y, z)) continue;
+            int[] p = at(x, y, z);
+            return air(x, y + 1, z) && air(x, y + 2, z) && Blockstates.isFullCube(v.at(p[0], p[1], p[2])) ? y + 1 : Integer.MIN_VALUE;
+        }
+        return Integer.MIN_VALUE;
+    }
+
     /** A runner up the middle of the nave and a border along each arcade, over the worn floor. */
     private void floor() {
         int y = floorY - 1;
@@ -140,7 +164,7 @@ public final class Furnishing {
             for (int x = (int) b.x0; x < (int) b.x1; x++) {
                 for (int z = naveZ0; z < naveZ1; z++) {
                     if (!solid(x, y, z) || !air(x, y + 1, z)) continue;
-                    int off = Math.abs(z - axisZ);
+                    int off = off(z);
                     if (off <= 1) put(x, y, z, off == 0 && b.kind != Bay.Kind.CROSSING ? kit.quoin() : stone());
                     else if (z == naveZ0 || z == naveZ1 - 1) put(x, y, z, kit.plinthBlock());
                     else if (b.isCrossing && Math.floorMod(x + z, 2) == 0) put(x, y, z, kit.quoin());
@@ -159,11 +183,13 @@ public final class Furnishing {
                 // A cross aisle through every nave bay: pews must not form a continuous barrier.
                 if (Math.abs(x - (b.x0 + b.x1) / 2) < 1.5) continue;
                 for (int z = naveZ0 + 2; z < naveZ1 - 2; z++) {
-                    if (Math.abs(z - axisZ) <= 2) continue;
-                    if (!air(x, floorY, z) || !air(x, floorY + 1, z)) continue;
-                    boolean end = z == naveZ0 + 2 || z == naveZ1 - 3 || Math.abs(z - axisZ) == 3;
-                    if (end) put(x, floorY, z, TIMBER_SLAB, "type", "top");
-                    else stairs(x, floorY, z, TIMBER_STAIRS, "west", false);
+                    if (off(z) <= 2) continue;
+                    int y = ground(x, z);
+                    // On a tiered floor the pews stand down in the bays, and the steps stay clear.
+                    if (y == Integer.MIN_VALUE || tiers && y == floorY) continue;
+                    boolean end = ground(x, z - 1) != y || ground(x, z + 1) != y || z == naveZ0 + 2 || z == naveZ1 - 3;
+                    if (end) put(x, y, z, TIMBER_SLAB, "type", "top");
+                    else stairs(x, y, z, TIMBER_STAIRS, "west", false);
                 }
             }
         }
@@ -173,7 +199,7 @@ public final class Furnishing {
     private void pulpit() {
         List<Bay> bays = layout.bays.stream().filter(this::naveBay).toList();
         if (bays.size() < 2) return;
-        int x = (int) bays.get(bays.size() / 2).x0 + 4;
+        int x = (int) bays.get(bays.size() / 2).x0 + (tiers ? 0 : 4);
         int z = naveZ0 + 1;
         // Place the complete platform and its stair away from the structural pier.
         for (int sx = x - 3; sx <= x + 1; sx++) for (int sz = z; sz <= z + 1; sz++) {
@@ -203,11 +229,13 @@ public final class Furnishing {
         Bay first = layout.bays.stream().filter(this::naveBay).findFirst().orElse(null);
         if (first == null) return;
         int x = (int) first.x0 + 3, z = naveZ1 - 4;
-        putIfAir(x, floorY, z, kit.shaftWall());
-        if (air(x, floorY + 1, z)) put(x, floorY + 1, z, "minecraft:water_cauldron", "level", "3");
+        int y = ground(x, z);
+        if (y == Integer.MIN_VALUE) return;
+        putIfAir(x, y, z, kit.shaftWall());
+        if (air(x, y + 1, z)) put(x, y + 1, z, "minecraft:water_cauldron", "level", "3");
         for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}}) {
             String facing = d[0] > 0 ? "west" : d[0] < 0 ? "east" : d[1] > 0 ? "north" : "south";
-            stairs(x + d[0], floorY, z + d[1], stoneStairs(), facing, false);
+            if (ground(x + d[0], z + d[1]) == y) stairs(x + d[0], y, z + d[1], stoneStairs(), facing, false);
         }
     }
 
@@ -226,11 +254,11 @@ public final class Furnishing {
         if (first == null) return;
         int x0 = (int) first.x0;
         int h = 5;
-        int door = 1;
+        int door = 2;
         // The screen: two clear walking cells between parapets, above the axial doorway.
         for (int x = x0; x < x0 + 4; x++) {
             for (int z = naveZ0; z < naveZ1; z++) {
-                boolean opening = Math.abs(z - axisZ) <= door;
+                boolean opening = off(z) < door;
                 for (int y = choirY; y < choirY + h; y++) {
                     if (opening && y < choirY + 4) continue;
                     putIfAir(x, y, z, y == choirY + h - 1 ? stone() : kit.plinthBlock());
@@ -238,7 +266,7 @@ public final class Furnishing {
                 if (x == x0 || x == x0 + 3) putIfAir(x, choirY + h, z, kit.shaftWall());
             }
         }
-        for (int z = axisZ - door; z <= axisZ + door; z++) stairs(x0, choirY + 3, z, stoneStairs(), "west", true);
+        for (int z = axisZ - door; z < axisZ + door; z++) stairs(x0, choirY + 3, z, stoneStairs(), "west", true);
         // The loft stair: up the south side of the choir, leaving the screen at its east face.
         int sz = naveZ1 - 2;
         for (int k = 0; k < h; k++) {
@@ -271,7 +299,7 @@ public final class Furnishing {
                 stairs(x, choirY + 1, back, TIMBER_STAIRS, face, false);
                 stairs(x, choirY, front, TIMBER_STAIRS, face, false);
                 for (int y = choirY + 2; y < choirY + 5; y++) {
-                    if (post) putIfAir(x, y, back, TIMBER_FENCE);
+                    if (post) putIfAir(x, y, back, PlanBrush.BEAM, "axis", "y");
                 }
                 putIfAir(x, choirY + 5, back, TIMBER_SLAB, "type", "bottom");
                 stairs(x, choirY + 5, front, TIMBER_STAIRS, face, true);
@@ -282,11 +310,11 @@ public final class Furnishing {
     /** The high altar on a dais, at the east end of the choir or in the apse. */
     private void altar() {
         int x = layout.chevetDepth > 0 ? (int) layout.eastX + 1 : (int) layout.eastX - 3;
-        int half = Math.max(1, Math.min(2, (naveZ1 - naveZ0) / 6));
+        int half = 2;
         // Dais one step up, a step all round.
         for (int dx = -3; dx <= 2; dx++) {
-            for (int dz = -half - 2; dz <= half + 2; dz++) {
-                boolean edge = dx == -3 || Math.abs(dz) == half + 2;
+            for (int dz = -half - 2; dz < half + 2; dz++) {
+                boolean edge = dx == -3 || off(axisZ + dz) == half + 1;
                 if (edge) {
                     String facing = dx == -3 ? "east" : dz < 0 ? "south" : "north";
                     if (dx == -3) stairs(x + dx, choirY, axisZ + dz, stoneStairs(), facing, false);
@@ -296,13 +324,13 @@ public final class Furnishing {
                 }
             }
         }
-        for (int dz = -half; dz <= half; dz++) putIfAir(x, choirY + 1, axisZ + dz, stone());
+        for (int dz = -half; dz < half; dz++) putIfAir(x, choirY + 1, axisZ + dz, stone());
         putIfAir(x, choirY + 2, axisZ - half, "minecraft:candle", "candles", "3", "lit", "true");
-        putIfAir(x, choirY + 2, axisZ + half, "minecraft:candle", "candles", "3", "lit", "true");
-        putIfAir(x, choirY + 2, axisZ, "minecraft:white_candle", "candles", "1", "lit", "true");
+        putIfAir(x, choirY + 2, axisZ + half - 1, "minecraft:candle", "candles", "3", "lit", "true");
+        if (half > 1) for (int z : new int[]{axisZ - 1, axisZ}) putIfAir(x, choirY + 2, z, "minecraft:white_candle", "candles", "1", "lit", "true");
         // Candlesticks either side.
         for (int s : new int[]{-1, 1}) {
-            int z = axisZ + s * (half + 1);
+            int z = s < 0 ? axisZ - half - 1 : axisZ + half;
             putIfAir(x - 1, choirY + 1, z, kit.shaftWall());
             putIfAir(x - 1, choirY + 2, z, "minecraft:candle", "candles", "1", "lit", "true");
         }
@@ -329,13 +357,34 @@ public final class Furnishing {
         for (Bay b : layout.bays) {
             int floor = b.raised ? choirY : floorY;
             int mid = (int) Math.floor((b.x0 + b.x1) / 2);
-            boss(mid, axisZ, floor, true);
-            if (b.index > 1) boss((int) b.x0, axisZ, floor, false);
+            keystone(mid, floor);
+            if (b.index > 1) for (int z : new int[]{axisZ - 1, axisZ}) boss((int) b.x0, z, floor, false);
             if (b.isCrossing) continue;
             for (SideBands bands : List.of(layout.north, layout.south)) {
-                for (Band aisle : bands.aisles) boss(mid, (int) Math.floor((aisle.z0() + aisle.z1()) / 2), floor, false);
+                for (Band aisle : bands.aisles) boss(mid, middle(bands, aisle), floor, false);
             }
         }
+    }
+
+    /** The great boss: two blocks across the axis, so it hangs dead centre, flared all round. */
+    private void keystone(int x, int floor) {
+        int ceiling = ceiling(x, floor, axisZ);
+        if (ceiling < 0 || ceiling - floor < 8) return;
+        int y = ceiling - 1;
+        for (int z : new int[]{axisZ - 1, axisZ}) {
+            putIfAir(x, y, z, kit.quoin());
+            putIfAir(x, y - 1, z, kit.shaftWall());
+            stairs(x + 1, y, z, stoneStairs(), "west", true);
+            stairs(x - 1, y, z, stoneStairs(), "east", true);
+        }
+        stairs(x, y, axisZ + 1, stoneStairs(), "north", true);
+        stairs(x, y, axisZ - 2, stoneStairs(), "south", true);
+    }
+
+    /** The middle of an aisle, rounded away from the nave on both sides. */
+    private int middle(SideBands bands, Band aisle) {
+        double mid = (aisle.z0() + aisle.z1()) / 2;
+        return bands == layout.north ? (int) Math.ceil(mid) - 1 : (int) Math.floor(mid);
     }
 
     private void boss(int x, int z, int floor, boolean carved) {
@@ -366,7 +415,7 @@ public final class Furnishing {
                 if (b.isCrossing) continue;
                 SideBands bands = side.equals("north") ? layout.north : layout.south;
                 for (Band aisle : bands.aisles) {
-                    int z = (int) Math.floor((aisle.z0() + aisle.z1()) / 2);
+                    int z = middle(bands, aisle);
                     int ceiling = ceiling(x, floor, z);
                     if (ceiling < 0) continue;
                     int lamp = Math.min(floor + 4, ceiling - 2);

@@ -1,6 +1,8 @@
 package io.github.tjhgibbs.capella.core.detail;
 
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
+import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
+import io.github.tjhgibbs.capella.core.geom.Dir;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.Lighting;
@@ -27,6 +29,75 @@ public final class Finish {
 
     /** @return whether any block changed */
     public static boolean apply(Volume v, BuildingParams p) {
+        // Before the lights: a hearth becomes candles, which the lighting setting then dims.
+        return decorative(v, p) | lightsAndWindows(v, p);
+    }
+
+    /**
+     * Unless {@link Params#FUNCTIONAL_BLOCKS} is on, swaps every block a survival player could work
+     * at, store in, sleep in or eat for a plain one of much the same shape and colour.
+     *
+     * @return whether any block changed
+     */
+    public static boolean decorative(Volume v, BuildingParams p) {
+        if (p.bool(Params.FUNCTIONAL_BLOCKS)) return false;
+        int n = v.paletteSize();
+        int[] map = new int[n];
+        boolean any = false;
+        for (int id = 1; id < n; id++) {
+            BlockState s = v.stateOfId(id), next = plain(s);
+            map[id] = next == s ? id : v.intern(next);
+            any |= next != s;
+        }
+        if (!any) return false;
+        boolean changed = false;
+        for (int y = v.minY; y < v.minY + v.sizeY; y++)
+            for (int z = v.minZ; z < v.minZ + v.sizeZ; z++)
+                for (int x = v.minX; x < v.minX + v.sizeX; x++) {
+                    int id = v.idAt(x, y, z);
+                    if (id >= n || map[id] == id) continue;
+                    v.setId(x, y, z, map[id], v.passAt(x, y, z));
+                    changed = true;
+                }
+        return changed;
+    }
+
+    /** The lookalike for a functional block; the same instance for anything else. */
+    private static BlockState plain(BlockState s) {
+        String n = s.name.substring(s.name.indexOf(':') + 1);
+        if (n.endsWith("_bed")) return state(("head".equals(s.prop("part")) ? "birch" : "spruce") + "_slab", "type", "bottom");
+        return switch (n) {
+            case "barrel" -> {
+                String f = String.valueOf(s.prop("facing"));
+                yield state("stripped_spruce_log", "axis", f.equals("east") || f.equals("west") ? "x" : f.equals("north") || f.equals("south") ? "z" : "y");
+            }
+            case "chest", "trapped_chest", "composter", "crafting_table", "fletching_table", "smithing_table", "cartography_table",
+                 "loom", "note_block", "jukebox" -> state("stripped_spruce_wood", "axis", "y");
+            case "bookshelf", "chiseled_bookshelf" -> state("dark_oak_planks");
+            case "lectern" -> state("spruce_stairs", "facing", opposite(s.prop("facing")), "half", "bottom");
+            case "cauldron", "water_cauldron" -> state("smooth_stone_slab", "type", "bottom");
+            case "furnace", "smoker", "blast_furnace", "stonecutter" -> state("cobblestone");
+            case "anvil", "chipped_anvil", "damaged_anvil", "grindstone" -> state("polished_deepslate_wall");
+            case "campfire", "soul_campfire" -> state("candle", "candles", "4", "lit", "true");
+            case "brewing_stand" -> state("candle", "candles", "2", "lit", "true");
+            case "hay_block" -> state("bamboo_mosaic");
+            case "bell" -> state("waxed_weathered_cut_copper");
+            case "lightning_rod" -> state("iron_chain", "axis", "y");
+            default -> s;
+        };
+    }
+
+    private static BlockState state(String name, String... props) {
+        Map<String, String> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < props.length; i += 2) m.put(props[i], props[i + 1]);
+        return Blockstates.makeState(name, m);
+    }
+
+    private static String opposite(String facing) {
+        return facing == null ? "north" : Dir.of(facing).opposite().id();
+    }
+
+    private static boolean lightsAndWindows(Volume v, BuildingParams p) {
         Lighting lighting = p.get(Params.LIGHTING);
         Windows windows = Params.glazed(p.get(Params.TYPE)) ? p.get(Params.WINDOWS) : null;
         int n = v.paletteSize();

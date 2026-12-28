@@ -206,6 +206,7 @@ public final class Cap {
         double footY = spec.viceFootY != null ? spec.viceFootY : spec.baseY;
         double climb = deckY - footY;
         List<Integer> well = new ArrayList<>();
+        if (!spec.vice) return well;
         if (sizeX < 3 || sizeZ < 3 || climb < 4) return well;
 
         List<Turret.Cell> ring = Turret.ringOf(sizeX, sizeZ);
@@ -252,7 +253,7 @@ public final class Cap {
         double[] zs = {spec.z0 - 1, spec.z1 + 1 - pin};
         for (int xi = 0; xi < 2; xi++) {
             for (int zi = 0; zi < 2; zi++) {
-                if (spec.open == Tower.Open.EAST && xNames[xi].equals("e")) continue;
+                if (spec.open == Tower.Open.EAST && spec.roofClearY == null && xNames[xi].equals("e")) continue;
                 double x0 = xs[xi], z0 = zs[zi];
                 Pinnacle.buildPinnacle(s, new Pinnacle.Options("pinnacle/" + spec.id + "-" + xNames[xi] + zNames[zi],
                         x0, x0 + pin, z0, z0 + pin, spec.topY, height, LevelName.ROOF)

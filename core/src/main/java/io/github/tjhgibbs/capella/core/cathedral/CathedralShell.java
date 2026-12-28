@@ -35,6 +35,8 @@ import java.util.List;
  * mezzanines, and the footing (the building floats). Floors are flat slabs.
  */
 public final class CathedralShell {
+    /** How far a west tower rises over the nave ridge, in tower widths. */
+    private static final double WEST_TOWER_CLEAR = 0.9;
     private static final List<String> SIDES = List.of("north", "south");
     private static final double WEST_SPIRE_PITCH = 2.6;
     private static final double CROSSING_SPIRE_PITCH = 1.8;
@@ -247,9 +249,8 @@ public final class CathedralShell {
                 }
             }
 
-            double windowWidth = Math.max(3, Math.min(bay.span - 4, layout.referenceSpan - 2));
-            double centre = Js.round((bay.x0 + bay.x1) / 2);
-            double from = centre - Math.floor(windowWidth / 2);
+            double[] fit = CathedralPlan.centred(bay.x0, bay.x1, Math.max(3, Math.min(bay.span - 4, layout.referenceSpan - 2)));
+            double from = fit[0], windowWidth = fit[1];
             Window w = new Window(Axis.X, from, from + windowWidth, band.z0(), band.z1(), L.clerestorySillY, L.clerestorySpringY, L.clerestoryCrownY);
             String ap = "aperture/clerestory-" + side + "/bay-" + bay.index;
             s.add(new AddOptions(ap, ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.TRIFORIUM, w.geometry())
@@ -302,9 +303,8 @@ public final class CathedralShell {
             s.add(id, ElementKind.WALL, MaterialRole.MASONRY_MAIN, LevelName.GROUND,
                     Parts.solid(Box.of(bay.x0, L.floorY, band.z0(), bay.x1, topY, band.z1())));
 
-            double windowWidth = Math.max(3, Math.min(bay.span - 4, layout.referenceSpan - 2));
-            double centre = Js.round((bay.x0 + bay.x1) / 2);
-            double from = centre - Math.floor(windowWidth / 2);
+            double[] fit = CathedralPlan.centred(bay.x0, bay.x1, Math.max(3, Math.min(bay.span - 4, layout.referenceSpan - 2)));
+            double from = fit[0], windowWidth = fit[1];
             Window w = new Window(Axis.X, from, from + windowWidth, band.z0(), band.z1(), L.aisleSillY, L.aisleSpringY, L.aisleCrownY);
             String ap = "aperture/aisle-" + side + "/bay-" + bay.index;
             s.add(new AddOptions(ap, ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND, w.geometry())
@@ -441,6 +441,22 @@ public final class CathedralShell {
         s.add(new AddOptions("aperture/west-window", ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND, w.geometry())
                 .parent("wall/west-front").param("symmetry", "z"));
         addTracery(s, layout, w, "tracery/west-window", LevelName.GROUND, "aperture/west-window", "wall/west-front");
+        gableLights(s, layout, "west", Axis.Z, layout.axisZ, x0, x1, "wall/west-front");
+    }
+
+    /** Three stepped lancets in a gable: they light the roof space and break up a tall blank wall. */
+    private static void gableLights(ShellBuilder s, PlanLayout layout, String id, Axis along, double centre, double from, double to, String parent) {
+        Levels L = layout.levels;
+        double sill = L.naveWallTopY + 1;
+        double tall = Math.min(12, L.roofRidgeY - sill - 5);
+        if (tall < 6) return;
+        for (int n = -1; n <= 1; n++) {
+            double width = n == 0 ? 4 : 2, start = n == 0 ? centre - 2 : n < 0 ? centre - 6 : centre + 4;
+            double crown = sill + (n == 0 ? tall : Math.max(4, tall - 4));
+            s.add(new AddOptions("aperture/gable-" + id + "-" + (n + 2), ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.ATTIC,
+                    Parts.archedOpening(along, start, start + width, from, to, sill, crown - 2, crown))
+                    .parent(parent).param("asymmetric", "one of a group of three about the ridge"));
+        }
     }
 
     private static void buildEastEnd(ShellBuilder s, PlanLayout layout) {
@@ -722,11 +738,12 @@ public final class CathedralShell {
             }
 
             double windowWidth = Math.max(5, crossing.span - 8);
-            double from = Js.round((crossing.x0 + crossing.x1) / 2) - Math.floor(windowWidth / 2);
+            double from = (crossing.x0 + crossing.x1 - windowWidth) / 2;
             Window w = new Window(Axis.X, from, from + windowWidth, endZ0, endZ1, L.arcadeSpringY - 4, L.spandrelTopY, L.clerestoryCrownY);
             s.add(new AddOptions("aperture/" + arm + "-window", ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND, w.geometry())
                     .parent(endId).param("symmetry", "x"));
             addTracery(s, layout, w, "tracery/" + arm + "-window", LevelName.GROUND, "aperture/" + arm + "-window", endId);
+            gableLights(s, layout, arm, Axis.X, (crossing.x0 + crossing.x1) / 2, endZ0, endZ1, endId);
         }
     }
 
@@ -750,7 +767,8 @@ public final class CathedralShell {
         double count = Math.max(1, Js.round(armLength / Math.max(4, layout.plan.bayWidth)));
         double step = armLength / count;
         List<Double> out = new ArrayList<>();
-        for (int n = 0; n <= count; n++) out.add(Js.round(near + dir * step * n));
+        // Rounded before the sign, so the two arms mirror each other.
+        for (int n = 0; n <= count; n++) out.add(near + dir * Js.round(step * n));
         return out;
     }
 
@@ -835,6 +853,13 @@ public final class CathedralShell {
                 .supports(naveWallIds(s, 1))
                 .gableSupports(List.of("wall/west-front"), layout.chevetDepth == 0 ? List.of("wall/east-end") : null)
                 .holes(holes);
+        // The roof dies against the west towers; it does not run through their shafts.
+        if (layout.towerSize > 0) {
+            double east = CathedralPlan.towerEastX(layout);
+            if (layout.plan.westTowers == 1) nave.clips(List.of(new Rect("tower", layout.westX - t, east, -1e6, 1e6)));
+            else if (layout.plan.aisles > 0) nave.clips(List.of(new Rect("north", layout.westX - t, east, -1e6, layout.naveZ0),
+                    new Rect("south", layout.westX - t, east, layout.naveZ1, 1e6)));
+        }
         List<Double> stations = new ArrayList<>();
         for (Bay b : layout.bays) stations.add(b.x0);
         stations.add(layout.eastX - 1);
@@ -950,27 +975,22 @@ public final class CathedralShell {
         if (plan.westTowers > 0 && plan.westTowerHeight > 0) {
             double size = layout.towerSize;
             Bay bay = layout.bays.get(0);
-            List<String> names = new ArrayList<>();
-            List<Double> zs = new ArrayList<>();
-            if (plan.westTowers == 1) {
-                names.add("centre");
-                zs.add(layout.axisZ);
-            } else {
-                for (String side : SIDES) {
-                    double outer = bandsOf(layout, side).outerZ;
-                    double nave = side.equals("north") ? layout.naveZ0 : layout.naveZ1;
-                    names.add(side);
-                    zs.add(Js.round((outer + nave) / 2));
-                }
-            }
-            double topY = Math.max(L.floorY + plan.westTowerHeight, L.roofRidgeY + Js.round(size * 0.4));
-            for (int i = 0; i < names.size(); i++) {
-                double z = zs.get(i);
-                Tower.buildTower(s, new Tower.TowerSpec("west-" + names.get(i), bay.x0 - t, Math.min(bay.x1, bay.x0 - t + size),
-                        Js.round(z - size / 2), Js.round(z + size / 2), L.floorY, topY, t,
-                        List.of(Dir.WEST, Dir.NORTH, Dir.SOUTH), plan.towerCap, WEST_SPIRE_PITCH, 3, true)
+            // Clear of the ridge by nearly its own width, so the belfry stage stands free of the roof.
+            double topY = westTowerTop(layout);
+            double[] joints = westTowerJoints(layout, topY);
+            for (String name : plan.westTowers == 1 ? List.of("centre") : SIDES) {
+                Band span = CathedralPlan.towerSpan(layout, name);
+                boolean centre = name.equals("centre");
+                Dir inner = name.equals("north") ? Dir.SOUTH : Dir.NORTH;
+                Tower.buildTower(s, new Tower.TowerSpec("west-" + name, bay.x0 - t, bay.x0 - t + size,
+                        span.z0(), span.z1(), L.floorY, topY, t,
+                        centre ? List.of(Dir.WEST) : List.of(Dir.WEST, inner.opposite()), plan.towerCap, WEST_SPIRE_PITCH, 3, true)
                         .open(Tower.Open.EAST)
-                        .openTopY(plan.westTowers == 1 ? L.naveWallTopY : L.aisleWallTopY)
+                        .openTopY(centre ? L.naveWallTopY : plan.aisles == 0 ? L.floorY : L.aisleWallTopY)
+                        .joints(joints).belfryFaces(List.of(Dir.WEST, Dir.EAST, Dir.NORTH, Dir.SOUTH))
+                        // Buttresses wait for the roofs they would otherwise run down through.
+                        .innerFace(centre ? null : inner).roofClearY(L.naveWallTopY)
+                        .vice(false)
                         .keepOut(keepOut));
             }
         }
@@ -979,15 +999,35 @@ public final class CathedralShell {
             Tower.buildTower(s, new Tower.TowerSpec("crossing" + tag, site.x0(), site.x1(), site.z0(), site.z1(),
                     L.naveWallTopY, site.topY(), t, List.of(Dir.NORTH, Dir.SOUTH, Dir.EAST, Dir.WEST),
                     plan.crossingTower.cap, CROSSING_SPIRE_PITCH, 2, false)
-                    .open(Tower.Open.NONE).viceFootY(L.atticWalkY).interiorFloors(true).atticAccess(L.highVault)
+                    .open(Tower.Open.NONE).viceFootY(L.atticWalkY).vice(false).atticAccess(L.highVault)
                     .supports(List.of("arch/crossing" + tag + "-north", "arch/crossing" + tag + "-south")));
         }
     }
 
-    private record TowerSite(Crossing crossing, double x0, double x1, double z0, double z1, double topY) {
+    /** Stage joints of a west tower, on the church's own lines: aisle leads, nave wall head, foot of the belfry. */
+    static double[] westTowerJoints(PlanLayout layout, double topY) {
+        Levels L = layout.levels;
+        double belfry = Math.min(topY - 11, L.roofRidgeY - 4);
+        List<Double> out = new ArrayList<>(List.of(L.floorY));
+        for (double y : new double[]{L.triforiumDeckY - 1, L.aisleWallTopY + (L.naveWallTopY - L.aisleWallTopY) / 2, L.naveWallTopY + 1, belfry}) {
+            double at = Math.floor(y);
+            if (at - out.getLast() >= 9 && (at == belfry || belfry - at >= 9)) out.add(at);
+        }
+        if (out.getLast() < belfry && belfry - out.getLast() >= 6) out.add(belfry);
+        out.add(topY);
+        return out.stream().mapToDouble(Double::doubleValue).toArray();
     }
 
-    private static List<TowerSite> crossingTowerSites(PlanLayout layout) {
+    /** Where each tower over the west front and the crossings stands, for the rooms fitted into them. */
+    static double westTowerTop(PlanLayout layout) {
+        return Math.max(layout.levels.floorY + layout.plan.westTowerHeight,
+                layout.levels.roofRidgeY + Js.round(layout.towerSize * WEST_TOWER_CLEAR));
+    }
+
+    record TowerSite(Crossing crossing, double x0, double x1, double z0, double z1, double topY) {
+    }
+
+    static List<TowerSite> crossingTowerSites(PlanLayout layout) {
         PlanParams plan = layout.plan;
         Levels L = layout.levels;
         double t = layout.wallThickness;
