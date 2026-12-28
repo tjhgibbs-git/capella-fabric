@@ -107,6 +107,15 @@ public final class Params {
     public static final Param.Bool GALLERY_STAIRS = reg(new Param.Bool("gallery_stairs", "Gallery stairs", Category.INTERIOR, true));
     /** Carved bosses where the high vault's ribs cross. */
     public static final Param.Bool VAULT_BOSSES = reg(new Param.Bool("vault_bosses", "Vault bosses", Category.INTERIOR, true));
+    /** Floors, stairs and a roof-space walk through a cathedral's towers. Off leaves the shafts empty. */
+    public static final Param.Bool TOWER_ROOMS = reg(new Param.Bool("tower_rooms", "Tower rooms", Category.INTERIOR, true));
+    /** A nave and transepts at one height, or sunk bays either side of a level way. */
+    public static final Param.Choice<FloorTiers> FLOOR_TIERS = reg(new Param.Choice<>("floor_tiers", "Floor", Category.INTERIOR, FloorTiers.class, FloorTiers.TIERED));
+    /**
+     * Whether furnishings may be blocks a survival player can use: workstations, storage, beds,
+     * hay, books. Off, each is replaced by a lookalike with no use (see detail.Finish).
+     */
+    public static final Param.Bool FUNCTIONAL_BLOCKS = reg(new Param.Bool("functional_blocks", "Usable blocks", Category.INTERIOR, false));
     /** Every building's light sources: none, as placed (bright), or soul flames and fewer candles (dim). */
     public static final Param.Choice<Lighting> LIGHTING = reg(new Param.Choice<>("lighting", "Lighting", Category.INTERIOR, Lighting.class, Lighting.DIM));
 
@@ -184,6 +193,7 @@ public final class Params {
 
     /** Whether a setting means anything for this type (the GUI hides the rest). */
     public static boolean applies(Param<?> p, BuildingType type) {
+        if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.group == Group.HOUSES) return p == TYPE || p == FURNISHINGS || p == HOUSE_ROOF || p == HOUSE_LAYOUT
                 || type == BuildingType.FARMHOUSE && (p == HOUSE_CLADDING || p == HOUSE_STOREYS);
         if (p == HOUSE_ROOF || p == HOUSE_LAYOUT || p == HOUSE_CLADDING || p == HOUSE_STOREYS) return false;
@@ -205,6 +215,11 @@ public final class Params {
         if (p == TOWER_CAP) return type != BuildingType.CHAPEL;
         if (p == TRACERY) return type != BuildingType.TOWER;
         return !small;
+    }
+
+    /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
+    private static boolean usable(BuildingType type) {
+        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
@@ -241,18 +256,18 @@ public final class Params {
     /** The handful of settings the GUI shows before "All settings", by type. */
     public static List<Param<?>> basic(BuildingType type) {
         return switch (type) {
-            case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS);
-            case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS);
+            case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
+            case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TRACERY, STONE);
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
             case TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
-            case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, STONE);
-            case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, STONE);
+            case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, FLOOR_TIERS, STONE);
+            case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
             case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
-            case BARRACKS, STABLES -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, STONE);
+            case BARRACKS, STABLES -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case SQUARE_KEEP, ROUND_WATCHTOWER, GOTHIC_TURRET -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, STONE);
             case CURTAIN_WALL, ARCADED_WALL, PLAIN_WALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, WALKABLE, GATEHOUSE, GATE_POSITION, GATE_TOWERS, GATE_ARCH, GATE_STYLE, STONE);
         };
@@ -347,6 +362,12 @@ public final class Params {
         public boolean cathedralPlan() {
             return this == CATHEDRAL || this == ABBEY;
         }
+    }
+
+    public enum FloorTiers {
+        /** Sunk bays, a raised crossing, level ways between. */
+        TIERED,
+        LEVEL
     }
 
     /** How a castle tower's floors are reached. */

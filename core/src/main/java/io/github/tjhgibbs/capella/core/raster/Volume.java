@@ -264,16 +264,22 @@ public final class Volume {
     /** A new volume holding this one's solid voxels inside {@code region}. */
     public Volume extract(Box region) {
         Box clipped = region.intersection(bounds());
-        Volume out = new Volume(clipped);
-        for (int y = (int) clipped.min().y(); y < clipped.max().y(); y++) {
-            for (int z = (int) clipped.min().z(); z < clipped.max().z(); z++) {
-                for (int x = (int) clipped.min().x(); x < clipped.max().x(); x++) {
+        return extractInto(new Volume(clipped), clipped);
+    }
+
+    /** The same blocks with {@code below} more layers under them, for work sunk beneath the foundations. */
+    public Volume deepened(int below) {
+        Box b = bounds();
+        return extractInto(new Volume(new Box(new Vec3(b.min().x(), b.min().y() - below, b.min().z()), b.max())), b);
+    }
+
+    private Volume extractInto(Volume out, Box region) {
+        for (int y = (int) region.min().y(); y < region.max().y(); y++)
+            for (int z = (int) region.min().z(); z < region.max().z(); z++)
+                for (int x = (int) region.min().x(); x < region.max().x(); x++) {
                     int id = idAt(x, y, z);
-                    if (id == 0) continue;
-                    out.setId(x, y, z, out.intern(stateOfId(id)), passAt(x, y, z));
+                    if (id != 0) out.setId(x, y, z, out.intern(stateOfId(id)), passAt(x, y, z));
                 }
-            }
-        }
         return out;
     }
 

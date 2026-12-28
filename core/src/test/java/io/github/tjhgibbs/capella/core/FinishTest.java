@@ -118,6 +118,21 @@ class FinishTest {
         assertEquals(Access.NONE, BuildingParams.decode("seed=1;access=false").get(Params.ACCESS));
     }
 
+    /** Nothing with a use in survival comes with a building unless it is asked for. */
+    @Test
+    void usableBlocksAreOnlyThereOnRequest() {
+        var usable = java.util.regex.Pattern.compile("minecraft:(.*_bed|.*chest|barrel|.*furnace|smoker|crafting_table|.*anvil|.*cauldron|lectern"
+                + "|(chiseled_)?bookshelf|brewing_stand|loom|grindstone|stonecutter|composter|smithing_table|fletching_table|cartography_table"
+                + "|.*campfire|hay_block|bell|.*lightning_rod|enchanting_table|beacon|jukebox|note_block|hopper|dropper|dispenser)(\\[.*)?");
+        for (Presets.Preset preset : Presets.all()) {
+            if (preset.id().equals("colossal")) continue;
+            var c = counts(preset.params(1));
+            assertEquals(0, sum(c, k -> usable.matcher(k).matches() || usable.matcher("minecraft:" + k).matches()), preset.id());
+        }
+        assertTrue(sum(counts(Presets.get("barracks").params(1).set(Params.FUNCTIONAL_BLOCKS, true)), k -> usable.matcher(k).matches()
+                || usable.matcher("minecraft:" + k).matches()) > 0);
+    }
+
     @Test
     void limestoneTimberIsSpruce() {
         for (String preset : List.of("squarekeep", "barracks", "stables", "sentrytower", "timberwatchtower", "tower", "westtower", "parish", "cathedral", "priory", "colossal")) {

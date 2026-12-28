@@ -46,6 +46,11 @@ class CathedralJoinTest {
                     Band aisle = bands.aisles.getLast();
                     if (aisle.z1() - aisle.z0() < 5) continue;
                     int z0 = (int) Math.floor((aisle.z0() + aisle.z1() - 5) / 2);
+                    // The south half mirrors the north, so an odd bridge in an even aisle sits the other way.
+                    if (bands == l.south) {
+                        Band north = l.north.aisles.getLast();
+                        z0 = (int) (2 * l.axisZ) - 5 - (int) Math.floor((north.z0() + north.z1() - 5) / 2);
+                    }
                     int deck = (int) l.levels.triforiumDeckY;
                     for (int x = (int) c.bay.x0; x < c.bay.x1; x++) {
                         for (int z = z0 + 1; z < z0 + 4; z++) {

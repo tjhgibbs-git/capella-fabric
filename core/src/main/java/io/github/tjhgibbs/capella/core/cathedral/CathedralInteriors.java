@@ -165,7 +165,8 @@ final class CathedralInteriors {
     private void hanging(int x, int fy, int z, int height) {
         if(!solid(x,fy-1,z)) return;
         int y=fy+height;
-        if(!air(x,y,z)) return;
+        // In the open only: never in the narrow way of a stair turret.
+        if(!air(x,y,z) || !air(x-1,y,z) || !air(x+1,y,z) || !air(x,y,z-1) || !air(x,y,z+1)) return;
         int ceiling=y+1;
         while(ceiling<fy+160 && air(x,ceiling,z)) ceiling++;
         if(!solid(x,ceiling,z)) return;

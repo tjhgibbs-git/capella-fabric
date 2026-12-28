@@ -82,6 +82,8 @@ public final class Roof {
         public Double tieSpan;
         /** Stretches of the run that are not there, as half-open [from, to) along the ridge. */
         public List<double[]> holes;
+        /** Footprints (x0, x1, z0, z1) that other work fills: the whole roof stops at them. */
+        public List<Rect> clips = List.of();
 
         public RoofRun(String id, double x0, double x1, double z0, double z1, Axis along, double eavesY, double pitch,
                        double thickness) {
@@ -108,6 +110,7 @@ public final class Roof {
             r.hips = hips;
             r.tieSpan = tieSpan;
             r.holes = holes;
+            r.clips = clips;
             return r;
         }
 
@@ -148,6 +151,11 @@ public final class Roof {
 
         public RoofRun tieSpan(double t) {
             this.tieSpan = t;
+            return this;
+        }
+
+        public RoofRun clips(List<Rect> c) {
+            this.clips = c;
             return this;
         }
 
@@ -217,6 +225,30 @@ public final class Roof {
         return out;
     }
 
+    private static boolean clipped(RoofRun run, double x, double z) {
+        for (Rect r : run.clips) if (x >= r.x0() && x < r.x1() && z >= r.z0() && z < r.z1()) return true;
+        return false;
+    }
+
+    /** What is left of a box one block thick across the ridge after the clips, as solid pieces. */
+    private static List<Box> unclipped(RoofRun run, Box box) {
+        if (run.clips.isEmpty()) return List.of(box);
+        List<Box> out = new ArrayList<>();
+        boolean byZ = box.max().z() - box.min().z() >= box.max().x() - box.min().x();
+        double lo = byZ ? box.min().z() : box.min().x(), hi = byZ ? box.max().z() : box.max().x();
+        double from = Double.NaN;
+        for (double a = lo; a <= hi; a++) {
+            boolean in = a < hi && !clipped(run, byZ ? box.min().x() : a, byZ ? a : box.min().z());
+            if (in && Double.isNaN(from)) from = a;
+            if (!in && !Double.isNaN(from)) {
+                out.add(byZ ? new Box(new Vec3(box.min().x(), box.min().y(), from), new Vec3(box.max().x(), box.max().y(), a))
+                        : new Box(new Vec3(from, box.min().y(), box.min().z()), new Vec3(a, box.max().y(), box.max().z())));
+                from = Double.NaN;
+            }
+        }
+        return out;
+    }
+
     private interface ColumnHeight {
         double at(double x, double z);
     }
@@ -229,7 +261,7 @@ public final class Roof {
         Arrays.fill(heights, Double.NaN);
         for (int iz = 0; iz < sizeZ; iz++) {
             for (int ix = 0; ix < sizeX; ix++) {
-                heights[iz * sizeX + ix] = at.at(run.x0 + ix, run.z0 + iz);
+                heights[iz * sizeX + ix] = clipped(run, run.x0 + ix, run.z0 + iz) ? Double.NaN : at.at(run.x0 + ix, run.z0 + iz);
             }
         }
         return new Geometry.HeightField(run.x0, run.z0, sizeX, sizeZ, baseY, mode, thickness, heights, null);
@@ -304,8 +336,11 @@ public final class Roof {
                 Box box = alongX
                         ? new Box(new Vec3(slice.x0, y, lo), new Vec3(slice.x1, y + 1, hi))
                         : new Box(new Vec3(lo, y, slice.z0), new Vec3(hi, y + 1, slice.z1));
-                s.add(new AddOptions("timber/" + run.id + "/" + name + "-" + num, ElementKind.TIMBER, MaterialRole.TIMBER,
-                        LevelName.ATTIC, new Geometry.Solid(box)).supports(supports));
+                int piece = 0;
+                for (Box part : unclipped(run, box)) {
+                    s.add(new AddOptions("timber/" + run.id + "/" + name + "-" + num + (piece++ == 0 ? "" : "-" + piece), ElementKind.TIMBER,
+                            MaterialRole.TIMBER, LevelName.ATTIC, new Geometry.Solid(part)).supports(supports));
+                }
             }
         }
 
@@ -356,10 +391,13 @@ public final class Roof {
                 Box box = alongX
                         ? new Box(new Vec3(lo, run.eavesY, at), new Vec3(hi, top, at + 1))
                         : new Box(new Vec3(at, run.eavesY, lo), new Vec3(at + 1, top, hi));
-                s.add(new AddOptions(covering + "/eaves-" + name + (pieces.size() == 1 ? "" : "-" + Js.str(n + 1)),
-                        ElementKind.ROOF, roleOf(run), LevelName.ROOF, new Geometry.Solid(box))
-                        .parent(covering)
-                        .supports(covering));
+                int piece = 0;
+                for (Box part : unclipped(run, box)) {
+                    s.add(new AddOptions(covering + "/eaves-" + name + (pieces.size() == 1 ? "" : "-" + Js.str(n + 1)) + (piece++ == 0 ? "" : "-part-" + piece),
+                            ElementKind.ROOF, roleOf(run), LevelName.ROOF, new Geometry.Solid(part))
+                            .parent(covering)
+                            .supports(covering));
+                }
             }
         }
     }

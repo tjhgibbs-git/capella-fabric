@@ -62,7 +62,7 @@ class FrostPaletteTest {
             var params = preset.params(3).set(Params.STONE, Params.Stone.FROST);
             for (String state : BuildingGenerator.generate(params).volume().palette()) {
                 String id = state.contains("[") ? state.substring(0, state.indexOf('[')) : state;
-                if (id.equals("minecraft:air")) continue;
+                if (id.equals("minecraft:air") || id.equals("minecraft:cave_air")) continue;
                 assertTrue(known.contains(id), preset.id() + ": " + id);
             }
         }

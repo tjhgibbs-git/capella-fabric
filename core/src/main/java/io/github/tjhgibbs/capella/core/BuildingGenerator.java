@@ -2,11 +2,13 @@ package io.github.tjhgibbs.capella.core;
 
 import io.github.tjhgibbs.capella.core.cathedral.CathedralPlan;
 import io.github.tjhgibbs.capella.core.cathedral.CathedralShell;
+import io.github.tjhgibbs.capella.core.cathedral.Facade;
 import io.github.tjhgibbs.capella.core.cathedral.Furnishing;
 import io.github.tjhgibbs.capella.core.cathedral.Levels;
 import io.github.tjhgibbs.capella.core.detail.Detailer;
 import io.github.tjhgibbs.capella.core.detail.Finish;
 import io.github.tjhgibbs.capella.core.detail.Kits;
+import io.github.tjhgibbs.capella.core.cathedral.NaveTiers;
 import io.github.tjhgibbs.capella.core.cathedral.PlanLayout;
 import io.github.tjhgibbs.capella.core.cathedral.PlanParams;
 import io.github.tjhgibbs.capella.core.cathedral.Scene;
@@ -65,6 +67,7 @@ public final class BuildingGenerator {
         if (params.get(Params.TYPE).group == Params.Group.HOUSES) {
             long start = System.nanoTime();
             Volume volume = Houses.build(params, turns);
+            Finish.decorative(volume, params);
             Normalize.normalizeVolume(volume);
             var out = ToBlockVolume.convert(volume, 0, 0, 0);
             return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -85,9 +88,12 @@ public final class BuildingGenerator {
         Volume volume = Rasterizer.rasterize(SCENE, SCENE, scene.seed, elements, new Rasterizer.Options(Palettes.get(palette))).volume();
         Detailer.Kit kit = Kits.cathedral(params.get(Params.STONE), Palettes.get(palette));
         volume = Detailer.detail(volume, Math.floorMod(turns, 4), kit, scene.seed,
-                (int) layout.levels.floorY, coursesOf(layout), Detailer.Options.ALL);
+                (int) layout.levels.floorY, coursesOf(layout), Detailer.Options.GRAND);
+        if (params.get(Params.FLOOR_TIERS) == Params.FloorTiers.TIERED) volume = volume.deepened(NaveTiers.DEEPEST);
+        Facade.build(volume, layout, kit, params.get(Params.STONE), params.seed());
         Furnishing.furnish(volume, layout, kit, new Furnishing.Options(params.bool(Params.FURNISHINGS),
-                params.bool(Params.GALLERY_STAIRS), params.bool(Params.VAULT_BOSSES)), params.seed());
+                params.bool(Params.GALLERY_STAIRS), params.bool(Params.VAULT_BOSSES),
+                params.bool(Params.TOWER_ROOMS), params.get(Params.FLOOR_TIERS) == Params.FloorTiers.TIERED), params.seed());
         Finish.apply(volume, params);
         Normalize.normalizeVolume(volume);
         Portal door = westDoor(StructureLayout.placeLayout(CathedralPlan.structureLayoutOf(layout), layout.frame));
@@ -116,7 +122,7 @@ public final class BuildingGenerator {
         add.accept(L.triforiumDeckY - 1, false);
         add.accept(L.clerestorySillY - 1, false);
         add.accept(L.naveWallTopY - 1, false);
-        for (double y = L.naveWallTopY + 12; y < L.naveWallTopY + 220; y += 12) add.accept(y, false);
+        // Above the roofs the towers carry their own courses, at their own stage joints.
         return out;
     }
 
@@ -219,7 +225,9 @@ public final class BuildingGenerator {
         // An abbey church: a nave of twelve to twenty, aisles of six to eight (room for the gallery stair).
         int naveLo = plan.compact ? 12 : 16, naveHi = plan.compact ? 20 : 28;
         int aisleLo = plan.compact ? 6 : 8, aisleHi = plan.compact ? 8 : 14;
-        for (int nave = naveLo; nave <= naveHi; nave++) {
+        // Even only: the plan is set out from a centreline on a block edge, so an odd nave would stand half a
+        // block off its own transepts, apse and towers.
+        for (int nave = naveLo; nave <= naveHi; nave += 2) {
             int aisle = Math.max(aisleLo, Math.min(aisleHi, (int) Math.round(nave * 0.45)));
             plan.naveWidth = nave;
             plan.aisleWidth = aisle;

@@ -44,7 +44,7 @@ class BuildingGeneratorTest {
             if (preset.id().equals("colossal")) continue;
             for (String state : BuildingGenerator.generate(preset.params(3)).volume().palette()) {
                 String id = state.contains("[") ? state.substring(0, state.indexOf('[')) : state;
-                if (id.equals("minecraft:air")) continue;
+                if (id.equals("minecraft:air") || id.equals("minecraft:cave_air")) continue;
                 assertTrue(known.contains(id), preset.id() + ": " + id);
             }
         }

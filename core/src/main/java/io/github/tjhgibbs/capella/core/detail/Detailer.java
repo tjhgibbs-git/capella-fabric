@@ -47,8 +47,15 @@ public final class Detailer {
 
     /** Which passes run; small churches already dress their own plinths and courses. */
     public record Options(boolean plinth, boolean courses, boolean cornice, boolean hoods, boolean shafts, boolean panels,
-                          boolean quoins, boolean weatherings) {
-        public static final Options ALL = new Options(true, true, true, true, true, true, true, true);
+                          boolean quoins, boolean weatherings, boolean grand) {
+        public static final Options ALL = new Options(true, true, true, true, true, true, true, true, false);
+        /** For walls seen from a square away: only panels big enough to read, and no stops on the hoods. */
+        public static final Options GRAND = new Options(true, true, true, true, true, true, true, true, true);
+
+        public Options(boolean plinth, boolean courses, boolean cornice, boolean hoods, boolean shafts, boolean panels,
+                       boolean quoins, boolean weatherings) {
+            this(plinth, courses, cornice, hoods, shafts, panels, quoins, weatherings, false);
+        }
     }
 
     private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -64,6 +71,7 @@ public final class Detailer {
     private final boolean[] touched;
     private final boolean[] protectedCell;
     private boolean[] reached;
+    private boolean grand;
     private boolean[] bodyId = new boolean[0];
     private boolean[] trimId = new boolean[0];
     private boolean[] partialId = new boolean[0];
@@ -95,6 +103,7 @@ public final class Detailer {
         if (t != 0) return rotate(detail(rotate(in, 4 - t), 0, kit, seed, floorY, courses, options), t);
         Volume v = grow(in, SEAL + 4);
         Detailer d = new Detailer(v, kit, seed, floorY);
+        d.grand = options.grand();
         d.classify();
         d.findOutside();
         if (options.plinth()) d.plinth();
@@ -102,7 +111,8 @@ public final class Detailer {
         if (options.cornice()) d.cornice();
         if (options.hoods()) d.hoods();
         if (options.shafts()) d.cornerShafts();
-        if (options.panels()) {
+        if (options.panels() && options.grand()) d.panels(9, 7);
+        else if (options.panels()) {
             d.panels(6, 4);
             // Then the leftovers: gables, spandrels, the strips between windows.
             d.panels(5, 3);
@@ -551,7 +561,7 @@ public final class Detailer {
                 if (body(x, p.y, z) && body(x, p.y - 1, z) && air(x + p.dx, p.y, z + p.dz)) {
                     all.add(new Placed(x, p.y, z, p.dx, p.dz));
                     // A label stop: the drip turns down one course.
-                    if (body(x, p.y - 2, z) && air(x + p.dx, p.y - 1, z + p.dz)) all.add(new Placed(x, p.y - 1, z, p.dx, p.dz));
+                    if (!grand && body(x, p.y - 2, z) && air(x + p.dx, p.y - 1, z + p.dz)) all.add(new Placed(x, p.y - 1, z, p.dx, p.dz));
                 }
             }
         }
@@ -631,7 +641,7 @@ public final class Detailer {
                 }
                 if (count < 30) continue;
                 for (int guard = 0; guard < 200; guard++) {
-                    int[] r = bestRect(ok, us, ys, minH);
+                    int[] r = bestRect(ok, us, ys, minH, grand ? 5 : 3);
                     if (r == null) break;
                     for (int y = Math.max(0, r[1] - 1); y <= Math.min(ys - 1, r[3] + 1); y++) {
                         for (int u = Math.max(0, r[0] - 1); u <= Math.min(us - 1, r[2] + 1); u++) ok[y * us + u] = false;
@@ -651,7 +661,7 @@ public final class Detailer {
     }
 
     /** The largest rectangle of {@code ok} at least 3 wide and minH tall (5 wide or minH+2 tall): {u0, y0, u1, y1}. */
-    private static int[] bestRect(boolean[] ok, int us, int ys, int minH) {
+    private static int[] bestRect(boolean[] ok, int us, int ys, int minH, int minW) {
         int[] h = new int[us];
         int[] best = null;
         int bestArea = 0;
@@ -669,7 +679,7 @@ public final class Detailer {
                     w = 31;
                     r = l + 30;
                 }
-                if (w < 3 || ht < minH || (w < 5 && ht < minH + 2)) continue;
+                if (w < minW || ht < minH || (w < 5 && ht < minH + 2)) continue;
                 int area = w * Math.min(ht, 24);
                 if (area > bestArea) {
                     bestArea = area;
@@ -698,7 +708,7 @@ public final class Detailer {
         int pw = fit[0], n = fit[1], used = fit[2];
         int uStart = r[0] + 1 + (w - 2 - used) / 2;
         int inner = h - 2;
-        int tiers = Math.max(1, (int) Math.ceil((inner + 1) / 13.0));
+        int tiers = Math.max(1, (int) Math.ceil((inner + 1) / (grand ? 19.0 : 13.0)));
         int tierH = (inner - (tiers - 1)) / tiers;
         if (tierH < minTier) return;
         int yBase = r[1] + 1 + (inner - (tierH * tiers + tiers - 1)) / 2;

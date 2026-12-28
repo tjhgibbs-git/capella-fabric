@@ -67,10 +67,12 @@ public final class Mural {
     }
 
     private static Bay stairBay(PlanLayout layout) {
-        double towerEastX = layout.towerSize > 0 ? layout.westX - layout.wallThickness + layout.towerSize : layout.westX;
-        for (Bay b : layout.bays) {
-            if (b.x0 >= towerEastX && !b.isCrossing && b.span >= 6 && b.kind != Bay.Kind.TOWER) return b;
-        }
+        double towerEastX = CathedralPlan.towerEastX(layout);
+        List<Bay> fit = new ArrayList<>();
+        for (Bay b : layout.bays) if (b.x0 >= towerEastX && !b.isCrossing && b.span >= 6 && b.kind != Bay.Kind.TOWER) fit.add(b);
+        // The first bay is the gallery stair's: two stairs in one bay close each other off.
+        if (fit.size() > 1 && fit.get(1).kind == Bay.Kind.NAVE) return fit.get(1);
+        if (!fit.isEmpty()) return fit.getFirst();
         return null;
     }
 }

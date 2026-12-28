@@ -41,6 +41,13 @@ ribs cross. Furnishings, gallery stairs and bosses can each be turned off under 
 All settings. An east end with an ambulatory has a ring of walk for
 every aisle, vaulted, leaded and glazed, so the aisles run on round the apse.
 
+Every tower can be climbed, with rooms and galleries on the way to the bells. A bridge crosses behind
+the west front, doors lead out to the aisle roofs and up into the roof space, and the nave floor
+steps down between its piers. *Tower rooms and stairs* and *Nave floor* turn these off.
+
+Buildings come without usable blocks: no beds, chests, barrels, workstations or bells, only plain
+blocks in the same shapes. *Usable blocks* puts the real ones back.
+
 Abbey churches sit between the two: the cathedral generator on a compact section (one-block arch
 rings, three-block galleries and wall passages, slimmer piers and buttresses), so a nave of twelve
 to twenty blocks still has an arcade, a gallery with balcony arches onto the nave, a clerestory wall

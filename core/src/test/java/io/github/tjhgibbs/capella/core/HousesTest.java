@@ -14,7 +14,7 @@ class HousesTest {
     void entranceAndStairClearanceSurviveRotationAndFurnishing() {
         for (String id : List.of("townhouse", "cottage", "farmhouse")) {
             for (int turn = 0; turn < 4; turn++) for (boolean furnished : List.of(false, true)) {
-                var params = Presets.get(id).params(7).set(Params.FURNISHINGS, furnished);
+                var params = Presets.get(id).params(7).set(Params.FURNISHINGS, furnished).set(Params.FUNCTIONAL_BLOCKS, true);
                 var v = BuildingGenerator.generate(params, turn).volume();
                 assertTrue(at(v, turn, 0, 0, 0).contains("half=lower"), id);
                 assertTrue(at(v, turn, 0, 1, 0).contains("half=upper"), id);
