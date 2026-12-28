@@ -37,7 +37,7 @@ public class Scene{
    int W=1500,H=850;String[] y=System.getProperty("yaws","1.57").split(",");BufferedImage out=new BufferedImage(W,H*y.length,1);for(int i=0;i<y.length;i++){String[] q=y[i].split("/");var view=new PreviewRenderer.View(W,H,Double.parseDouble(q[0]),Double.parseDouble(q.length>1?q[1]:"0.12"),Double.parseDouble(System.getProperty("zoom","1.3")),0,0,false);out.setRGB(0,H*i,W,H,PreviewRenderer.render(v,view,BlockColors::rgb),0,W);}
    javax.imageio.ImageIO.write(out,"png",new File(a[2]));}}
  static List<Object> ends(String w,Map<String,Integer> ids,Composer.Result r,String y,String d){if(w.contains("/")){String[] s=w.split("/");return List.of(new int[]{Integer.parseInt(s[0]),s[1].equals("g")?land(Integer.parseInt(s[0]),Integer.parseInt(s[2]))+1:Integer.parseInt(s[1]),Integer.parseInt(s[2])});}
-  List<Object> l=new ArrayList<>();for(Socket s:r.pieces().get(ids.get(w)).sockets())if(d==null||s.id().startsWith(d)||"nesw".charAt(dir(s))==d.charAt(0))l.add(s);return l;}
+  List<Object> l=new ArrayList<>();for(Socket s:r.pieces().get(ids.get(w)).sockets())if(d==null||(d.endsWith("$")?s.id().equals(d.substring(0,d.length()-1)):s.id().startsWith(d))||"nesw".charAt(dir(s))==d.charAt(0))l.add(s);return l;}
  static int dir(Socket s){return s.dz()<0?0:s.dx()>0?1:s.dz()>0?2:3;}
  static double[] at(Object o){return o instanceof Socket s?new double[]{s.x(),s.y(),s.z()}:new double[]{((int[])o)[0],((int[])o)[1],((int[])o)[2]};}
  static double len(Object a,Object b){double[] p=at(a),q=at(b);return Math.hypot(p[0]-q[0],p[2]-q[2]);}

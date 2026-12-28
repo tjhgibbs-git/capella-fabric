@@ -70,7 +70,7 @@ public class PlacementGameTests {
 
     @GameTest(structure = EMPTY_64, maxTicks = 100)
     public void roofColoursAndOutsideLightsEmitValidBlockStates(GameTestHelper h) {
-        for (Params.Roofing roof : Params.Roofing.values()) for (String id : new String[]{"cathedral", "abbeychurch", "gabledkeep", "tieredspire", "parish", "octagoncourt"}) {
+        for (Params.Roofing roof : Params.Roofing.values()) for (String id : new String[]{"cathedral", "abbeychurch", "gabledkeep", "tieredspire", "statelytower", "flyingbuttresses", "parish", "octagoncourt"}) {
             for (Params.Floodlights lights : new Params.Floodlights[]{Params.Floodlights.LANTERNS, Params.Floodlights.HIDDEN, Params.Floodlights.ACCENTS}) {
                 var p = Presets.get(id).params(1).set(Params.ROOFING, roof).set(Params.FLOODLIGHTS, lights);
                 for (String state : BuildingGenerator.generate(p).volume().palette()) {

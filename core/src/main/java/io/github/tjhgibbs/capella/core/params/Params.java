@@ -58,6 +58,13 @@ public final class Params {
         SPARSE,
         BLIND
     }
+    public enum Buttresses {
+        NONE,
+        /** Flying from the two long flanks, clear of the ends. */
+        FLANKS,
+        /** From all four sides. */
+        ALL
+    }
     public enum Turrets {
         NONE,
         /** Corbelled out near the top. */
@@ -73,6 +80,7 @@ public final class Params {
     /** Blocks set one on another, each narrower. */
     public static final Param.Int PART_TIERS = reg(new Param.Int("part_tiers", "Tiers", Category.ELEVATION, 1, 4, 2));
     public static final Param.Bool PART_FLOORS = reg(new Param.Bool("part_floors", "Floors at each stage", Category.INTERIOR, false));
+    public static final Param.Choice<Buttresses> BUTTRESSES = reg(new Param.Choice<>("flyers", "Flying buttresses", Category.TOWERS, Buttresses.class, Buttresses.NONE));
     public static final Param.Choice<Turrets> TURRETS = reg(new Param.Choice<>("turrets", "Corner turrets", Category.TOWERS, Turrets.class, Turrets.NONE));
     public static final Param.Bool ROSE = reg(new Param.Bool("rose", "Rose windows", Category.STYLE, true));
     /** Crossings from west to east: how many transepts there are. */
@@ -228,6 +236,8 @@ public final class Params {
             case GATE_FRONT -> new int[][]{{13, 41}, {29, 81}, {24, 90}}[i];
             case GABLED_KEEP -> new int[][]{{21, 81}, {21, 81}, {30, 180}}[i];
             case TIERED_SPIRE -> new int[][]{{15, 61}, {15, 61}, {30, 180}}[i];
+            case STATELY_TOWER -> new int[][]{{15, 35}, {15, 35}, {40, 160}}[i];
+            case BUTTRESS_ROW -> new int[][]{{8, 25}, {3, 81}, {12, 90}}[i];
             case CROSSING_GRID -> new int[][]{{1, 1}, {11, 25}, {12, 40}}[i];
             case CATHEDRAL -> new int[][]{{70, 240}, {40, 100}, {24, 80}}[i];
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> new int[][]{{7, 13}, {7, 13}, {8, 32}}[i];
@@ -255,6 +265,8 @@ public final class Params {
             case GATE_FRONT -> new int[]{19, 43, 42};
             case GABLED_KEEP -> new int[]{41, 41, 100};
             case TIERED_SPIRE -> new int[]{29, 29, 90};
+            case STATELY_TOWER -> new int[]{19, 19, 66};
+            case BUTTRESS_ROW -> new int[]{12, 25, 32};
             case CROSSING_GRID -> new int[]{1, 15, 18};
             case CATHEDRAL -> new int[]{104, 52, 63};
             case GREAT_TOWER -> new int[]{21, 21, 84};
@@ -274,14 +286,15 @@ public final class Params {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
         if (type.group == Group.PARTS) {
-            if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return true;
+            if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return p != PART_WINDOWS && p != LIGHTING || type != BuildingType.STATELY_TOWER && type != BuildingType.BUTTRESS_ROW || p == LIGHTING && type == BuildingType.STATELY_TOWER;
             boolean grid = type == BuildingType.CROSSING_GRID;
-            if (p == LENGTH) return !grid && type != BuildingType.TIERED_SPIRE && type != BuildingType.ROSE_FRONT;
+            if (p == LENGTH) return !grid && type != BuildingType.TIERED_SPIRE && type != BuildingType.STATELY_TOWER && type != BuildingType.ROSE_FRONT;
             if (p == FURNISHINGS || p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
-            if (p == PART_STAGES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || type == BuildingType.GATE_FRONT;
+            if (p == PART_STAGES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || type == BuildingType.GATE_FRONT || type == BuildingType.STATELY_TOWER;
             if (p == PART_TIERS) return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE;
             if (p == PART_ROOF) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
-            if (p == TURRETS) return type != BuildingType.ROSE_FRONT && type != BuildingType.GATE_FRONT;
+            if (p == BUTTRESSES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP;
+            if (p == TURRETS) return type != BuildingType.BUTTRESS_ROW && type != BuildingType.ROSE_FRONT && type != BuildingType.GATE_FRONT;
             if (p == ROSE) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
             return grid && gridOnly(p);
         }
@@ -318,7 +331,7 @@ public final class Params {
     }
 
     private static boolean partOnly(Param<?> p) {
-        return gridOnly(p) || p == PART_ROOF || p == PART_WINDOWS || p == PART_STAGES || p == PART_TIERS || p == PART_FLOORS || p == TURRETS || p == ROSE;
+        return gridOnly(p) || p == PART_ROOF || p == PART_WINDOWS || p == PART_STAGES || p == PART_TIERS || p == PART_FLOORS || p == TURRETS || p == BUTTRESSES || p == ROSE;
     }
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
@@ -369,10 +382,12 @@ public final class Params {
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
             case TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, FLOOR_TIERS, STONE);
-            case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
+            case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
             case ROSE_FRONT -> List.of(TYPE, WIDTH, HEIGHT, PART_WINDOWS, STONE);
             case GATE_FRONT -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, STONE);
-            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
+            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
+            case BUTTRESS_ROW -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, STONE);
+            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, STONE);
             case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, STONE);
             case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
             case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
@@ -445,7 +460,7 @@ public final class Params {
         SUSPENSION_BRIDGE(Group.BRIDGES), GOTHIC_BRIDGE(Group.BRIDGES),
         STONE_VIADUCT(Group.BRIDGES), TIMBER_TRESTLE(Group.BRIDGES),
         /** Parts of great buildings, to stand alone or be joined up (see Masses). */
-        GREAT_HALL(Group.PARTS), ROSE_FRONT(Group.PARTS), GATE_FRONT(Group.PARTS), GABLED_KEEP(Group.PARTS), TIERED_SPIRE(Group.PARTS), CROSSING_GRID(Group.PARTS),
+        GREAT_HALL(Group.PARTS), ROSE_FRONT(Group.PARTS), GATE_FRONT(Group.PARTS), GABLED_KEEP(Group.PARTS), TIERED_SPIRE(Group.PARTS), STATELY_TOWER(Group.PARTS), BUTTRESS_ROW(Group.PARTS), CROSSING_GRID(Group.PARTS),
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES);
 
         public boolean bridge() {

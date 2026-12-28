@@ -135,13 +135,15 @@ class PartsTest {
                 assertTrue(b.contains("nether_brick"), preset.id() + " " + a + " to " + b);
                 changed++;
             }
-            if (p.get(Params.TYPE).group == Params.Group.PARTS || p.get(Params.TYPE).group == Params.Group.CATHEDRALS) assertTrue(changed > 100, preset.id() + " " + changed);
+            // Buttresses have only the caps of their piers to colour.
+            if (p.get(Params.TYPE) == BuildingType.BUTTRESS_ROW) assertTrue(changed > 0, preset.id());
+            else if (p.get(Params.TYPE).group == Params.Group.PARTS || p.get(Params.TYPE).group == Params.Group.CATHEDRALS) assertTrue(changed > 100, preset.id() + " " + changed);
         }
     }
 
     @Test
     void outsideLightsOnlyAddLamps() {
-        for (String id : new String[]{"cathedral", "gabledkeep", "greathall", "spiretower", "tieredspire", "octagoncourt"}) for (Params.Floodlights kind : new Params.Floodlights[]{Params.Floodlights.LANTERNS, Params.Floodlights.HIDDEN, Params.Floodlights.ACCENTS}) {
+        for (String id : new String[]{"cathedral", "gabledkeep", "greathall", "spiretower", "tieredspire", "statelytower", "octagoncourt"}) for (Params.Floodlights kind : new Params.Floodlights[]{Params.Floodlights.LANTERNS, Params.Floodlights.HIDDEN, Params.Floodlights.ACCENTS}) {
             BuildingParams p = Presets.get(id).params(1);
             BlockVolume dark = BuildingGenerator.generate(p).volume(), lit = BuildingGenerator.generate(p.copy().set(Params.FLOODLIGHTS, kind)).volume();
             int lamps = 0;
@@ -182,6 +184,48 @@ class PartsTest {
             boolean over = false;
             for (int y = 9; y < p.integer(Params.HEIGHT) && !over; y++) over = seen.contains(Walker.key(p.integer(Params.LENGTH) / 2 + 1, y, 1));
             assertTrue(over, "the room over the passage opens off the towers");
+        }
+    }
+
+    /** At every size: in at the door, up to the lit room, and out on to the gallery on all four sides. */
+    @Test
+    void aStatelyTowerIsClimbedAndItsGalleryWalked() {
+        for (int[] size : new int[][]{{15, 40, 4}, {17, 60, 5}, {21, 80, 6}, {27, 110, 6}, {35, 160, 6}}) for (Turrets turrets : Turrets.values()) {
+            BuildingParams p = part(BuildingType.STATELY_TOWER).set(Params.WIDTH, size[0]).set(Params.HEIGHT, size[1]).set(Params.PART_STAGES, size[2]).set(Params.TURRETS, turrets);
+            String tag = size[0] + "x" + size[1] + " " + turrets;
+            Set<Long> seen = Walker.walk(world(BuildingGenerator.generate(p).volume()), 0, 0, 0, 1_000_000);
+            int half = size[0] / 2, mid = size[0] / 2, stages = Math.max(4, size[2]);
+            int ledge = (int) Math.round(Math.max(2, stages / 2) * size[1] / (double) stages), crown = (int) Math.round((stages - 1) * size[1] / (double) stages);
+            for (int[] at : new int[][]{{0, 0}, {size[0] - 1, 0}, {mid, -half}, {mid, half}}) assertTrue(seen.contains(Walker.key(at[0], ledge, at[1])), tag + " gallery at " + at[0] + "," + at[1]);
+            assertTrue(seen.stream().filter(k -> (int) (k >> 20 & 0xfffff) - 512 == crown).count() > 8, tag + " room at the top");
+        }
+    }
+
+    /** Flyers stand on the ground, reach the wall, and leave the doors and floors as they were. */
+    @Test
+    void flyingButtressesReachFromGroundToWall() {
+        for (Params.Buttresses kind : new Params.Buttresses[]{Params.Buttresses.FLANKS, Params.Buttresses.ALL}) for (String id : new String[]{"greathall", "gabledkeep"}) {
+            BuildingParams bare = Presets.get(id).params(1), p = bare.copy().set(Params.BUTTRESSES, kind);
+            Walker.World a = world(BuildingGenerator.generate(bare).volume()), b = world(BuildingGenerator.generate(p).volume());
+            Set<Long> before = Walker.walk(a, 0, 0, 0, 2_000_000), after = Walker.walk(b, 0, 0, 0, 2_000_000);
+            int inside = 0, kept = 0, l = p.integer(Params.LENGTH), half = p.integer(Params.WIDTH) / 2;
+            for (int x = 4; x < l - 4; x++) for (int z = 4 - half; z <= half - 4; z++) for (int y = 0; y < p.integer(Params.HEIGHT); y++) {
+                if (!before.contains(Walker.key(x, y, z))) continue;
+                inside++;
+                if (after.contains(Walker.key(x, y, z))) kept++;
+            }
+            assertTrue(inside > 100, id);
+            assertEquals(inside, kept, id + " " + kind + " rooms still reached");
+        }
+        for (int[] size : new int[][]{{8, 3, 12}, {25, 25, 12}, {25, 25, 20}, {25, 25, 27}, {8, 81, 90}, {12, 25, 32}, {25, 81, 90}}) {
+            BuildingParams p = part(BuildingType.BUTTRESS_ROW).set(Params.LENGTH, size[0]).set(Params.WIDTH, size[1]).set(Params.HEIGHT, size[2]);
+            BlockVolume v = BuildingGenerator.generate(p).volume();
+            boolean ground = false, wall = false;
+            for (int z = 0; z < v.length; z++) {
+                for (int x = 0; x < v.width; x++) ground |= !StateIds.isAir(v.get(x, v.originY - 1, z));
+                for (int y = v.originY + 1; y < v.height; y++) wall |= !StateIds.isAir(v.get(v.originX + size[0] - 1, y, z));
+            }
+            assertTrue(ground && wall, size[0] + "x" + size[1] + "x" + size[2] + " stands " + ground + ", reaches the wall " + wall);
         }
     }
 }

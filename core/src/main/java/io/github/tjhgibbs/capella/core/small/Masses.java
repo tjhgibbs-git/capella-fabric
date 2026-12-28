@@ -55,6 +55,8 @@ public final class Masses {
             case GATE_FRONT -> b.gateFront();
             case GABLED_KEEP -> b.gabledKeep();
             case TIERED_SPIRE -> b.tieredSpire();
+            case STATELY_TOWER -> b.statelyTower();
+            case BUTTRESS_ROW -> b.buttressRow();
             case CROSSING_GRID -> new Grid(p).build(b, levels);
             default -> throw new IllegalArgumentException("not a part: " + p.get(Params.TYPE));
         }
@@ -90,6 +92,8 @@ public final class Masses {
         int roseMax = 7;
         /** Lancets in the middle bay are lit from inside. */
         boolean litMiddle;
+        /** Plain walls are panelled: blind arches beside the windows and a frieze under each course. */
+        boolean rich;
         /** How far down solid masonry goes under the floor. */
         int foot = 1;
 
@@ -212,9 +216,45 @@ public final class Masses {
                     }
                     if (w == Window.LANCETS && middle && litMiddle) lancets(side, a, b, from, to, true);
                     else window(side, a, b, from, to, w);
+                    if (rich && !door) enrich(side, a, b, i, from, to, w);
                 }
             }
             if (shafts) for (int k = corners ? 0 : 1; k < (corners ? posts.length : posts.length - 1); k++) shaft(side, posts[k]);
+        }
+
+        private void enrich(int side, int a, int b, int stage, int from, int to, Window w) {
+            int wide = b - a + 1, high = to - from + 1, mid = (a + b) / 2;
+            if (thick < 3 || high < 8 || wide < 7) return;
+            // A frieze of little posts under the course.
+            if (course(stage + 1) && high >= 11) for (int u = a; u <= b; u++) {
+                for (int y = lines[stage + 1] - 4; y <= lines[stage + 1] - 2; y++) {
+                    int x = x(side, u, 0), z = z(side, u, 0);
+                    if (y == lines[stage + 1] - 4) trim(x, y, z);
+                    else if (Math.floorMod(u - mid, 4) == 2) trim(x, y, z);
+                    else if (Math.floorMod(u - mid, 2) == 0) trimWall(x, y, z);
+                    else m.clear(x, y, z);
+                }
+            }
+            // Tall blind arches in the wall to either side of the middle.
+            int free = (w == Window.SLIT ? 3 : w == Window.PAIR ? 5 : w == Window.OCULUS ? 5 : 99);
+            if (mid + free + 2 >= b && mid + free <= b) for (int sgn = -1; sgn <= 1; sgn += 2) {
+                // Room for no more than a slot.
+                int u = mid + sgn * free;
+                for (int y = from; y <= to - 2; y++) m.clear(x(side, u, 0), y, z(side, u, 0));
+                stairs(s.trim, x(side, u, 0), to - 1, z(side, u, 0), Mason.dir(-OUT[side][0], -OUT[side][1]), true);
+            }
+            for (int c = free + 1; mid + c + 1 < b; c += 4) for (int sgn = -1; sgn <= 1; sgn += 2) for (int k = -1; k <= 1; k++) {
+                int u = mid + sgn * (c + k), head = to - 2 - (k == 0 ? 0 : 1);
+                for (int y = from; y <= head; y++) m.clear(x(side, u, 0), y, z(side, u, 0));
+                if (k != 0) stairs(s.trim, x(side, u, 0), head + 1, z(side, u, 0), along(side, sgn * k), true);
+                else trim(x(side, u, 0), head + 1, z(side, u, 0));
+                trim(x(side, u, 0), from - 1, z(side, u, 0));
+            }
+        }
+
+        /** The compass direction of increasing (or, for -1, decreasing) {@code u} along a side. */
+        private String along(int side, int way) {
+            return Mason.dir(x(side, 1, 0) == x(side, 0, 0) ? 0 : way * (x(side, 1, 0) - x(side, 0, 0)), z(side, 1, 0) == z(side, 0, 0) ? 0 : way * (z(side, 1, 0) - z(side, 0, 0)));
         }
 
         /** Whether a string course marks line {@code i}: not where plain wall with single slits carries on through it. */
@@ -972,12 +1012,14 @@ public final class Masses {
         a.stages(p.integer(Params.PART_STAGES));
         a.floors = a.lines.length > 2 && p.bool(Params.PART_FLOORS);
         a.windows = stageWindows(a.lines.length - 1);
+        a.rich = window() == Window.SPARSE;
         a.roof = p.get(Params.PART_ROOF);
         a.pitch = a.roof == PartRoof.SPIRE ? 2.4 : half > 12 ? 1.25 : 1.6;
         a.turrets = p.get(Params.TURRETS);
         a.gable = p.bool(Params.ROSE) ? Window.ROSE : Window.LANCETS;
         a.doors[3] = true;
         a.build();
+        flyers(a, a.top);
         if (!a.floors) trusses(a);
         if (furnish) hallFurniture(a);
     }
@@ -1111,6 +1153,7 @@ public final class Masses {
             Arrays.fill(tower.windows, Window.SLIT);
             for (int i = 0; i < Math.max(1, tower.windows.length / 2); i++) tower.windows[i] = Window.PAIR;
             tower.windows[tower.windows.length - 1] = Window.OCULUS;
+            tower.rich = true;
             tower.roof = PartRoof.HIP;
             tower.pitch = 2;
             tower.build();
@@ -1144,6 +1187,7 @@ public final class Masses {
         a.turrets = p.get(Params.TURRETS);
         a.doors[3] = true;
         a.build();
+        flyers(a, a.lines[Math.max(1, a.lines.length * 2 / 3)]);
         Mass below = a;
         for (int k = 1; k < tiers; k++) {
             int inset = Math.max(4, Math.min(below.x1 - below.x0, below.z1 - below.z0) / 5);
@@ -1170,6 +1214,368 @@ public final class Masses {
         Window[] out = new Window[stages];
         for (int i = 0; i < stages; i++) out[i] = i == stages - 1 ? window() == Window.LANCETS ? Window.LANCETS : Window.TRACERY : i == 0 ? Window.BLIND : i % 2 == 1 && p.bool(Params.ROSE) ? Window.ROSE : one()[0];
         return out;
+    }
+
+    /** Flying buttresses against the posts between a mass's bays, the highest meeting the wall just under {@code top}. */
+    private void flyers(Mass a, int top) {
+        Params.Buttresses kind = p.get(Params.BUTTRESSES);
+        if (kind == Params.Buttresses.NONE) return;
+        for (int side = 0; side < 4; side++) {
+            if (side % 2 == 1 && kind != Params.Buttresses.ALL) continue;
+            int[] posts = a.posts(side);
+            int reach = Math.clamp((top - a.y0) / 6 + 3, 6, 12);
+            boolean broad = posts[1] - posts[0] >= 11;
+            for (int k = 1; k < posts.length - 1; k++) {
+                flyer(a.x(side, posts[k], -1), a.z(side, posts[k], -1), OUT[side][0], OUT[side][1], reach, a.y0, top - 3, broad ? 1 : 0);
+            }
+        }
+    }
+
+    /** The part on its own: piers to the west, their arches meeting whatever stands at the east edge. */
+    private void buttressRow() {
+        int l = Math.clamp(p.integer(Params.LENGTH), 8, 25), half = odd(p.integer(Params.WIDTH)) / 2, h = Math.max(12, p.integer(Params.HEIGHT));
+        // A low wall cannot take an arch from far off: its pier stands closer in.
+        int reach = Math.min(l - 4, 2 + (h - 5) * 3 / 4);
+        int bays = Math.max(half >= 4 ? 1 : 0, (int) Math.round((2 * half - 2) / 9.0));
+        for (int i = 0; i <= bays; i++) {
+            int z = bays == 0 ? 0 : i * 2 <= bays ? 1 - half + (int) Math.round(i * (2 * half - 2) / (double) bays) : half - 1 - (int) Math.round((bays - i) * (2 * half - 2) / (double) bays);
+            flyer(l - 1, z, -1, 0, reach, 0, h, 1);
+        }
+    }
+
+    /**
+     * One flying buttress. {@code x, z} is the first cell out from the wall and {@code dx, dz} the way out; the pier stands
+     * {@code reach} out. Curved arches sweep up from it to the wall, one above another where the wall is tall.
+     *
+     * @param side how far the pier spreads to each side of its middle: 1, or 0 where they stand close together
+     */
+    private void flyer(int x, int z, int dx, int dz, int reach, int y0, int head, int side) {
+        int ax = Math.abs(dz), az = Math.abs(dx), span = reach - 1;
+        String in = Mason.dir(-dx, -dz), away = Mason.dir(dx, dz);
+        // The back of the arch: level at the wall, falling ever faster towards the pier.
+        int[] back = new int[span], deep = new int[span];
+        for (int d = 0; d < span; d++) {
+            double u = (d + 0.5) / span * 0.93, c = Math.sqrt(1 - u * u);
+            back[d] = (int) Math.round(span * 2.1 * (1 - c));
+            deep[d] = (int) Math.round(2.4 / c);
+        }
+        int drop = back[span - 1], tall = head - y0, tiers = tall >= 56 ? 3 : tall >= 26 ? 2 : 1, pierTop = head - drop + 1;
+        if (pierTop < y0 + 6) return;
+        int apart = Math.max(drop / 2 + 6, (pierTop - y0) / tiers);
+        int[] ends = {y0 + (pierTop - y0) * 2 / 5, y0 + (pierTop - y0) * 3 / 4, pierTop};
+        // The pier: panelled, stepping in at each course as it climbs.
+        for (int stage = 0, y = y0 - 1; stage < 3; stage++) for (int from = y; y <= ends[stage]; y++) {
+            int out = 3 - stage;
+            boolean course = y == ends[stage], sunk = stage + side > 0 && y > Math.max(from, y0) + 2 && y < ends[stage] - 3;
+            for (int d = -1; d <= out; d++) for (int c = -side; c <= side; c++) {
+                int px = x + dx * (reach + d) + ax * c, pz = z + dz * (reach + d) + az * c;
+                boolean face = side == 1 && (c == 0 && d == out || c != 0 && out > 1 && d == (out - 1) / 2);
+                if (y <= y0) plinth(px, y, pz);
+                else if (course && d == out && stage < 2) stairs(s.trim, px, y, pz, in, false);
+                else if (course || d == out && side == 1 && c != 0 && y % 4 < 2) trim(px, y, pz);
+                else if (sunk && face) {
+                    if (y == ends[stage] - 4) stairs(s.trim, px, y, pz, c == 0 ? in : Mason.dir(-ax * c, -az * c), true);
+                } else wall(px, y, pz);
+            }
+            if (!course) continue;
+            // A moulding under each step.
+            for (int d = -1; d <= out; d++) for (int c = -1; c <= 1; c += 2) {
+                int px = x + dx * (reach + d) + ax * c * (side + 1), pz = z + dz * (reach + d) + az * c * (side + 1);
+                stairs(s.trim, px, y - 1, pz, Mason.dir(-ax * c, -az * c), true);
+            }
+            for (int c = -side; c <= side; c++) {
+                int px = x + dx * (reach + out + 1) + ax * c, pz = z + dz * (reach + out + 1) + az * c;
+                stairs(s.trim, px, y - 1, pz, in, true);
+            }
+            glow(x + dx * (reach + out + 1), y - 3, z + dz * (reach + out + 1));
+        }
+        // Its head: a little gabled roof over a niche, and a pinnacle standing out of that.
+        int cx = x + dx * reach, cz = z + dz * reach;
+        for (int d = -1; d <= 1; d++) {
+            for (int k = 1; k <= 3; k++) for (int c = -side; c <= side; c++) {
+                if (c == 0 || d != 0) wall(cx + dx * d + ax * c, pierTop + k, cz + dz * d + az * c);
+            }
+            for (int c = -1; c <= 1; c += 2) stairs(s.roof, cx + dx * d + ax * c * Math.max(1, side), pierTop + 4, cz + dz * d + az * c * Math.max(1, side), Mason.dir(-ax * c, -az * c), false);
+            m.set(cx + dx * d, pierTop + 4, cz + dz * d, s.roof.block(seed, cx + dx * d, pierTop + 4, cz + dz * d, 0));
+        }
+        pinnacle(cx, pierTop + 5, cz, 4);
+        // The arches.
+        for (int k = 0; k < tiers; k++) {
+            int at = head - k * apart;
+            if (k > 0 && at - drop - deep[span - 1] < y0 + 3) break;
+            for (int d = 0; d < span; d++) {
+                int px = x + dx * d, pz = z + dz * d, line = at - back[d], low = Math.max(y0, line - deep[d]);
+                int above = d == 0 ? line : at - back[d - 1];
+                for (int y = low; y < Math.max(line, above); y++) {
+                    if (y == low || y == low + 1 && deep[d] > 4) trim(px, y, pz);
+                    else wall(px, y, pz);
+                }
+                if (above > line) stairs(s.trim, px, above, pz, in, false);
+                else m.set(px, line, pz, s.trim.slab(seed, px, line, pz, 0), "type", "bottom");
+                // The underside is chamfered where it steps.
+                int next = d + 1 < span ? at - back[d + 1] - deep[d + 1] : low;
+                if (next < low && m.air(px, low - 1, pz)) stairs(s.trim, px, low - 1, pz, away, true);
+            }
+            // Where it bears on the wall, a shaft and a corbel under it.
+            for (int y = at - deep[0] - 4; y < at - deep[0]; y++) trim(x, y, z);
+            stairs(s.trim, x, at - deep[0] - 5, z, in, true);
+        }
+    }
+
+    /**
+     * A tower to look at from every side. Below, piers and deep niches with panelled friezes between the storeys; half way,
+     * a gallery on corbels to walk round; above it a slimmer shaft drawn up by blind arches; and a room that oversails it all,
+     * under a steep roof with a kick at the eaves.
+     */
+    private void statelyTower() {
+        int w = odd(p.integer(Params.WIDTH)), half = w / 2, h = p.integer(Params.HEIGHT);
+        Mass a = mass(2, 2 - half, w - 3, half - 2, 0, h);
+        a.thick = 3;
+        a.stages(Math.max(4, p.integer(Params.PART_STAGES)));
+        a.floors = true;
+        a.boxes();
+        int n = a.length(0), mid = n / 2, stages = a.lines.length - 1, low = Math.max(2, stages / 2), pier = n >= 15 ? 3 : 2;
+        int ledge = a.lines[low], crown = a.lines[stages - 1];
+        for (int side = 0; side < 4; side++) {
+            // The coat of masonry outside the walls, thinner as it goes up.
+            for (int u = -3; u < n + 3; u++) {
+                int end = Math.min(u, n - 1 - u);
+                boolean isPier = end < pier;
+                for (int y = -1; y < h; y++) {
+                    int reach = y < ledge ? isPier ? 2 : 1 : y < crown ? isPier ? 1 : 0 : isPier ? 2 : 1;
+                    if (y < 0) reach++;
+                    for (int d = 1; d <= reach; d++) {
+                        // Corners belong to both sides; the very edge is cut away.
+                        if (end < -reach || end == -reach && d == reach && reach > 1) continue;
+                        int x = a.x(side, u, -d), z = a.z(side, u, -d);
+                        if (y < 1) plinth(x, y, z);
+                        else if (isPier && Math.floorMod(y, 4) < 2 && (end == -reach || end == pier - 1)) trim(x, y, z);
+                        else wall(x, y, z);
+                    }
+                }
+            }
+        }
+        for (int side = 0; side < 4; side++) {
+            String in = Mason.dir(-OUT[side][0], -OUT[side][1]);
+            int bay = mid - pier;
+            for (int u = -2; u < n + 2; u++) {
+                int out = Math.min(u, n - 1 - u) < pier ? 3 : 2, x = a.x(side, u, -out), z = a.z(side, u, -out);
+                if (m.air(x, 0, z)) stairs(s.plinth, x, 0, z, in, false);
+            }
+            // Below the gallery: a pointed niche to each storey with a pair of lit windows at the back.
+            for (int i = 0; i < low; i++) {
+                int from = a.lines[i] + (i == 0 ? 3 : 2), to = a.lines[i + 1] - 6, tall = to - from + 1;
+                boolean door = side == 3 && i == 0;
+                int nh = Math.min(4, bay - 1), spring = Math.max(2, tall - arch(nh));
+                for (int c = -nh - 1; c <= nh + 1; c++) for (int v = 0; v <= tall + 1; v++) {
+                    int x = a.x(side, mid + c, -1), z = a.z(side, mid + c, -1);
+                    if (arch(c, v, nh, spring)) m.clear(x, from + v, z);
+                    else if (arch(c, v, nh + 1, spring)) trim(x, from + v, z);
+                }
+                for (int c = -nh; c <= nh; c++) stairs(s.trim, a.x(side, mid + c, -1), from - 1, a.z(side, mid + c, -1), in, false);
+                if (!door) {
+                    int g = nh >= 3 ? 2 : 1, top = from + Math.max(3, Math.min(tall - 4, 8));
+                    for (int c = -g; c <= g; c += 2 * g) a.light(side, mid + c, from + 1, top, true);
+                    for (int y = from; y <= top; y++) trimWall(a.x(side, mid, -1), y, a.z(side, mid, -1));
+                    trim(a.x(side, mid, -1), top + 1, a.z(side, mid, -1));
+                    glow(a.x(side, mid + 1, -1), from + 3, a.z(side, mid + 1, -1));
+                }
+                if (i < low - 1) frieze(a, side, a.lines[i + 1] - 4, 1, 2, pier);
+            }
+            // The shaft: blind arches from the gallery to the corbels, the middle one with slits in it.
+            int foot = ledge + 5, head = crown - 5;
+            for (int c = -bay; c <= bay; c++) {
+                int k = Math.abs(c), top = head - k / 2 * 2;
+                if (k == 2 || bay > 5 && k == 5) {
+                    for (int y = ledge + 1; y < crown - 2; y++) trimWall(a.x(side, mid + c, -1), y, a.z(side, mid + c, -1));
+                    continue;
+                }
+                for (int y = foot; y <= top; y++) m.clear(a.x(side, mid + c, 0), y, a.z(side, mid + c, 0));
+                stairs(s.trim, a.x(side, mid + c, 0), top + 1, a.z(side, mid + c, 0), k == 1 ? a.along(side, c) : in, true);
+                trim(a.x(side, mid + c, 0), foot - 1, a.z(side, mid + c, 0));
+            }
+            for (int i = low; i < stages - 1; i++) {
+                int from = Math.max(foot + 1, a.lines[i] + 3), to = Math.min(head - 2, a.lines[i + 1] - 4);
+                for (int y = from; y <= to; y++) a.pane(side, mid, y, 1, true);
+                if (i > low) for (int c = -1; c <= 1; c++) trim(a.x(side, mid + c, 0), a.lines[i] - 1, a.z(side, mid + c, 0));
+            }
+            // Slots up the piers, so they read as bundled shafts rather than plain corners.
+            for (int sgn = -1; sgn <= 1; sgn += 2) {
+                int u = sgn < 0 ? pier - 2 : n + 1 - pier;
+                for (int i = 0; i < stages; i++) {
+                    int out = i < low ? 2 : i < stages - 1 ? 1 : 2, from = a.lines[i] + (i == 0 ? 4 : i == low ? 6 : 3), to = a.lines[i + 1] - (i == low - 1 ? 6 : i == stages - 1 ? 7 : i >= low ? i == stages - 2 ? 5 : 2 : 6);
+                    if (to - from < 3) continue;
+                    for (int y = from; y <= to; y++) m.clear(a.x(side, u, -out), y, a.z(side, u, -out));
+                    stairs(s.trim, a.x(side, u, -out), to + 1, a.z(side, u, -out), in, true);
+                    stairs(s.trim, a.x(side, u, -out), from - 1, a.z(side, u, -out), in, false);
+                }
+            }
+            // A way out on to the gallery.
+            for (int d = 0; d < 3; d++) for (int c = -1; c <= 1; c++) for (int y = 0; y < 4; y++) {
+                if (c == 0 && y < 3) m.clear(a.x(side, mid, d), ledge + y, a.z(side, mid, d));
+                else if (d == 0) trim(a.x(side, mid + c, d), ledge + y, a.z(side, mid + c, d));
+            }
+            gallery(a, side, ledge);
+            // The room at the top, carried out on corbels.
+            for (int u = -1; u <= n; u++) {
+                int x = a.x(side, u, -1), z = a.z(side, u, -1);
+                if (Math.min(u, n - 1 - u) >= pier) {
+                    stairs(s.trim, x, crown - 1, z, in, true);
+                    if (Math.floorMod(u - mid, 2) == 0) stairs(s.trim, x, crown - 2, z, in, true);
+                }
+            }
+            for (int u = -2; u < n + 2; u++) if (Math.min(u, n - 1 - u) < pier) {
+                int x = a.x(side, u, -2), z = a.z(side, u, -2);
+                if (m.air(x, crown - 1, z)) stairs(s.trim, x, crown - 1, z, in, true);
+            }
+            int eye = Math.clamp(Math.min(bay - 2, (h - crown) / 2 - 3), 2, 3), cy = (crown + h - 4) / 2 + 1;
+            for (int c = -eye - 1; c <= eye + 1; c++) for (int v = -eye - 1; v <= eye + 1; v++) {
+                double d = Math.hypot(c, v);
+                int x = a.x(side, mid + c, -1), z = a.z(side, mid + c, -1);
+                if (d <= eye + 0.4) m.clear(x, cy + v, z);
+                else if (d <= eye + 1.3) trim(x, cy + v, z);
+            }
+            a.oculus(side, mid, cy, eye);
+            for (int v = -eye; v <= eye; v++) {
+                trimWall(a.x(side, mid, 1), cy + v, a.z(side, mid, 1));
+                trimWall(a.x(side, mid + v, 1), cy, a.z(side, mid + v, 1));
+            }
+            glow(a.x(side, mid, -2), cy, a.z(side, mid, -2));
+            frieze(a, side, h - 4, 1, 2, pier);
+        }
+        flaredRoof(a, 4, h);
+        a.inside();
+        // The door, through the full depth of the foot.
+        int dh = Math.min(2, mid - pier - 2), high = Math.min(8, a.lines[1] - 7);
+        a.door(3, mid, dh, high);
+        for (int d = 1; d <= 3; d++) for (int c = -dh; c <= dh; c++) {
+            for (int v = 0; v < high; v++) if (arch(c, v, dh, Math.max(2, high - dh - 1))) m.clear(a.x(3, mid + c, -d), v, a.z(3, mid + c, -d));
+            plinth(a.x(3, mid + c, -d), -1, a.z(3, mid + c, -d));
+        }
+        for (int c = -dh - 2; c <= dh + 2; c += 2 * dh + 4) {
+            m.clear(a.x(3, mid + c, -1), 3, a.z(3, mid + c, -1));
+            m.set(a.x(3, mid + c, -2), 3, a.z(3, mid + c, -2), "minecraft:lantern", "hanging", "false");
+            trim(a.x(3, mid + c, -2), 2, a.z(3, mid + c, -2));
+        }
+        Turrets t = p.get(Params.TURRETS);
+        if (t != Turrets.NONE) for (int[] c : new int[][]{{a.x0, a.z0}, {a.x1, a.z0}, {a.x1, a.z1}, {a.x0, a.z1}}) {
+            turret(c[0], c[1], 2, t == Turrets.FULL ? 0 : crown - 4, h + 6, t == Turrets.FULL);
+        }
+    }
+
+    /** Two courses with a row of little posts between them, wrapping the piers. {@code y} is the lower course. */
+    private void frieze(Mass a, int side, int y, int field, int pierOut, int pier) {
+        String in = Mason.dir(-OUT[side][0], -OUT[side][1]);
+        int n = a.length(side), mid = n / 2;
+        for (int u = -pierOut; u < n + pierOut; u++) {
+            int end = Math.min(u, n - 1 - u), out = end < pier ? pierOut : field;
+            int x = a.x(side, u, -out - 1), z = a.z(side, u, -out - 1);
+            if (m.air(x, y, z)) stairs(s.trim, x, y, z, in, true);
+            if (m.air(x, y + 3, z)) stairs(s.trim, x, y + 3, z, in, true);
+            if (end < -out) continue;
+            int fx = a.x(side, u, -out), fz = a.z(side, u, -out);
+            if (m.air(fx, y, fz)) continue;
+            trim(fx, y, fz);
+            trim(fx, y + 3, fz);
+            for (int k = 1; k <= 2; k++) {
+                int c = Math.floorMod(u - mid, 4);
+                if (end <= -out || end == pier - 1 || c == 2) trim(fx, y + k, fz);
+                else if (c == 0) trimWall(fx, y + k, fz);
+                else m.clear(fx, y + k, fz);
+            }
+        }
+    }
+
+    /** A walk round the outside on corbels, two wide, with a battlement and a pinnacle at each corner. */
+    private void gallery(Mass a, int side, int y) {
+        String in = Mason.dir(-OUT[side][0], -OUT[side][1]);
+        int n = a.length(side), mid = n / 2;
+        for (int u = -4; u < n + 4; u++) for (int d = 1; d <= 4; d++) {
+            if (u < -d || u > n - 1 + d) continue;
+            int x = a.x(side, u, -d), z = a.z(side, u, -d);
+            boolean corner = u == -4 || u == n + 3;
+            if (d < 4) floorTile(x, y - 1, z, true);
+            else trim(x, y - 1, z);
+            if (d >= 3 && m.air(x, y - 2, z)) {
+                if (d == 3 || Math.floorMod(u - mid, 2) == 0) stairs(s.trim, x, y - 2, z, in, true);
+            }
+            if (d == 3 && Math.floorMod(u - mid, 2) == 0 && m.air(x, y - 3, z)) stairs(s.trim, x, y - 3, z, in, true);
+            if (d < 4) {
+                boolean inside = u >= 0 && u < n && Math.min(u, n - 1 - u) < (n >= 15 ? 3 : 2) && d == 1;
+                if (!inside && !(u < 0 && u >= -1 && d == 1) && !(u >= n && u <= n && d == 1)) for (int k = 0; k < 4; k++) if (d > 1) m.clear(x, y + k, z);
+                continue;
+            }
+            wall(x, y, z);
+            if (corner) continue;
+            if (Math.floorMod(u - mid, 4) >= 2) trim(x, y + 1, z);
+            else if (Math.floorMod(u - mid, 8) == 0) m.set(x, y + 1, z, "minecraft:lantern", "hanging", "false");
+        }
+        // One at the start of each side makes four.
+        pinnacle(a.x(side, -4, -4), y, a.z(side, -4, -4), 4);
+    }
+
+    /** A steep roof that kicks out over the eaves, coming to a short ridge between two points, with a lit dormer to each side. */
+    private void flaredRoof(Mass a, int over, int y0) {
+        int hx = (a.x1 - a.x0) / 2 + over, cx = (a.x0 + a.x1) / 2, cz = (a.z0 + a.z1) / 2, ridge = Math.max(2, hx / 5);
+        int[][] h = new int[2 * hx + 3][2 * hx + 3];
+        for (int i = 0; i < h.length; i++) for (int j = 0; j < h.length; j++) {
+            int dx = Math.abs(i - hx - 1), dz = Math.abs(j - hx - 1);
+            double t = Math.min(hx - dz, (hx - dx) * hx / (double) (hx - ridge));
+            h[i][j] = dx > hx || dz > hx ? NONE : y0 + (int) Math.floor(t < 3 ? t * 0.8 : 2.4 + (t - 3) * 2.5);
+        }
+        int peak = NONE;
+        for (int[] row : h) for (int v : row) peak = Math.max(peak, v);
+        for (int i = 1; i < h.length - 1; i++) for (int j = 1; j < h.length - 1; j++) {
+            int x = cx + i - hx - 1, z = cz + j - hx - 1, least = h[i][j], up = -1, rise = 0;
+            for (int d = 0; d < 4; d++) {
+                int o = h[i + OUT[d][0]][j + OUT[d][1]];
+                least = Math.min(least, o == NONE ? y0 : o);
+                if (o != NONE && o - h[i][j] > rise) {
+                    rise = o - h[i][j];
+                    up = d;
+                }
+            }
+            for (int y = Math.max(y0, Math.min(least, h[i][j] - 1)); y <= h[i][j]; y++) {
+                boolean band = (y - y0) % 11 == 9;
+                if (y == h[i][j] && up >= 0) stairs(band ? s.ridge : s.roof, x, y, z, Mason.dir(OUT[up][0], OUT[up][1]), false);
+                else m.set(x, y, z, (band || y == h[i][j] ? s.ridge : s.roof).block(seed, x, y, z, 0));
+            }
+            // Under the overhang: a moulded soffit, stepping back to the wall.
+            int out = Math.max(Math.abs(x - cx), Math.abs(z - cz)) - (hx - over);
+            if (out < 1) continue;
+            if (m.air(x, y0 - 1, z) && out <= 3) {
+                String in = Math.abs(x - cx) >= Math.abs(z - cz) ? Mason.dir(Integer.signum(cx - x), 0) : Mason.dir(0, Integer.signum(cz - z));
+                stairs(s.trim, x, y0 - 1, z, in, true);
+            }
+        }
+        for (int side = 0; side < 4; side++) dormer(a, side, y0, over);
+        for (int x = cx - ridge + 1; x < cx + ridge; x++) point(x, peak + 1, cz);
+        finial(cx - ridge, peak + 1, cz);
+        finial(cx + ridge, peak + 1, cz);
+    }
+
+    /** A little gabled window standing out of a roof. */
+    private void dormer(Mass a, int side, int y0, int over) {
+        int mid = a.length(side) / 2, sill = y0 + 3;
+        for (int d = -1; d <= 7; d++) for (int c = -3; c <= 3; c++) {
+            int x = a.x(side, mid + c, d), z = a.z(side, mid + c, d), k = Math.abs(c), gable = sill + 5 + (3 - k) * 2 - 1;
+            if (k <= 2) for (int y = sill - 2; y < gable - 1; y++) {
+                if (d == -1) wall(x, y, z);
+                else if (m.air(x, y, z) && k == 2) wall(x, y, z);
+            }
+            if (!m.air(x, gable, z) && d > 0) continue;
+            if (k == 0) m.set(x, gable, z, s.ridge.block(seed, x, gable, z, 0));
+            else {
+                stairs(s.roof, x, gable, z, a.along(side, -c), false);
+                m.set(x, gable - 1, z, s.roof.block(seed, x, gable - 1, z, 0));
+            }
+        }
+        for (int y = sill; y < sill + 5; y++) for (int c = -1; c <= 1; c++) {
+            if (y == sill + 4 && c != 0) continue;
+            m.set(a.x(side, mid + c, -1), y, a.z(side, mid + c, -1), "minecraft:yellow_stained_glass_pane");
+            m.set(a.x(side, mid + c, 0), y, a.z(side, mid + c, 0), "minecraft:ochre_froglight", "axis", "y");
+        }
+        finial(a.x(side, mid, -1), sill + 11, a.z(side, mid, -1));
     }
 
     /** Towers on towers: each tier narrower, ringed with turrets, under a skirt of roof; a spire last. */

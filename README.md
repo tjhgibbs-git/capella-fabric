@@ -150,9 +150,11 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
   arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, and
   open a doorway where they arrive.
-- **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, tiered spire and gabled keep; a minster grid
+- **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, stately tower, tiered spire and gabled keep; flying
+  buttresses to set against any wall (keeps and halls can also grow their own); a minster grid
   of any number of naves and transepts, each crossing with its tower, stepping down a hillside; and courtyards: square,
-  round, hexagonal or octagonal, of one or more storeys. These are in the ordinary generator too.
+  round, hexagonal or octagonal, of one or more storeys. Courtyards are in the ordinary generator too; the rest are only
+  offered here.
 - **Good to know.** A project is a file in the world folder (`capella/compose`). Moving or removing a building discards blocks
   changed by hand inside it: lock it to guard them, or choose *Finish* to turn the whole project into ordinary blocks.
 

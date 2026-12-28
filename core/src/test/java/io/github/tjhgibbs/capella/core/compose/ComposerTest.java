@@ -225,6 +225,11 @@ class ComposerTest {
             List<Socket> s = Composer.shape(q.params, 0).sockets();
             // A wall without a walk has nowhere to stand.
             if (q.type().bridge() || q.type().wall() && !q.building().bool(io.github.tjhgibbs.capella.core.params.Params.WALKABLE)) continue;
+            // Nor has a row of buttresses: it leans on a wall and has no way in.
+            if (q.type() == io.github.tjhgibbs.capella.core.params.Params.BuildingType.BUTTRESS_ROW) {
+                assertTrue(s.isEmpty(), preset.id());
+                continue;
+            }
             assertFalse(s.isEmpty(), preset.id());
             assertEquals(s.size(), s.stream().map(Socket::id).distinct().count(), preset.id() + " ids are unique");
         }
