@@ -38,8 +38,8 @@ public final class CathedralShell {
     /** How far a west tower rises over the nave ridge, in tower widths. */
     private static final double WEST_TOWER_CLEAR = 0.9;
     private static final List<String> SIDES = List.of("north", "south");
-    private static final double WEST_SPIRE_PITCH = 2.6;
-    private static final double CROSSING_SPIRE_PITCH = 1.8;
+    static final double WEST_SPIRE_PITCH = 4.4;
+    static final double CROSSING_SPIRE_PITCH = 2.7;
     /** Narrowest light a tracery run leaves between mullions. */
     private static final int MIN_LIGHT = 3;
 
@@ -434,14 +434,39 @@ public final class CathedralShell {
                     .parent("wall/west-front").param("symmetry", "z"));
         }
 
+        Facade.Rose rose = Facade.rose(layout);
+        if (rose != null) {
+            s.add(new AddOptions("aperture/west-window", ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND,
+                    disc(layout.axisZ, rose, x0, x1)).parent("wall/west-front").param("symmetry", "z"));
+            if (layout.plan.westTowers != 1) gableLights(s, layout, "west", Axis.Z, layout.axisZ, x0, x1, "wall/west-front");
+            return;
+        }
         double windowWidth = Math.max(5, layout.plan.naveWidth - 8);
         double from = layout.axisZ - Math.floor(windowWidth / 2);
-        double sillY = L.floorY + (portal != null ? portal.height : 12) + 4;
+        // Clear of the gable over the door, where there is height enough for both.
+        double sillY = Math.min(portal != null ? Facade.greatTip(portal) + 2 : L.floorY + 16, L.clerestoryCrownY - 12);
         Window w = new Window(Axis.Z, from, from + windowWidth, x0, x1, sillY, Math.max(sillY + 4, L.triforiumDeckY), L.clerestoryCrownY);
         s.add(new AddOptions("aperture/west-window", ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND, w.geometry())
                 .parent("wall/west-front").param("symmetry", "z"));
         addTracery(s, layout, w, "tracery/west-window", LevelName.GROUND, "aperture/west-window", "wall/west-front");
-        gableLights(s, layout, "west", Axis.Z, layout.axisZ, x0, x1, "wall/west-front");
+        if (layout.plan.westTowers != 1) gableLights(s, layout, "west", Axis.Z, layout.axisZ, x0, x1, "wall/west-front");
+    }
+
+    /** The round hole a rose stands in. */
+    private static Geometry.HeightField disc(double axisZ, Facade.Rose rose, double x0, double x1) {
+        int r = rose.radius(), depth = (int) (x1 - x0), across = 2 * r;
+        double[] tops = nans(depth * across), feet = nans(depth * across);
+        for (int iz = 0; iz < across; iz++) {
+            double a = Math.abs(iz + 0.5 - r);
+            int reach = -1;
+            for (int dy = 0; dy < r; dy++) if (Math.hypot(a, dy + 0.5) <= r) reach = dy;
+            if (reach < 0) continue;
+            for (int ix = 0; ix < depth; ix++) {
+                tops[iz * depth + ix] = rose.y() + reach;
+                feet[iz * depth + ix] = rose.y() - 1 - reach;
+            }
+        }
+        return new Geometry.HeightField(x0, axisZ - r, depth, across, rose.y() - r, Geometry.HeightMode.SOLID, null, tops, feet);
     }
 
     /** Three stepped lancets in a gable: they light the roof space and break up a tall blank wall. */
@@ -739,7 +764,10 @@ public final class CathedralShell {
 
             double windowWidth = Math.max(5, crossing.span - 8);
             double from = (crossing.x0 + crossing.x1 - windowWidth) / 2;
-            Window w = new Window(Axis.X, from, from + windowWidth, endZ0, endZ1, L.arcadeSpringY - 4, L.spandrelTopY, L.clerestoryCrownY);
+            Window w = new Window(Axis.X, from, from + windowWidth, endZ0, endZ1,
+                    portal == null ? L.arcadeSpringY - 4 : Math.max(L.arcadeSpringY - 4,
+                            Math.min(Facade.portalTip(floorY, portal.height, portal.width, 2) + 1, L.spandrelTopY - 4)),
+                    L.spandrelTopY, L.clerestoryCrownY);
             s.add(new AddOptions("aperture/" + arm + "-window", ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.GROUND, w.geometry())
                     .parent(endId).param("symmetry", "x"));
             addTracery(s, layout, w, "tracery/" + arm + "-window", LevelName.GROUND, "aperture/" + arm + "-window", endId);

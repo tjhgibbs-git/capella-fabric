@@ -56,7 +56,7 @@ public final class Pinnacle {
         if (sizeXd < 2 || sizeZd < 2 || o.height < 4) return;
         int sizeX = (int) sizeXd;
         int sizeZ = (int) sizeZd;
-        double shaftTop = o.baseY + Math.max(2, Js.round(o.height * 0.45));
+        double shaftTop = o.baseY + Math.max(2, Js.round(o.height * 0.35));
 
         s.add(new AddOptions(o.id + "/shaft", ElementKind.PINNACLE, MaterialRole.MASONRY_TRIM, o.level,
                 Parts.solid(Box.of(o.x0, o.baseY, o.z0, o.x1, shaftTop, o.z1)))
@@ -74,7 +74,9 @@ public final class Pinnacle {
                 double inset = Math.min(
                         sizeXd / 2 - Math.abs(o.x0 + ix + 0.5 - cx),
                         sizeZd / 2 - Math.abs(o.z0 + iz + 0.5 - cz));
-                heights[iz * sizeX + ix] = shaftTop - 1 + Js.round(Math.max(0, inset - 0.5) * pitch);
+                // Broad only at the foot: the outer ring is a ledge and the core runs up alone.
+                double up = Math.max(0, inset - 0.5) * pitch;
+                heights[iz * sizeX + ix] = shaftTop + (inset < half ? Js.round(up * 0.45) : Js.round(up * 0.75));
             }
         }
         s.add(new AddOptions(o.id + "/spirelet", ElementKind.PINNACLE, MaterialRole.MASONRY_FINE, o.level,

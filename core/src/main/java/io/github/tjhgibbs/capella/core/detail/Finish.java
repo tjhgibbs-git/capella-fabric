@@ -73,7 +73,7 @@ public final class Finish {
             }
             case "chest", "trapped_chest", "composter", "crafting_table", "fletching_table", "smithing_table", "cartography_table",
                  "loom", "note_block", "jukebox" -> state("stripped_spruce_wood", "axis", "y");
-            case "bookshelf", "chiseled_bookshelf" -> state("dark_oak_planks");
+            case "bookshelf", "chiseled_bookshelf" -> state("spruce_planks");
             case "lectern" -> state("spruce_stairs", "facing", opposite(s.prop("facing")), "half", "bottom");
             case "cauldron", "water_cauldron" -> state("smooth_stone_slab", "type", "bottom");
             case "furnace", "smoker", "blast_furnace", "stonecutter" -> state("cobblestone");

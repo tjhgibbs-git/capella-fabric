@@ -2,6 +2,7 @@ package io.github.tjhgibbs.capella.core;
 
 import io.github.tjhgibbs.capella.core.cathedral.CathedralPlan;
 import io.github.tjhgibbs.capella.core.cathedral.CathedralShell;
+import io.github.tjhgibbs.capella.core.cathedral.Facade;
 import io.github.tjhgibbs.capella.core.cathedral.Furnishing;
 import io.github.tjhgibbs.capella.core.cathedral.Levels;
 import io.github.tjhgibbs.capella.core.detail.Detailer;
@@ -87,8 +88,9 @@ public final class BuildingGenerator {
         Volume volume = Rasterizer.rasterize(SCENE, SCENE, scene.seed, elements, new Rasterizer.Options(Palettes.get(palette))).volume();
         Detailer.Kit kit = Kits.cathedral(params.get(Params.STONE), Palettes.get(palette));
         volume = Detailer.detail(volume, Math.floorMod(turns, 4), kit, scene.seed,
-                (int) layout.levels.floorY, coursesOf(layout), Detailer.Options.ALL);
+                (int) layout.levels.floorY, coursesOf(layout), Detailer.Options.GRAND);
         if (params.get(Params.FLOOR_TIERS) == Params.FloorTiers.TIERED) volume = volume.deepened(NaveTiers.DEEPEST);
+        Facade.build(volume, layout, kit, params.get(Params.STONE), params.seed());
         Furnishing.furnish(volume, layout, kit, new Furnishing.Options(params.bool(Params.FURNISHINGS),
                 params.bool(Params.GALLERY_STAIRS), params.bool(Params.VAULT_BOSSES),
                 params.bool(Params.TOWER_ROOMS), params.get(Params.FLOOR_TIERS) == Params.FloorTiers.TIERED), params.seed());
@@ -120,7 +122,7 @@ public final class BuildingGenerator {
         add.accept(L.triforiumDeckY - 1, false);
         add.accept(L.clerestorySillY - 1, false);
         add.accept(L.naveWallTopY - 1, false);
-        for (double y = L.naveWallTopY + 12; y < L.naveWallTopY + 220; y += 12) add.accept(y, false);
+        // Above the roofs the towers carry their own courses, at their own stage joints.
         return out;
     }
 

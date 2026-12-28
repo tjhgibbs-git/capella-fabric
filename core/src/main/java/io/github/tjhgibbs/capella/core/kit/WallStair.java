@@ -1,4 +1,4 @@
-package io.github.tjhgibbs.capella.core.cathedral;
+package io.github.tjhgibbs.capella.core.kit;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -11,7 +11,22 @@ import java.util.Set;
  * flight always starts a few steps on from where the last one arrived, and the hole it needs in
  * each floor is only as long as its headroom.
  */
-final class WallStair {
+public final class WallStair {
+    /** Whatever is being built in. */
+    public interface Blocks {
+        void put(int x, int y, int z, String name, String... props);
+
+        void putIfAir(int x, int y, int z, String name, String... props);
+
+        void stairs(int x, int y, int z, String name, String facing, boolean top);
+
+        void clear(int x, int y, int z);
+
+        boolean air(int x, int y, int z);
+
+        boolean solid(int x, int y, int z);
+    }
+
     private static final String[] FACING = {"east", "south", "west", "north"};
     /** Clear blocks over every tread. */
     private static final int HEADROOM = 3;
@@ -19,13 +34,13 @@ final class WallStair {
     private record Station(List<int[]> cells, int side, boolean corner) {
     }
 
-    private final PlanBrush b;
+    private final Blocks b;
     private final int x0, z0, nx, nz, width;
     private final List<Station> ring = new ArrayList<>();
     /** The station the next flight starts from. */
     private int next;
 
-    WallStair(PlanBrush b, int x0, int z0, int x1, int z1, int width, int startSide) {
+    public WallStair(Blocks b, int x0, int z0, int x1, int z1, int width, int startSide) {
         this.b = b;
         this.x0 = x0;
         this.z0 = z0;
@@ -60,7 +75,7 @@ final class WallStair {
     }
 
     /** A stair fits when it can climb a storey without running into its own underside. */
-    static boolean fits(int nx, int nz, int width) {
+    public static boolean fits(int nx, int nz, int width) {
         return nx - 2 * width >= 2 && nz - 2 * width >= 2;
     }
 
@@ -68,7 +83,7 @@ final class WallStair {
      * Climbs from standing level {@code from} to {@code to}, cutting its own way through whatever
      * floor is there. Returns the columns left open in the upper floor.
      */
-    Set<Long> climb(int from, int to, String stairs, String landing) {
+    public Set<Long> climb(int from, int to, String stairs, String landing) {
         Set<Long> open = new HashSet<>();
         int at = from;
         // The run-off beyond an arrival is floor, never the first tread of the next flight.
@@ -94,7 +109,7 @@ final class WallStair {
     }
 
     /** Leaves {@code stations} of level floor before the next flight. */
-    void rest(int stations) {
+    public void rest(int stations) {
         next = (next + stations) % ring.size();
     }
 
@@ -106,7 +121,7 @@ final class WallStair {
     }
 
     /** Posts on the floor beside the hole, leaving the arrival itself clear. */
-    void guard(Set<Long> open, int floor, String post) {
+    public void guard(Set<Long> open, int floor, String post) {
         for (long c : open) {
             int x = (int) (c >> 32), z = (int) c;
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -121,7 +136,7 @@ final class WallStair {
         return x < x0 + width || z < z0 + width || x >= x0 + nx - width || z >= z0 + nz - width;
     }
 
-    static long column(int x, int z) {
+    public static long column(int x, int z) {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
 }

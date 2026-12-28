@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.cathedral;
 
+import io.github.tjhgibbs.capella.core.kit.WallStair;
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.detail.Detailer;
@@ -18,7 +19,7 @@ import java.util.Map;
  * same brush reflected about the nave's axis, so one half can be built and the other follows
  * exactly.
  */
-final class PlanBrush {
+final class PlanBrush implements WallStair.Blocks {
     static final String TIMBER = "minecraft:spruce_planks";
     static final String TIMBER_STAIRS = "minecraft:spruce_stairs";
     static final String TIMBER_SLAB = "minecraft:spruce_slab";
@@ -52,18 +53,21 @@ final class PlanBrush {
         return new int[]{(int) Math.round(p.x()), y, (int) Math.round(p.z())};
     }
 
-    boolean air(int x, int y, int z) {
+    @Override
+    public boolean air(int x, int y, int z) {
         int[] p = at(x, y, z);
         return v.contains(p[0], p[1], p[2]) && v.isAirAt(p[0], p[1], p[2]);
     }
 
-    boolean solid(int x, int y, int z) {
+    @Override
+    public boolean solid(int x, int y, int z) {
         int[] p = at(x, y, z);
         return v.contains(p[0], p[1], p[2]) && !v.isAirAt(p[0], p[1], p[2]);
     }
 
     /** {@code props} alternate name, value. */
-    void put(int x, int y, int z, String name, String... props) {
+    @Override
+    public void put(int x, int y, int z, String name, String... props) {
         int[] p = at(x, y, z);
         if (!v.contains(p[0], p[1], p[2])) return;
         BlockState s = cache.computeIfAbsent(name + String.join(",", props), k -> {
@@ -76,15 +80,18 @@ final class PlanBrush {
         v.set(p[0], p[1], p[2], s, RasterPass.DECORATION);
     }
 
-    void putIfAir(int x, int y, int z, String name, String... props) {
+    @Override
+    public void putIfAir(int x, int y, int z, String name, String... props) {
         if (air(x, y, z)) put(x, y, z, name, props);
     }
 
-    void stairs(int x, int y, int z, String name, String facing, boolean top) {
+    @Override
+    public void stairs(int x, int y, int z, String name, String facing, boolean top) {
         put(x, y, z, name, "facing", facing, "half", top ? "top" : "bottom");
     }
 
-    void clear(int x, int y, int z) {
+    @Override
+    public void clear(int x, int y, int z) {
         int[] p = at(x, y, z);
         if (v.contains(p[0], p[1], p[2])) v.setId(p[0], p[1], p[2], 0, RasterPass.DECORATION);
     }

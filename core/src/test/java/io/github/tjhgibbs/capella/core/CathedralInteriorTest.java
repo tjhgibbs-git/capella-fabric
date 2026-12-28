@@ -77,12 +77,11 @@ class CathedralInteriorTest {
     @Test void sideBaysAreSeededAndOptional() {
         Set<String> themes=new HashSet<>();
         for(int seed:new int[]{1,2,7}) {
-            Fixture f=fixture("great",seed,0);
-            f.v.palette().stream().filter(s -> s.contains("lectern")||s.contains("bookshelf")||s.contains("candles=2")).forEach(themes::add);
+            BuildingGenerator.generate(Presets.get("great").params(seed).set(Params.FUNCTIONAL_BLOCKS,true)).volume().palette().stream().filter(s -> s.contains("lectern")||s.contains("bookshelf")||s.contains("candles=2")).forEach(themes::add);
         }
         assertTrue(themes.stream().anyMatch(s->s.contains("bookshelf")),"reading bays");
         assertTrue(themes.stream().anyMatch(s->s.contains("lectern")),"reading desks");
-        BlockVolume bare=BuildingGenerator.generate(Presets.get("great").params(1).set(Params.FURNISHINGS,false)).volume();
+        BlockVolume bare=BuildingGenerator.generate(Presets.get("great").params(1).set(Params.FURNISHINGS,false).set(Params.FUNCTIONAL_BLOCKS,true)).volume();
         assertFalse(bare.palette().stream().anyMatch(s->s.contains("bookshelf")||s.contains("lectern")),"furnishings toggle");
     }
 

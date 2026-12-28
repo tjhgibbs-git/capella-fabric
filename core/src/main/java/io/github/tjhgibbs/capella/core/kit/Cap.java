@@ -44,7 +44,7 @@ public final class Cap {
         }
     }
 
-    /** A square-based stepped cone, as a shell height field. */
+    /** An octagonal spire on the square tower; the four corners it leaves are flat, for the pinnacles. */
     private static void buildSpire(ShellBuilder s, Tower.TowerSpec spec, String shellId) {
         int sizeX = (int) (spec.x1 - spec.x0);
         int sizeZ = (int) (spec.z1 - spec.z0);
@@ -54,8 +54,9 @@ public final class Cap {
         Arrays.fill(heights, Double.NaN);
         for (int iz = 0; iz < sizeZ; iz++) {
             for (int ix = 0; ix < sizeX; ix++) {
-                double inset = Math.min(sizeX / 2.0 - Math.abs(spec.x0 + ix + 0.5 - cx), sizeZ / 2.0 - Math.abs(spec.z0 + iz + 0.5 - cz));
-                heights[iz * sizeX + ix] = spec.topY - 1 + Js.round(inset * spec.spirePitch);
+                double half = Math.min(sizeX, sizeZ) / 2.0;
+                double inset = half - Tower.octagon((spec.x0 + ix + 0.5 - cx) * half / (sizeX / 2.0), (spec.z0 + iz + 0.5 - cz) * half / (sizeZ / 2.0));
+                heights[iz * sizeX + ix] = spec.topY + Math.max(0, Js.round(inset * spec.spirePitch) - 1);
             }
         }
         s.add(new AddOptions("spire/" + spec.id, ElementKind.SPIRE, MaterialRole.ROOF, LevelName.ROOF,

@@ -56,6 +56,27 @@ After gate 5 the port deliberately diverged from Capella, so `OracleTest` is dis
 - `.schem` pastes in Axiom and WorldEdit (door at the paste point).
 - Placement speed for colossal (~500k blocks).
 
+## Unreleased: cathedrals to play in (2026-12)
+
+The aim is survival (CTM) maps: spaces to fight and climb through, symmetrical where it shows, and
+nothing handed to the player that the map maker did not choose.
+
+- **Seams and symmetry**: west towers stand on the church's own wall lines, the nave roof dies into
+  them, and openings, piers and buttresses are set out from the axis. Nave widths are even.
+  `cathedral/Symmetry` mirrors the finished north half on to the south.
+- **Outside** (`cathedral/Facade`): stepped and gabled portals, a rose with niches below it, coped
+  gables, crested ridges, banded slates, and octagonal ribbed spires with crockets and lucarnes.
+  `Detailer.Options.GRAND` keeps to panels big enough to read. Lancet tracery, one west tower or a
+  small front keeps a pointed west window instead of the rose.
+- **Inside** (`CathedralRooms`, `NaveTiers`): stairs and rooms up every tower, a bridge behind the
+  west front, doors to the aisle roofs and the roof space, sunk nave bays and transepts.
+- **Great towers**: one wall stair replaces the ladder; whole floors alternate with galleries.
+- **New settings**: *Tower rooms and stairs*, *Nave floor* (tiered or level) and *Usable blocks*.
+  The last is off by default: `Finish.plain` swaps beds, chests, barrels, workstations, bells and
+  the like for plain blocks, in every building.
+- **Old settings still decode**, but the same seed no longer gives the same building.
+- `CathedralRoutesTest` checks mirror symmetry and walks every route on foot.
+
 ## v1.4.0 (2026-11-06): preset collections, towers and walls (PRs #3 + #4)
 
 - **Castle towers and walls** come from PR #4 (`core/small/Fortification`, `TowerInterior`); see

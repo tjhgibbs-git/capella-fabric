@@ -157,6 +157,12 @@ public final class Tower {
         }
     }
 
+    /** Distance from a spire's axis to a cell at (a, c) blocks from it, measured to the octagon through it. */
+    public static double octagon(double a, double c) {
+        double x = Math.abs(a), z = Math.abs(c);
+        return Math.max(Math.max(x, z), (x + z) * Math.sqrt(0.5));
+    }
+
     public static double stageCount(double height) {
         return Math.max(MIN_STAGES, Math.min(MAX_STAGES, Js.round(height / STAGE_HEIGHT)));
     }
@@ -304,10 +310,28 @@ public final class Tower {
                 double y0 = stageY.applyAsDouble(setOut ? n : n - 1);
                 double y1 = stageY.applyAsDouble(setOut ? n + 1 : n);
                 boolean belfry = n == stages - 1;
+                // A tower astride the nave has the great window in it, up to the roofs.
+                if (setOut && spec.innerFace == null && spec.roofClearY != null && y0 < spec.roofClearY) continue;
                 if (!setOut && !belfry && n < stages - 2) continue;
                 if (!(belfry && spec.belfryFaces != null ? spec.belfryFaces : spec.pierced).contains(face)) continue;
                 double clear = y1 - y0;
                 if (clear < 8) continue;
+                // Two tall lights a face rather than one squat one; one where only one will go.
+                double clearRun = hi - lo - 2 * cornerButtressReach(spec) - 1, post = (long) (hi - lo) % 2 == 0 ? 2 : 1;
+                double light = Math.min(4, Math.floor((clearRun - post) / 2));
+                if (light >= 2) {
+                    double foot = y0 + (belfry ? 3 : Math.max(3, Js.round(clear * 0.25))), head = y1 - 2;
+                    double leaf = (lo + hi - post) / 2 - light;
+                    for (int side = 0; side < 2; side++) {
+                        double at = leaf + side * (light + post);
+                        s.add(new AddOptions("aperture/" + spec.id + "-" + face.id() + "-" + (belfry ? "belfry" : "stage-" + Js.str(n)) + "-" + (side + 1),
+                                ElementKind.APERTURE, MaterialRole.MASONRY_MAIN, LevelName.TOWER,
+                                Parts.archedOpening(along, at, at + light, bandFrom, bandTo, foot, head - light, head))
+                                .parent(shellId)
+                                .param("asymmetric", "one of a pair about the centre of the face"));
+                    }
+                    continue;
+                }
                 double width = belfry ? Math.max(3, Js.round((hi - lo) * 0.45)) : Math.max(2, Js.round((hi - lo) * 0.2));
                 // Same parity as the face, or the opening stands half a block off its centre.
                 if ((long) (hi - lo - width) % 2 != 0) width++;

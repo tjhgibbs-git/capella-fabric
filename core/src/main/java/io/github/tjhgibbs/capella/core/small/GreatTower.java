@@ -2,13 +2,16 @@ package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.detail.Detailer;
 import io.github.tjhgibbs.capella.core.detail.Kits;
+import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.kit.TowerCap;
+import io.github.tjhgibbs.capella.core.kit.WallStair;
 import io.github.tjhgibbs.capella.core.params.Params.Stone;
 import io.github.tjhgibbs.capella.core.raster.Normalize;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A great free-standing tower, cathedral-scale: the English west tower and the French belfry
@@ -36,6 +39,9 @@ public final class GreatTower {
 
     /** {min, max} side and height. */
     public static final int[][] RANGE = {{13, 31}, {40, 160}};
+
+    /** Blocks of the wall stair's tread. */
+    private static final int STAIR = 2;
 
     private final Spec spec;
     private final Style st;
@@ -65,7 +71,7 @@ public final class GreatTower {
         Volume v = g.m.toVolume(turns);
         List<Detailer.Course> courses = new ArrayList<>();
         for (int i = 0; i < g.lines.size() - 1; i++) courses.add(new Detailer.Course(g.lines.get(i), false));
-        v = Detailer.detail(v, turns, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.ALL);
+        v = Detailer.detail(v, turns, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.GRAND);
         Normalize.normalizeVolume(v);
         return v;
     }
@@ -154,6 +160,7 @@ public final class GreatTower {
                 lo = hi;
             }
         }
+        inside(ht);
         bells(belfryLo, ht);
         switch (spec.cap() == null ? TowerCap.FLAT : spec.cap()) {
             case SPIRE -> {
@@ -196,16 +203,138 @@ public final class GreatTower {
                     if (shell) wall(x, y, z);
                 }
                 if (!shell) {
-                    // Timber floors at the stage lines, the belfry's on a stone vault course.
-                    for (int i = 0; i < lines.size() - 1; i++) m.set(x, lines.get(i), z, st.timber);
                     m.set(x, ht - 1, z, st.roof.block(seed, x, ht - 1, z, 0));
                     m.set(x, -1, z, st.floorField.block(seed, x, -1, z, 0));
                 }
             }
         }
-        // A ladder up the north inner wall, through the floors.
-        int lx = x0 + t + 1, lz = -(h - t);
-        for (int y = 0; y < ht - 1; y++) m.set(lx, y, lz, "minecraft:ladder", "facing", "south");
+    }
+
+    // ---- inside -------------------------------------------------------------------------------
+
+    /** Standing heights: the ground, every stage line, floors about eight apart between, and a flat roof. */
+    private List<Integer> levels(int ht) {
+        List<Integer> fixed = new ArrayList<>(List.of(0));
+        for (int i = 0; i < lines.size() - 1; i++) fixed.add(lines.get(i) + 1);
+        List<Integer> out = new ArrayList<>();
+        for (int i = 0; i + 1 < fixed.size(); i++) {
+            int from = fixed.get(i), rise = fixed.get(i + 1) - from, parts = Math.max(1, (int) Math.round(rise / 8.0));
+            for (int n = 0; n < parts; n++) out.add(from + rise * n / parts);
+        }
+        out.add(fixed.getLast());
+        if (spec.cap() == null || spec.cap() == TowerCap.FLAT) out.add(ht);
+        return out;
+    }
+
+    /**
+     * One broad stair round the walls from the door to the bells, and out on a flat roof. Whole
+     * floors, each with something to move round, take turns with galleries about an open middle.
+     */
+    private void inside(int ht) {
+        List<Integer> levels = levels(ht);
+        int belfry = lines.get(lines.size() - 2) + 1;
+        int lo = x0 + t, hi = x1 - t + 1, zlo = -h + t, zhi = h - t + 1, across = hi - lo;
+        for (int n = 1; n < levels.size(); n++) {
+            int y = levels.get(n);
+            if (y < ht) deck(lo, hi, zlo, zhi, y, hollow(n, y, belfry, across));
+        }
+        WallStair stair = new WallStair(new Blocks(), lo, zlo, hi, zhi, STAIR, 1);
+        for (int n = 0; n + 1 < levels.size(); n++) {
+            int y = levels.get(n + 1);
+            boolean stone = n % 2 == 0;
+            Set<Long> open = stair.climb(levels.get(n), y, stone ? st.trim.stairs(seed, 0, y, 0, 0) : st.timberStairs,
+                    stone ? st.trim.block(seed, 0, y, 0, 0) : st.timber);
+            stair.guard(open, y, st.trim.wall(seed, 0, y, 0, 0));
+            stair.rest(2);
+        }
+        int cx = x0 + h;
+        for (int n = 0; n < levels.size(); n++) {
+            int y = levels.get(n);
+            if (y >= ht) continue;
+            if (y != belfry && !hollow(n, y, belfry, across)) cover(cx, y, (across - 1) / 2 - STAIR - 1, n == 0 ? 1 : Hash.hash(seed, "tower-room", n));
+            // Hung straight from the floor above, clear of the stair on both sides.
+            int above = (n + 1 < levels.size() ? levels.get(n + 1) : ht) - 2;
+            for (int s : new int[]{-1, 1}) {
+                int z = s * ((across - 1) / 2 - STAIR), at = m.air(cx, above, z) ? above : above - 1;
+                if (m.air(cx, at, z) && !m.air(cx, at + 1, z)) m.set(cx, at, z, "minecraft:lantern", "hanging", "true");
+            }
+        }
+    }
+
+    private static boolean hollow(int n, int y, int belfry, int across) {
+        return n % 2 == 1 && y != belfry && across - 2 * (STAIR + 2) >= 3;
+    }
+
+    private void deck(int lo, int hi, int zlo, int zhi, int y, boolean hollow) {
+        int in = STAIR + 1;
+        for (int x = lo; x < hi; x++) for (int z = zlo; z < zhi; z++) {
+            int ex = Math.min(x - lo, hi - 1 - x), ez = Math.min(z - zlo, zhi - 1 - z), edge = Math.min(ex, ez);
+            if (hollow && edge > in) continue;
+            m.set(x, y - 1, z, hollow ? st.timber : edge < STAIR ? st.floorBorder.block(seed, x, y, z, 0) : st.floorField.block(seed, x, y, z, 0));
+            if (hollow && edge == in) {
+                trimWall(x, y, z);
+                m.set(x, y - 2, z, st.timberLog, "axis", ex == in ? "z" : "x");
+            } else if (!hollow && Math.floorMod(x - x0 - h, 4) == 0) m.set(x, y - 2, z, st.timberLog, "axis", "z");
+        }
+    }
+
+    /** Things to move round, set out from the middle of the floor; none of them does anything. */
+    private void cover(int cx, int y, int r, double pick) {
+        if (r < 1) return;
+        if (pick < 0.34) {
+            // Seasoning timber in two stacks with a way between.
+            for (int s : new int[]{-1, 1}) for (int a = -r + 1; a <= r - 1; a++) {
+                m.set(cx + a, y, s * Math.min(2, r), st.timberLog, "axis", "x");
+                if (Math.abs(a) < r - 1) m.set(cx + a, y + 1, s * Math.min(2, r), st.timberLog, "axis", "x");
+            }
+        } else if (pick < 0.67) {
+            // Four posts under the floor above, low walls between two pairs of them.
+            int q = Math.min(2, r);
+            for (int sx : new int[]{-q, q}) {
+                for (int sz : new int[]{-q, q}) for (int k = 0; k < 10 && m.air(cx + sx, y + k, sz); k++) m.set(cx + sx, y + k, sz, st.timberLog, "axis", "y");
+                for (int z = -q + 1; z < q; z++) trimWall(cx + sx, y, z);
+            }
+        } else {
+            // A stone plinth, whatever stood on it long gone.
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                if (a == 0 && b == 0) trim(cx, y, 0);
+                else if (a == 0 || b == 0) trimStairs(cx + a, y, b, Mason.dir(-a, -b), false);
+                else m.slab(cx + a, y, b, st.trim.slab(seed, cx + a, y, b, 0), false);
+            }
+            m.set(cx, y + 1, 0, "minecraft:candle", "candles", "3", "lit", "true");
+        }
+    }
+
+    private final class Blocks implements WallStair.Blocks {
+        @Override
+        public void put(int x, int y, int z, String name, String... props) {
+            m.set(x, y, z, name, props);
+        }
+
+        @Override
+        public void putIfAir(int x, int y, int z, String name, String... props) {
+            m.setIfAir(x, y, z, name, props);
+        }
+
+        @Override
+        public void stairs(int x, int y, int z, String name, String facing, boolean top) {
+            m.stairs(x, y, z, name, facing, top);
+        }
+
+        @Override
+        public void clear(int x, int y, int z) {
+            m.clear(x, y, z);
+        }
+
+        @Override
+        public boolean air(int x, int y, int z) {
+            return m.air(x, y, z);
+        }
+
+        @Override
+        public boolean solid(int x, int y, int z) {
+            return !m.air(x, y, z);
+        }
     }
 
     // ---- buttresses ---------------------------------------------------------------------------
@@ -374,10 +503,10 @@ public final class GreatTower {
     private void bells(int lo, int ht) {
         int count = w >= 21 ? 3 : w >= 15 ? 2 : 1;
         int beamY = lo + Math.max(5, (ht - lo) / 2);
-        int inner0 = x0 + t, inner1 = x1 - t;
+        int inner0 = x0 + t + STAIR, inner1 = x1 - t - STAIR; // a frame of its own, inside the stair
         for (int x = inner0; x <= inner1; x++) m.set(x, beamY, 0, st.timberLog, "axis", "x");
         for (int i = 0; i < count; i++) {
-            int bx = inner0 + (inner1 - inner0) * (i + 1) / (count + 1);
+            int bx = x0 + h + (2 * i - count + 1) * Math.max(1, (inner1 - inner0) / (count + 1) / 2);
             m.set(bx, beamY - 1, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
         }
         // The frame's posts.

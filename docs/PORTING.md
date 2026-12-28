@@ -112,3 +112,8 @@ that leaves parapets in the walk and buttress blocks in the arch. GatehouseTest 
 passage, abutment collars, supported deck and tower ladders over all style combinations and
 small/extreme dimensions. WallJoinReviewDump and GatehouseReviewDump render the actual finished
 blocks as close elevations, half-sections and horizontal layers.
+
+Cathedral towers, openings and buttresses are now set out from the axis and mirrored after the
+detailer, which the TS generator does not do. Facade, CathedralRooms, NaveTiers and Symmetry are
+Fabric-only passes over the finished volume. They work in plan coordinates through PlanBrush, so
+no element in the tree describes them. NaveTiers carves its cave_air last: Volume counts it solid.

@@ -21,7 +21,8 @@ class ArchitectureTest {
                 BlockVolume v = BuildingGenerator.generate(p).volume();
                 Set<Integer> floors = new HashSet<>();
                 v.forEachBlock((x,y,z,s) -> {
-                    if (x == v.originX + width / 2 && z == v.originZ && s.endsWith("_planks")) floors.add(y);
+                    // Just inside the wall stair, where whole floors and open galleries both have boards or flags.
+                    if (x == v.originX + (width >= 19 ? 3 : 2) + 2 && z == v.originZ && y + 1 < v.height && v.get(x, y + 1, z).endsWith(":air")) floors.add(y);
                 });
                 assertTrue(floors.size() > previous, width + " wide, " + height + " high: " + floors);
                 assertTrue(v.height >= height, "requested wall height is honoured");

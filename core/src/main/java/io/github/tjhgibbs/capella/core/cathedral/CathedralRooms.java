@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.cathedral;
 
+import io.github.tjhgibbs.capella.core.kit.WallStair;
 import io.github.tjhgibbs.capella.core.detail.Detailer;
 import io.github.tjhgibbs.capella.core.geom.Dir;
 import io.github.tjhgibbs.capella.core.hash.Hash;
