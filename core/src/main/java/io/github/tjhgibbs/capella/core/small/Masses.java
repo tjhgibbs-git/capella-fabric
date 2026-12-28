@@ -34,7 +34,7 @@ public final class Masses {
         this.p = p;
         seed = p.seed();
         m = new Mason(seed);
-        s = Style.of(p.get(Params.STONE));
+        s = Style.of(p.get(Params.STONE)).withRoof(p.get(Params.ROOFING));
         furnish = p.bool(Params.FURNISHINGS);
     }
 

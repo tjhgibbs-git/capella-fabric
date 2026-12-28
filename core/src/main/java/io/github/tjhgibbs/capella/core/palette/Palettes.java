@@ -416,10 +416,53 @@ public final class Palettes {
         return new Palette("frost", "Frost", r);
     }
 
+    private static Palette chalk() {
+        Map<MaterialRole, RoleEntry> r = new EnumMap<>(MaterialRole.class);
+        r.put(MaterialRole.MASONRY_MAIN, new RoleEntry(List.of(polishedCalciteBrick, calcite), List.of(calcite, polishedCalciteBrick)));
+        r.put(MaterialRole.MASONRY_TRIM, new RoleEntry(List.of(polishedCalcite), List.of(polishedCalcite, calcite)));
+        r.put(MaterialRole.MASONRY_FINE, new RoleEntry(List.of(polishedCalcite, calcite), List.of(calcite)));
+        r.put(MaterialRole.RIB, new RoleEntry(List.of(polishedCalcite, calcitePillar), List.of(calcite)));
+        r.put(MaterialRole.TRACERY, new RoleEntry(List.of(polishedCalcite), List.of(calcite)));
+        r.put(MaterialRole.FLOOR, new RoleEntry(List.of(polishedAndesite, polishedCalcite), List.of(andesite, calcite)));
+        r.put(MaterialRole.FLOOR_WORN, new RoleEntry(List.of(calcite, andesite, gravel)));
+        r.put(MaterialRole.ROOF, new RoleEntry(List.of(deepslateTile), List.of(crackedDeepslateTile)));
+        r.put(MaterialRole.TIMBER, new RoleEntry(List.of(spruce, spruceLog), List.of(spruce, strippedSpruceLog)));
+        r.put(MaterialRole.GLASS_A, mosaic("blue", 4, "light_blue", 3, "purple", 2, "white", 1));
+        r.put(MaterialRole.GLASS_B, mosaic("blue", 4, "purple", 3, "magenta", 1, "light_blue", 1));
+        r.put(MaterialRole.GLASS_C, glass("light_blue"));
+        r.put(MaterialRole.GLASS_D, glass("cyan"));
+        r.put(MaterialRole.GLASS_E, glass("white"));
+        r.put(MaterialRole.RUBBLE_STONE, new RoleEntry(List.of(calcite, andesite, gravel)));
+        r.put(MaterialRole.RUBBLE_TIMBER, new RoleEntry(List.of(spruceLog, spruce)));
+        r.put(MaterialRole.RUBBLE_TILE, new RoleEntry(List.of(deepslateTile, crackedDeepslateTile)));
+        r.put(MaterialRole.SOIL, new RoleEntry(List.of(coarseDirt, podzol)));
+        r.put(MaterialRole.SUBSOIL, new RoleEntry(List.of(coarseDirt, gravel, calcite), List.of(gravel, coarseDirt)));
+        r.put(MaterialRole.TURF, new RoleEntry(List.of(moss, coarseDirt)));
+        r.put(MaterialRole.ROCK, new RoleEntry(List.of(stone, calcite), List.of(calcite, gravel)));
+        r.put(MaterialRole.SAND, new RoleEntry(List.of(gravel, coarseDirt)));
+        r.put(MaterialRole.PLANT_IVY, new RoleEntry(List.of(glowLichen)));
+        r.put(MaterialRole.PLANT_GROUND, new RoleEntry(List.of(fern, deadBush)));
+        r.put(MaterialRole.PLANT_MOSS, new RoleEntry(List.of(moss)));
+        r.put(MaterialRole.PLANT_CANOPY, new RoleEntry(List.of(spruceLeaves, birchLeaves)));
+        r.put(MaterialRole.PLANT_TRUNK, new RoleEntry(List.of(spruceLog, birchLog)));
+        r.put(MaterialRole.PLANT_TRUNK_DEAD, new RoleEntry(List.of(strippedSpruceLog)));
+        r.put(MaterialRole.PLANT_FLOATING, new RoleEntry(List.of(lilyPad)));
+        r.put(MaterialRole.PLANT_REED, new RoleEntry(List.of(sugarCane)));
+        r.put(MaterialRole.PLANT_ALGAE, new RoleEntry(List.of(seagrass)));
+        r.put(MaterialRole.CLUTTER_CRATE, new RoleEntry(List.of(craftingTable, cartographyTable, bookshelf), List.of(composter, craftingTable)));
+        r.put(MaterialRole.CLUTTER_FURNITURE, new RoleEntry(List.of(spruce, birch), List.of(spruce)));
+        hardware(r);
+        r.put(MaterialRole.LIGHT, new RoleEntry(List.of(lantern)));
+        r.put(MaterialRole.DEBRIS_ROOF, new RoleEntry(List.of(deepslateTile)));
+        r.put(MaterialRole.DEBRIS_STONE, new RoleEntry(List.of(calcite, andesite)));
+        r.put(MaterialRole.DEBRIS_ORGANIC, new RoleEntry(List.of(spruce, birch)));
+        return new Palette("chalk", "Chalk", r);
+    }
+
     private static final Map<String, Palette> BY_ID = new LinkedHashMap<>();
 
     static {
-        for (Palette p : List.of(limestone(), deepslate(), sandstone(), blackstone(), vernacular(), frost())) BY_ID.put(p.id, p);
+        for (Palette p : List.of(limestone(), deepslate(), sandstone(), blackstone(), vernacular(), frost(), chalk())) BY_ID.put(p.id, p);
     }
 
     /** Every shipped palette, in Capella's order. */

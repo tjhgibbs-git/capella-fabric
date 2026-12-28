@@ -283,6 +283,23 @@ public final class Style {
                     glass("glass", "gray", 3, "red", 2, "black", 1, "orange", 1),
                     glass("glass-rich", "red", 4, "orange", 2, "yellow", 1, "purple", 2),
                     "dark_oak", "crimson", "minecraft:polished_blackstone_button", "minecraft:red_carpet");
+            case CHALK -> new Style(
+                    new Mix("wall", s("calcite", "calcite_stairs", "calcite_slab", "calcite_wall"), 12,
+                            s("polished_calcite_bricks", "polished_calcite_brick_stairs", "polished_calcite_brick_slab", "polished_calcite_brick_wall"), 80,
+                            s("diorite", "diorite_stairs", "diorite_slab", "diorite_wall"), 8),
+                    new Mix("trim", s("polished_calcite", "polished_calcite_stairs", "polished_calcite_slab", "polished_calcite_wall"), 1),
+                    new Mix("plinth", s("stone_bricks", "stone_brick_stairs", "stone_brick_slab", "stone_brick_wall"), 5,
+                            s("andesite", "andesite_stairs", "andesite_slab", "andesite_wall"), 5),
+                    new Mix("roof", s("deepslate_tiles", "deepslate_tile_stairs", "deepslate_tile_slab", "deepslate_tile_wall"), 9,
+                            s("deepslate_bricks", "deepslate_brick_stairs", "deepslate_brick_slab", "deepslate_brick_wall"), 1),
+                    new Mix("ridge", s("deepslate_bricks", "deepslate_brick_stairs", "deepslate_brick_slab", "deepslate_brick_wall"), 1),
+                    new Mix("floor", b("polished_andesite"), 1),
+                    new Mix("floor-accent", b("polished_calcite"), 1),
+                    new Mix("floor-border", b("stone_bricks"), 1),
+                    new Mix("sanctuary", b("polished_diorite"), 1),
+                    glass("glass", "blue", 3, "light_blue", 3, "clear", 2, "purple", 1),
+                    glass("glass-rich", "blue", 5, "purple", 3, "light_blue", 2, "magenta", 1, "white", 1),
+                    "dark_oak", "spruce", "minecraft:dark_oak_button", "minecraft:red_carpet");
             case FROST -> new Style(
                     new Mix("wall", s("snow_bricks", "snow_brick_stairs", "snow_brick_slab", "snow_brick_wall"), 12,
                             s("calcite", "calcite_stairs", "calcite_slab", "calcite_wall"), 16,

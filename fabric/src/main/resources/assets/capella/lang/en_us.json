@@ -611,5 +611,6 @@
   "capella.preset.fourcross": "Four-cross minster",
   "capella.preset.fourcross.desc": "Two naves and two transepts round one court, with a tower at every crossing.",
   "capella.preset.minstergrid": "Hillside minster",
-  "capella.preset.minstergrid.desc": "Four naves across four transepts, sixteen towers rising to the middle. Draped, it climbs whatever it is set on."
+  "capella.preset.minstergrid.desc": "Four naves across four transepts, sixteen towers rising to the middle. Draped, it climbs whatever it is set on.",
+  "capella.value.stone.chalk": "Chalk (pale stone)"
 }

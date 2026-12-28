@@ -41,10 +41,35 @@ public final class Finish {
         return changed;
     }
 
+    /** For each column, the level its roof starts from; out of reach where what is on top is not part of a broad surface of roofing. */
+    private static int[] fields(Volume v, byte[] kind) {
+        int w = v.sizeX, l = v.sizeZ;
+        int[] top = new int[w * l], out = new int[w * l];
+        java.util.Arrays.fill(top, Integer.MIN_VALUE);
+        java.util.Arrays.fill(out, Integer.MAX_VALUE);
+        for (int z = 0; z < l; z++) for (int x = 0; x < w; x++) for (int y = v.minY + v.sizeY - 1; y >= v.minY; y--) {
+            int id = v.idAt(v.minX + x, y, v.minZ + z);
+            if (id == 0) continue;
+            if (id < kind.length && (kind[id] == 1 || kind[id] == 3)) top[z * w + x] = y;
+            break;
+        }
+        for (int z = 0; z < l; z++) for (int x = 0; x < w; x++) {
+            int at = top[z * w + x], n = 0;
+            if (at == Integer.MIN_VALUE) continue;
+            for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) {
+                int nx = x + dx, nz = z + dz;
+                if (nx >= 0 && nz >= 0 && nx < w && nz < l && top[nz * w + nx] != Integer.MIN_VALUE && Math.abs(top[nz * w + nx] - at) <= 7) n++;
+            }
+            if (n >= 14) out[z * w + x] = at - 3;
+        }
+        return out;
+    }
+
     /** Lays another covering wherever the stone's own roofing is, unless its walls are built of the same thing. */
     private static boolean roofs(Volume v, BuildingParams p) {
         Style.Mix[] to = Style.roofing(p.get(Params.ROOFING));
-        if (to == null) return false;
+        // Parts are roofed in it to begin with.
+        if (to == null || p.get(Params.TYPE).group == Params.Group.PARTS) return false;
         Style s = Style.of(p.get(Params.STONE));
         Set<String> roof = Style.names(s.roof), ridge = Style.names(s.ridge), keep = Style.names(s.wall, s.trim, s.plinth, s.floorField, s.floorAccent);
         if (p.get(Params.TYPE).group == Params.Group.CATHEDRALS || p.get(Params.TYPE).group == Params.Group.ABBEYS) {
@@ -59,18 +84,21 @@ public final class Finish {
         boolean any = false;
         for (int id = 1; id < n; id++) {
             String name = v.stateOfId(id).name;
-            kind[id] = (byte) (keep.contains(name) ? 0 : roof.contains(name) ? 1 : ridge.contains(name) ? 2 : 0);
+            // The same block in walls and roof: told apart by whether it lies in a field of the same, under the sky.
+            kind[id] = (byte) (keep.contains(name) ? roof.contains(name) ? 3 : 0 : roof.contains(name) ? 1 : ridge.contains(name) ? 2 : 0);
             any |= kind[id] != 0;
         }
         if (!any) return false;
         Map<String, Integer> ids = new HashMap<>();
+        int[] sky = fields(v, kind);
         for (int y = v.minY; y < v.minY + v.sizeY; y++)
             for (int z = v.minZ; z < v.minZ + v.sizeZ; z++)
                 for (int x = v.minX; x < v.minX + v.sizeX; x++) {
                     int id = v.idAt(x, y, z);
                     if (id >= n || kind[id] == 0) continue;
+                    if (kind[id] == 3 && y < sky[(z - v.minZ) * v.sizeX + x - v.minX]) continue;
                     BlockState old = v.stateOfId(id);
-                    String name = to[kind[id] - 1].like(old.name, p.seed(), x, y, z);
+                    String name = to[kind[id] == 2 ? 1 : 0].like(old.name, p.seed(), x, y, z);
                     v.setId(x, y, z, ids.computeIfAbsent(name + id, k -> v.intern(new BlockState(name, old.props))), v.passAt(x, y, z));
                 }
         return true;
