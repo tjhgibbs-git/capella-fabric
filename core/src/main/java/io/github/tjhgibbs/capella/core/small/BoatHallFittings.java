@@ -163,6 +163,7 @@ final class BoatHallFittings {
             else b.plank(x + dx, y - 1, zc + o);
             if (rail) b.fence(x + dx, y, zc + o);
         }
+        for (int side : new int[]{-1, 1}) m.set(x + (side < 0 ? -1 : 3), y + 1, zc + side * (b.edge - 1), "minecraft:lantern", "hanging", "false");
         // Struts to the gallery posts keep so long a span honest.
         for (int side : new int[]{-1, 1}) for (int dx : new int[]{-1, 3}) {
             m.stairs(x + dx, y - 2, zc + side * (b.edge - 1), s.timberStairs, side < 0 ? "north" : "south", true);
@@ -280,12 +281,22 @@ final class BoatHallFittings {
             if ((k + (side > 0 ? 1 : 0)) % 2 == 0) continue;
             for (int t = 1; t + 1 < b.level.length; t++) {
                 int x = b.line(k) + b.bay / 2, z = zc + side * (b.edge + 1), y = b.level[t] - 1;
-                if (!m.air(x, y, z) && m.air(x, y - 1, z)) m.set(x, y - 1, z, "minecraft:lantern", "hanging", "true");
+                b.lantern(x, y - 1, z);
             }
         }
         for (int k = 1; k < b.bays; k += 3) for (int side : new int[]{-1, 1}) {
             int x = b.line(k), z = zc + side * Math.max(1, b.hw / 2);
-            if (m.air(x, b.base - 2, z) && !m.air(x, b.base - 1, z) && b.h >= 12) b.hang(x, b.base - 1, z, 2);
+            if (m.air(x, b.base - 2, z) && Yard.carries(m, x, b.base - 1, z) && b.h >= 12) b.hang(x, b.base - 1, z, 2);
+        }
+        // The ways are lit where one has to find them: at the foot of every flight, inside both doors, and by the gate.
+        for (int t = 1; t + 1 < b.level.length; t++) for (int side : new int[]{-1, 1}) {
+            boolean landward = (t % 2 == 1) == (side < 0);
+            int y = b.level[t] - 2;
+            b.lantern(landward ? b.a + 3 : b.b - 2, y, zc + side * (b.wallLane - b.flightWidth));
+            if (t == 1) {
+                b.lantern(b.a + 2, y, zc + side * Math.max(1, b.c - 1));
+                b.lantern(b.b - 2, y, zc + side * (b.edge + 1));
+            }
         }
     }
 

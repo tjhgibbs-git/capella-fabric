@@ -215,6 +215,11 @@ final class Warehouse extends Yard {
         return x >= well0 - 3 && x <= well1 + 3;
     }
 
+    private boolean byCockStair(int x) {
+        if (cockLoft()) for (int[] f : cockStairs()) if (x >= Math.min(f[0], f[0] + 6 * f[1]) - 3 && x <= Math.max(f[0], f[0] + 6 * f[1]) + 3) return true;
+        return false;
+    }
+
     private void dormers() {
         if (hw < 6) return;
         for (int k = 1; k + 2 < bays.length; k += 2) {
@@ -226,7 +231,7 @@ final class Warehouse extends Yard {
         // A steep roof has a second row of lights, over the upper loft.
         if (hw >= 11) for (int k = 2; k + 2 < bays.length; k += 2) for (int side : new int[]{-1, 1}) {
             int x = (bays[k] + bays[k + 1]) / 2;
-            if (!byWell(x) && !(turret && side < 0 && x < a + 10)) dormer(x, side, -hw + 6, hw - 6, eaves + 6);
+            if (!byWell(x) && !byCockStair(x) && !(turret && side < 0 && x < a + 10)) dormer(x, side, -hw + 6, hw - 6, eaves + 6);
         }
     }
 
@@ -312,9 +317,10 @@ final class Warehouse extends Yard {
         if (hw >= 7) f.rose(0, eaves + 5, 1, 0, 0, 0);
         else f.window(0, 0, eaves + 1, eaves + 2, 1, 0, 0, 0, "minecraft:glass_pane");
         f.set(-half - 1, q + 4, 1, "minecraft:lantern", "hanging", "true");
-        f.ledge(-half - 1, q + 5, 1, true);
+        // Whole blocks for corbels: a lantern will not hang from the underside of a stair.
+        f.trim(-half - 1, q + 5, 1);
         f.set(half + 1, q + 4, 1, "minecraft:lantern", "hanging", "true");
-        f.ledge(half + 1, q + 5, 1, true);
+        f.trim(half + 1, q + 5, 1);
     }
 
     /** Arcade on the quay, loading doors one over another, windows either side, and the hoist's hood in the gable. */
@@ -406,7 +412,8 @@ final class Warehouse extends Yard {
         int x0 = bays[k] + 1, x1 = bays[k + 1] - 1, o0 = row - 1, o1 = hw - 3;
         if (x1 - x0 < 2 || o1 - o0 < 2 || x1 > b - 3) return false;
         for (int x = x0 - 1; x <= x1 + 1; x++) for (int o = o0 - 1; o <= o1 + 1; o++) {
-            if (stairwell(x, side * o) || x >= well0 && x <= well1 && o <= wellHalf) return false;
+            // Clear of the well's rails too, or the lane between would be shut at both ends.
+            if (stairwell(x, side * o) || x >= well0 - 2 && x <= well1 + 2 && o <= wellHalf + 2) return false;
         }
         return true;
     }
@@ -568,9 +575,9 @@ final class Warehouse extends Yard {
         return bays[bays.length - 2];
     }
 
-    /** Whether there is a second loft: the roof must be broad enough, and a stair must find room beside the well. */
+    /** Whether there is a second loft: the roof must be broad enough for a lane past the well, and a stair must find room beside the well. */
     private boolean cockLoft() {
-        return cockHalf() >= 2 && cockEnd() - cockStart() >= 12 && !cockStairs().isEmpty();
+        return cockHalf() >= wellHalf + 3 && cockEnd() - cockStart() >= 12 && !cockStairs().isEmpty();
     }
 
     /** Foot, direction and near side of each stair to the second loft: by the middle, or outside the well's rails. */
@@ -657,8 +664,7 @@ final class Warehouse extends Yard {
                 if ((k + i) % 2 == 0 && bays.length > 4) continue;
                 int x = (bays[k] + bays[k + 1]) / 2;
                 for (int z : row >= 4 ? new int[]{-row - 2, row + 2} : new int[]{0}) {
-                    if (stairwell(x, z) || m.air(x, top, z) || !m.air(x, top - 1, z)) continue;
-                    m.set(x, top - 1, z, "minecraft:lantern", "hanging", "true");
+                    if (!stairwell(x, z)) lantern(x, top - 1, z);
                 }
             }
         }
@@ -666,7 +672,7 @@ final class Warehouse extends Yard {
             int x = bays[k];
             boolean cock = cockLoft();
             int y = cock ? loft + 4 : loft + 2 + (hw + eaves - loft >= 7 ? 1 : 0), z = cock ? cockHalf() - 1 : 1;
-            if (m.air(x, y, z) && !m.air(x, y + 1, z)) m.set(x, y, z, "minecraft:lantern", "hanging", "true");
+            lantern(x, y, z);
         }
         if (loggia) for (int side : new int[]{-1, 1}) if (hw >= 7) hang(b - 2, level(1) - 1, side * 3, 0);
     }

@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.HullStage;
 
 /**
@@ -17,6 +18,8 @@ final class Stocks {
     /** World x of the stern, the way the bow points, the centreline and the height of the lowest strake. */
     private final int stern, dir, zc, base;
     private final boolean afloat;
+    /** The woods the finished ships are built of. */
+    private final ShipTimbers wood;
     /** World height of whatever hangs lowest over the hull. */
     int ceiling = Integer.MAX_VALUE;
 
@@ -30,6 +33,7 @@ final class Stocks {
         this.zc = zc;
         this.base = base;
         this.afloat = afloat;
+        wood = ShipTimbers.of(yard.p.get(Params.SHIP_TIMBER));
     }
 
     int x(int station) {
@@ -73,8 +77,30 @@ final class Stocks {
         set(st, k, z, yard.hullLog, "axis", axis);
     }
 
+    /** Keel, posts, wales and rails: the second wood, that the lines of the hull are read by. */
+    private void spine(int st, int k, int z, String axis) {
+        set(st, k, z, wood.wale(), "axis", axis);
+    }
+
     private void plank(int st, int k, int z) {
-        set(st, k, z, yard.hull);
+        set(st, k, z, wood.deck());
+    }
+
+    /** Side planking as the ships have it. On the slip the tar has only been brought part of the way forward. */
+    private String strakeOf(int st, int k) {
+        int y = k - lines.draught;
+        if (y >= 0 || afloat || st < lines.length * 0.55 + yard.chance("tar", k, 0, 0) * lines.length * 0.12) return ShipHull.plank(lines, wood, st, y);
+        return Math.floorMod(y, 3) == 1 ? wood.strake() : wood.planks();
+    }
+
+    private void side(int st, int k, int z) {
+        String block = strakeOf(st, k);
+        if (block.endsWith("_log")) set(st, k, z, block, "axis", "x");
+        else set(st, k, z, block);
+    }
+
+    private boolean isWale(int st, int k) {
+        return k >= lines.draught && ShipHull.plank(lines, wood, st, k - lines.draught).equals(wood.wale());
     }
 
     private boolean rib(int st) {
@@ -91,9 +117,10 @@ final class Stocks {
         boolean planked = stage == HullStage.PLANKED;
         for (int st = 0; st < lines.length; st++) for (int k = 0; k < weather(st); k++) for (int z = -half(st, k); z <= half(st, k); z++) {
             if (!skin(st, k, z) || z == 0 && lowest(st) == k) continue;
-            boolean wale = Math.abs(z) == half(st, k) && (k == weather(st) - 1 || depth >= 8 && k == depth - 5);
-            if (wale) timber(st, k, z, "x");
-            else if (planked ? !gap(st, k, z) : k < strake(st, z)) plank(st, k, z);
+            // Wales go on before the planks between them, and hold a skeleton hull together.
+            boolean wale = Math.abs(z) == half(st, k) && (k == weather(st) - 1 || isWale(st, k) && depth >= 8);
+            if (wale) spine(st, k, z, "x");
+            else if (planked ? !gap(st, k, z) : k < strake(st, z)) side(st, k, z);
             else if (rib(st)) timber(st, k, z, half(st, k) - Math.abs(z) > 1 ? "z" : "y");
         }
         // Ribs show on the inside of a planked hull as well.
@@ -104,10 +131,17 @@ final class Stocks {
         for (int k : lower()) deck(k, planked);
         weatherDeck(planked);
         hold();
-        if (planked) bulwarks();
-        else timberheads();
+        if (planked) {
+            bulwarks();
+            fair();
+        } else timberheads();
         ladders();
-        if (!afloat && lines.beam >= 9 && lines.length >= 36 && base + castleDeck() + 3 <= ceiling) castle(planked);
+        ends();
+        if (!afloat && lines.beam >= 9 && lines.length >= 36 && base + castleDeck() + 3 <= ceiling) {
+            if (planked) castle();
+            else sternFrames();
+        }
+        lamps();
     }
 
     /** Ribs run up past the deck, cut to no common length yet. */
@@ -128,8 +162,45 @@ final class Stocks {
         return weather(0) + 4;
     }
 
-    /** The sterncastle in frame: a cabin with open sides, and the highest deck of the yard on its beams. */
-    private void castle(boolean planked) {
+    /**
+     * The sterncastle before any of it is boarded: the ribs of the quarters carried on up past the deck, higher and
+     * leaning further aft towards the stern, a ribband along their heads and beams across the transom.
+     */
+    private void sternFrames() {
+        int high = castleDeck() - weather(0) + 1;
+        int[] before = null;
+        for (int st = castleLength() / RIB * RIB; st >= 0; st -= RIB) {
+            int foot = weather(st), half = half(st, foot - 1), top = Math.max(2, high - st / RIB), lean = 0;
+            if (half < 1) continue;
+            for (int i = 0; i < top; i++) {
+                int over = st == 0 ? (i + 1) / 2 : st == RIB ? i / 3 : 0;
+                boolean cross = st == 0 && (i == top - 1 || i == top / 2);
+                for (int z = -half; z <= half; z++) {
+                    boolean post = Math.abs(z) == half || st == 0 && half >= 5 && Math.abs(z) == half / 2;
+                    if (post) timber(st - over, foot + i, z, "y");
+                    else if (cross) spine(st - over, foot + i, z, "z");
+                    // Where it leans it is scarfed, never joined by a corner only.
+                    if (post && over > lean) timber(st - over, foot + i - 1, z, "y");
+                }
+                lean = over;
+            }
+            int[] head = {st - lean, foot + top - 1, half};
+            if (before != null) ribband(head, before);
+            before = head;
+        }
+    }
+
+    /** A batten from the head of one frame to the next, level until it drops to the lower one. */
+    private void ribband(int[] a, int[] b) {
+        for (int st = a[0] + 1; st < b[0]; st++) for (int side : new int[]{-1, 1}) {
+            int half = st + 1 == b[0] ? b[2] : a[2];
+            spine(st, a[1], side * half, "x");
+            if (st + 1 == b[0]) for (int k = b[1]; k < a[1]; k++) spine(st, k, side * half, "y");
+        }
+    }
+
+    /** The sterncastle of a planked hull: a cabin with its boards still going on, and the highest deck of the yard. */
+    private void castle() {
         int end = castleLength(), top = castleDeck();
         for (int st = 0; st <= end; st++) {
             int half = half(st, weather(st) - 1);
@@ -137,12 +208,13 @@ final class Stocks {
             for (int z = -half; z <= half; z++) {
                 boolean side = Math.abs(z) == half, back = st == 0;
                 if (frame && (side || back && z % 2 == 0)) for (int k = weather(st); k < top - 1; k++) timber(st, k, z, "y");
-                else if (planked && (side || back)) plank(st, weather(st), z);
-                if (side) timber(st, top - 1, z, "x");
-                else if (planked || Math.abs(z) <= 1 || st % 4 < 2 && z > 0) plank(st, top - 1, z);
-                else if (frame) timber(st, top - 1, z, "z");
+                else if (side || back) set(st, weather(st), z, wood.planks());
+                // Boards above the windows, but not everywhere yet.
+                if ((side || back) && !frame && top - 2 > weather(st) + 1 && yard.chance("cabin", st / RIB, z < 0 ? 0 : 1, 0) < 0.6) set(st, top - 2, z, wood.planks());
+                if (side || back) spine(st, top - 1, z, back && !side ? "z" : "x");
+                else plank(st, top - 1, z);
                 // A rail aft and at the sides; the break of the deck is open between the two stairs.
-                if (side || back || st == end && Math.abs(z) < half - 3) set(st, top, z, yard.hull.replace("_planks", "_fence"));
+                if (side || back || st == end && Math.abs(z) < half - 3) set(st, top, z, wood.frameFence());
             }
         }
         for (int side : new int[]{-1, 1}) {
@@ -167,12 +239,33 @@ final class Stocks {
         return (int) Math.round(depth * 0.3 + yard.chance("strake", st / 5, z < 0 ? 0 : 1, 0) * 2);
     }
 
-    /** The patch of a planked side still open, between the ribs, above the turn of the bilge. */
+    /**
+     * Where the planking is still off and the ribs show: a way in low down on each side, and runs of the upper strakes,
+     * which go on last, between one wale and the next.
+     */
     private boolean gap(int st, int k, int z) {
-        if (afloat || Math.abs(z) < half(st, k)) return false;
+        if (afloat || Math.abs(z) < half(st, k) || rib(st)) return false;
         double t = st / (lines.length - 1.0);
         boolean near = z < 0 ? t > 0.36 && t < 0.52 : t > 0.6 && t < 0.72;
-        return near && k > depth * 0.42 && k < depth - 1 && !rib(st);
+        if (near && k > depth * 0.42 && k < depth - 1) return true;
+        if (k < lines.draught + 1 || t < 0.2 || t > 0.9 || half(st, k - 1) < half(st, k) - 1) return false;
+        int band = 0;
+        for (int i = k + 1; i < weather(st); i++) if (isWale(st, i)) band++;
+        double done = yard.chance("strakes", st / (2 * RIB), band, z < 0 ? 0 : 1);
+        return band == 1 ? done < 0.62 : band == 2 && done < 0.25;
+    }
+
+    /** Stairs under each strake that stands out over the one below, as on the finished ships. */
+    private void fair() {
+        for (int st = -1; st <= lines.length; st++) for (int k = 0; k + 1 < weather(st); k++) for (int z = -half(st, k + 1); z <= half(st, k + 1); z++) {
+            if (inside(st, k, z) || !m.air(x(st), base + k, zc + z) || m.air(x(st), base + k + 1, zc + z)) continue;
+            int in = -Integer.signum(z);
+            String to = in != 0 && inside(st, k, z + in) ? Mason.dir(0, in) : inside(st - 1, k, z) ? Mason.dir(-dir, 0) : inside(st + 1, k, z) ? Mason.dir(dir, 0) : null;
+            if (to == null) continue;
+            String at = strakeOf(st, k);
+            String stairs = at.equals(wood.wale()) ? wood.frameStairs() : !at.equals(wood.bottom) ? wood.hullStairs() : at.contains("spruce") ? "minecraft:spruce_stairs" : "minecraft:dark_oak_stairs";
+            m.stairs(x(st), base + k, zc + z, stairs, to, true);
+        }
     }
 
     private int lowest(int st) {
@@ -185,19 +278,19 @@ final class Stocks {
         for (int st = 0; st < n; st++) {
             int low = lowest(st);
             if (low < 0) continue;
-            timber(st, low, 0, "x");
+            spine(st, low, 0, "x");
             // Where the keel lifts to the posts it goes up in solid deadwood, never by a corner.
             for (int o : new int[]{st - 1, st + 1}) {
                 int other = o < 0 || o >= n ? low : lowest(o);
-                for (int k = low + 1; k < other; k++) timber(st, k, 0, "y");
+                for (int k = low + 1; k < other; k++) spine(st, k, 0, "y");
             }
         }
-        for (int k = lowest(n - 1); k <= weather(n - 1) + 3; k++) timber(n - 1, k, 0, "y");
-        for (int k = lowest(0); k <= weather(0); k++) timber(0, k, 0, "y");
+        for (int k = lowest(n - 1); k <= weather(n - 1) + 3; k++) spine(n - 1, k, 0, "y");
+        for (int k = lowest(0); k <= weather(0); k++) spine(0, k, 0, "y");
         // The transom's own frame gives the stern its shape from the first.
         int top = weather(0) - 1;
-        for (int z = -half(0, top); z <= half(0, top); z++) timber(0, top, z, "z");
-        for (int k = lowest(0) + 1; k < top; k++) for (int z : new int[]{-half(0, k), half(0, k)}) if (half(0, k) > 0) timber(0, k, z, "y");
+        for (int z = -half(0, top); z <= half(0, top); z++) spine(0, top, z, "z");
+        for (int k = lowest(0) + 1; k < top; k++) for (int z : new int[]{-half(0, k), half(0, k)}) if (half(0, k) > 0) spine(0, k, z, "y");
     }
 
     /** Midship floors and one whole frame set up amidships to fair the others from. */
@@ -247,7 +340,7 @@ final class Stocks {
             int k = weather(st) - 1, half = half(st, k);
             for (int z = -half; z <= half; z++) {
                 if (Math.abs(z) == half) {
-                    timber(st, k, z, "x");
+                    spine(st, k, z, "x");
                     continue;
                 }
                 // The waist of a planked ship is still open to the beams.
@@ -263,7 +356,7 @@ final class Stocks {
             String up = (a < b) == (dir > 0) ? "east" : "west";
             for (int z = -half(low, k) + 1; z < half(low, k); z++) {
                 if (m.air(x(low), base + k - 1, zc + z)) continue;
-                set(low, k, z, yard.hullStairs, "facing", up, "half", "bottom");
+                set(low, k, z, wood.deckStairs(), "facing", up, "half", "bottom");
             }
         }
     }
@@ -272,6 +365,28 @@ final class Stocks {
     private void hold() {
         int f = holdFloor();
         for (int st = 1; st < lines.length - 1; st++) for (int z = -half(st, f - 1); z <= half(st, f - 1); z++) if (!skin(st, f - 1, z)) plank(st, f - 1, z);
+    }
+
+    /** The bottom rises towards stem and stern; steps on it make the ends of the hold a way up and not a wall. */
+    private void ends() {
+        int mid = lines.length / 2;
+        for (int k = holdFloor(); k < depth - 1; k++) for (int st = 2; st < lines.length - 2; st++) {
+            int out = st < mid ? -1 : 1;
+            for (int z = -half(st, k) + 1; z < half(st, k); z++) {
+                if (!clear(st, k, z) || !clear(st + out, k + 1, z) || m.air(x(st), base + k - 1, zc + z) || m.air(x(st + out), base + k, zc + z)) continue;
+                if (stepped(st, k - 1, z) || stepped(st + out, k, z)) continue;
+                m.stairs(x(st), base + k, zc + z, wood.deckStairs(), Mason.dir(out * dir, 0), false);
+            }
+        }
+    }
+
+    private boolean clear(int st, int k, int z) {
+        for (int i = 0; i < 2; i++) if (!m.air(x(st), base + k + i, zc + z)) return false;
+        return inside(st, k, z);
+    }
+
+    private boolean stepped(int st, int k, int z) {
+        return m.get(x(st), base + k, zc + z).name.endsWith("_stairs");
     }
 
     int holdFloor() {
@@ -288,10 +403,20 @@ final class Stocks {
                 if (!edge || !m.air(x(st), base + k, zc + z)) continue;
                 if (rib(st)) {
                     timber(st, k, z, "y");
-                    if (half >= 4) set(st, k + 1, z, yard.hullSlab, "type", "bottom");
-                } else plank(st, k, z);
+                    if (half >= 4) set(st, k + 1, z, wood.frameSlab(), "type", "bottom");
+                } else side(st, k, z);
             }
         }
+    }
+
+    /** The station nearest to the one wanted from which a companion stair can go up, or -1. */
+    private int foot(int wanted, int way, int rise, int k, int off, boolean last) {
+        for (int i = 0; i < lines.length / 2; i++) {
+            int st = wanted + (i % 2 == 0 ? i / 2 : -i / 2 - 1), top = st + way * rise;
+            if (st < 2 || st > lines.length - 3 || top < 2 || top > lines.length - 3 || half(st, k) <= off) continue;
+            if (!last || lines.sheer(top) == 0 && lines.sheer(top + way) == 0) return st;
+        }
+        return -1;
     }
 
     /** Companion stairs from deck to deck, one on each side of the middle so that a chase can go round. */
@@ -307,12 +432,13 @@ final class Stocks {
             int first = (int) (n * (i % 2 == 0 ? 0.34 : 0.5));
             boolean up = i % 2 == 0;
             for (int turn = 0; turn < 2; turn++) {
-                int foot = turn == 0 ? first : n - 1 - first, way = (turn == 0) == up ? 1 : -1;
+                int way = (turn == 0) == up ? 1 : -1;
                 if (turn == 1 && n < 36) break;
-                int side = turn == 0 ? -1 : 1, top = foot + way * rise, width = lines.beam >= 11 ? 2 : 1;
+                int side = turn == 0 ? -1 : 1, width = lines.beam >= 11 ? 2 : 1;
                 int off = lines.beam >= 11 ? 2 : lines.beam >= 7 ? 1 : 0;
                 // The narrow lower hull has to have room for it, and the deck above has to be level where it lands.
-                if (half(foot, decks[i]) <= off || lines.sheer(top) != 0 && i + 2 == decks.length || top < 2 || top > n - 3) continue;
+                int foot = foot(turn == 0 ? first : n - 1 - first, way, rise, decks[i], off, i + 2 == decks.length), top = foot + way * rise;
+                if (foot < 0) continue;
                 width = Math.min(width, half(foot, decks[i]) - off);
                 int z0 = side < 0 ? -off - width + 1 : off;
                 String d = way * dir > 0 ? "east" : "west";
@@ -324,6 +450,27 @@ final class Stocks {
                 }
             }
         }
+    }
+
+    /** One lantern or two to a deck, under the beams of the one above; the ends are left dark. */
+    private void lamps() {
+        int[] lower = lower();
+        for (int i = 0; i <= lower.length; i++) {
+            int top = i < lower.length ? lower[i] : depth;
+            for (double t : lines.length >= 50 ? new double[]{0.28, 0.66} : new double[]{0.28}) for (int j = 0; j < 5; j++) {
+                int st = (int) (lines.length * t) + j, z = i % 2 == 0 ? 0 : 1, k = weather(st) > depth && top == depth ? weather(st) - 2 : top - 2;
+                if (!m.air(x(st), base + k - 1, zc + z) || !m.air(x(st), base + k, zc + z) || !Yard.carries(m, x(st), base + k + 1, zc + z)) continue;
+                yard.lantern(x(st), base + k, zc + z);
+                break;
+            }
+        }
+        if (yard.m.is(x(4), base + castleDeck() - 1, zc, wood.deck())) yard.lantern(x(4), base + castleDeck() - 2, zc);
+    }
+
+    /** Whether a companion stair comes up through the deck here, and needs the hole over it. */
+    private boolean overStair(int x, int y, int z) {
+        for (int v = y - 2; v >= y - 4; v--) if (!m.air(x, v, z)) return m.get(x, v, z).name.endsWith("_stairs");
+        return false;
     }
 
     /**
@@ -339,7 +486,7 @@ final class Stocks {
             for (int o = from - 1; o >= 1; o--) {
                 boolean have = !m.air(x + i, y - 1, zc + side * o);
                 if (have && o < skin) break;
-                if (!have) m.set(x + i, y - 1, zc + side * o, yard.s.timber);
+                if (!have && !(o < skin && overStair(x + i, y, zc + side * o))) m.set(x + i, y - 1, zc + side * o, yard.s.timber);
             }
         }
     }

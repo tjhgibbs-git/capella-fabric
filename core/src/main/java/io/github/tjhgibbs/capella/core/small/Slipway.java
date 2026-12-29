@@ -223,7 +223,7 @@ final class Slipway extends Yard {
         for (int j = 0; j < level.length; j++) for (int side : new int[]{-1, 1}) for (int x = from(j) + 4; x < to(j); x += 13) {
             int y = level[j];
             int z = side * (c + 1);
-            if (m.air(x, y - 2, z) && !m.air(x, y - 1, z)) m.set(x, y - 2, z, "minecraft:lantern", "hanging", "true");
+            lantern(x, y - 2, z);
         }
     }
 
@@ -318,9 +318,14 @@ final class Slipway extends Yard {
 
     private void crane() {
         int high = Math.max(6, h - 1);
-        if (hw >= 12 && head >= 9) {
-            HarbourKit.crane(m, s, head - 5, q, 0, "east", Math.max(high, level[level.length - 1] - q + 4), Math.min(12, head));
-        } else HarbourKit.crane(m, s, 3, q, -(hw - 2), "south", high, hw - 2);
+        if (hw < 12) {
+            HarbourKit.crane(m, s, 3, q, -(hw - 2), "south", Math.min(high, HarbourKit.GREAT_CRANE - 1), hw - 2);
+            return;
+        }
+        // It stands in the court between gate, shops and bow, and swings timber across from one side to the other.
+        boolean great = head >= 11;
+        int out = Math.min(hw, shopFront) - 5, x = great ? head - 6 : Math.max(3, head - 5);
+        HarbourKit.crane(m, s, x, q, -out, "south", great ? Math.max(high, HarbourKit.GREAT_CRANE) : Math.min(high, HarbourKit.GREAT_CRANE - 1), Math.min(12, out));
     }
 
     private void ends() {
@@ -329,21 +334,69 @@ final class Slipway extends Yard {
             HarbourKit.bollard(m, s, l - 6, q, side * (c + 2));
             lamp(l - 2, q, side * (hw - 1));
         }
-        if (!furnish) return;
+        // Posts along the edge of a broad quay, for whatever lies alongside waiting its turn.
+        for (int o = c + 7; o < hw - 3; o += 5) for (int side : new int[]{-1, 1}) HarbourKit.bollard(m, s, l - 2, q, side * o);
+        if (furnish) for (int side : new int[]{-1, 1}) stock(side);
+    }
+
+    /** Timber, goods and now and then a watchman's shelter on whatever quay the shops have left open. */
+    private void stock(int side) {
         Goods g = new Goods(this);
-        int free = hw - post;
-        if (free < 2) return;
-        int z = post + 1 + (free >= 5 ? 1 : 0), end = shopDepth > 0 ? l * 3 / 4 + 1 : head + 2;
-        for (int side : new int[]{-1, 1}) for (int x = end; x + 6 < l - 3; x += 9) {
-            double draw = chance("quay", x, 0, side);
-            int o1 = Math.min(hw - 1, z + 2), a = Math.min(side * z, side * o1), b = Math.max(side * z, side * o1);
-            if (free < 5) {
-                a = side < 0 ? -hw : hw;
-                b = a;
-            }
-            if (draw < 0.5) g.timber(x, x + 6, a, b, q, free >= 5 ? 3 : 1, hullLog, "x");
-            else if (draw < 0.75) g.crate(x, x + 2, a, b, q, 1);
-            else for (int i = 0; i < 4; i += 2) g.coil(x + i, a, q);
+        int in = post + 2, out = hw - 1;
+        if (out < in) {
+            if (hw - post >= 2) for (int x = head + 4; x < l - 8; x += 11) if (open(x, x + 5, hw, hw, side)) g.timber(x, x + 5, side * hw, side * hw, q, 1, hullLog, "x");
+            return;
         }
+        boolean shelter = false;
+        for (int o = in, row = 0; o <= out; o += 5, row++) for (int x = l - 10 - (row % 2) * 2; x > head + 2; x -= 9) {
+            int o1 = Math.min(out, o + 2), z0 = Math.min(side * o, side * o1), z1 = Math.max(side * o, side * o1);
+            double draw = chance("quay", x, o, side);
+            if (!shelter && o1 + 1 <= out && open(x - 1, x + 6, o - 1, o1 + 1, side) && draw < 0.6) {
+                shelter(g, x, o, side);
+                shelter = true;
+                continue;
+            }
+            if (!open(x - 1, x + 6, o, o1, side)) {
+                // Close to a shop's end there is still room for a small pile.
+                if (draw < 0.7 && open(l - 8, l - 4, o, o1, side)) HarbourKit.cargo(m, s, seed, l - 7, l - 5, q, z0, z1, draw < 0.3 ? 3 : 2);
+                continue;
+            }
+            if (draw < 0.4) g.timber(x, x + 5, z0, z1, q, o1 - o >= 2 ? 3 : 1, hullLog, "x");
+            else if (draw < 0.65) HarbourKit.cargo(m, s, seed, x, x + 3, q, z0, z1, 3);
+            else if (draw < 0.85) {
+                g.crate(x, x + 2, z0, z1, q, 1);
+                g.coil(x + 4, z0, q);
+            } else for (int i = 0; i < 6; i += 2) g.coil(x + i, z0, q);
+        }
+    }
+
+    /** Whether this piece of quay is level, and bare to above a man's height. */
+    private boolean open(int x0, int x1, int o0, int o1, int side) {
+        for (int x = x0; x <= x1; x++) for (int o = o0; o <= o1; o++) {
+            if (x < 1 || x > l - 3 || m.air(x, q - 1, side * o)) return false;
+            for (int y = q; y < q + 5; y++) if (!m.air(x, y, side * o)) return false;
+        }
+        return true;
+    }
+
+    /** Four posts, a pitched roof and a lantern, with casks out of the rain. */
+    private void shelter(Goods g, int x, int o, int side) {
+        int z0 = Math.min(side * (o - 1), side * (o + 3)), z1 = z0 + 4, mid = z0 + 2;
+        for (int px : new int[]{x, x + 5}) {
+            for (int z : new int[]{z0, z1}) for (int y = q; y < q + 3; y++) log(px, y, z, "y");
+            for (int z = z0; z <= z1; z++) log(px, q + 3, z, "z");
+            m.set(px, q + 4, mid, s.lining);
+        }
+        for (int px = x + 1; px < x + 5; px++) for (int z : new int[]{z0, z1}) log(px, q + 3, z, "x");
+        for (int px = x - 1; px <= x + 6; px++) {
+            for (int d : new int[]{-1, 1}) for (int i = 0; i < 2; i++) {
+                int z = mid + d * (2 - i);
+                m.stairs(px, q + 4 + i, z, s.roof.stairs(seed, px, q + 4, z, 0), d < 0 ? "south" : "north", false);
+            }
+            m.set(px, q + 5, mid, s.roof.block(seed, px, q + 5, mid, 0));
+            m.slab(px, q + 6, mid, s.ridge.slab(seed, px, q + 6, mid, 0), false);
+        }
+        lantern(x + 2, q + 4, mid);
+        g.casks(x + 1, x + 2, side < 0 ? z0 : z1 - 1, side < 0 ? z0 + 1 : z1, q, 1, true);
     }
 }

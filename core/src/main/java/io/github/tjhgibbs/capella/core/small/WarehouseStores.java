@@ -191,7 +191,7 @@ final class WarehouseStores {
         m.slab(x0 + 2, y, z0 + 1, s.timberSlab, true);
         m.set(x0 + 1, y, z0 + 1, "minecraft:lectern", "facing", "south");
         m.set(x0 + 2, y + 1, z0 + 1, "minecraft:candle", "candles", "2", "lit", "true");
-        m.set(x0 + 3, y + 3, z0 + 1, "minecraft:lantern", "hanging", "true");
+        b.lantern(x0 + 3, y + 3, z0 + 1);
     }
 
     private void wood(int x, int y, int z, boolean post) {
@@ -212,7 +212,7 @@ final class WarehouseStores {
             if (x == xb) continue;
             b.trimStairs(x, b.q - 3, o, o == z ? "south" : "north", true);
         }
-        m.set((xa + xb) / 2, b.q - 2, z - 2, "minecraft:lantern", "hanging", "true");
+        b.lantern((xa + xb) / 2, b.q - 2, z - 2);
         if (!b.furnish) return;
         for (int o : new int[]{z - 4, z - 3, z - 1, z}) m.set(xb, floor, o, "minecraft:chest", "facing", "west");
         m.set(xb, floor, z - 2, "minecraft:gold_block");

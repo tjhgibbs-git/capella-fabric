@@ -99,6 +99,18 @@ abstract class Yard {
         m.set(x, ceiling - drop - 1, z, "minecraft:lantern", "hanging", "true");
     }
 
+    /** Whether a lantern can hang from this block: it needs a whole underside, or a post or chain at the middle of it. */
+    static boolean carries(Mason m, int x, int y, int z) {
+        BlockState b = m.get(x, y, z);
+        if (b == null || "top".equals(b.prop("type")) || b.name.endsWith("_stairs") && "top".equals(b.prop("half"))) return false;
+        return !b.name.matches(".*(_trapdoor|_door|_pane|_bars|_carpet|_button|lantern|ladder|_bed|water)");
+    }
+
+    /** Hangs a lantern here if the place is free and something holds it. */
+    void lantern(int x, int y, int z) {
+        if (m.air(x, y, z) && carries(m, x, y + 1, z)) m.set(x, y, z, "minecraft:lantern", "hanging", "true");
+    }
+
     /** A lamp on a timber post. */
     void lamp(int x, int y, int z) {
         fence(x, y, z);

@@ -136,7 +136,7 @@ final class Workshops extends Yard {
     }
 
     private void lampUnder(int x, int eaves, int z) {
-        if (!m.air(x, eaves - 1, z)) m.set(x, eaves - 2, z, "minecraft:lantern", "hanging", "true");
+        lantern(x, eaves - 2, z);
     }
 
     // ---- Shops --------------------------------------------------------------------------------
@@ -317,7 +317,7 @@ final class Workshops extends Yard {
             m.set(len - 5, f + 1, 2 - dep, "minecraft:candle", "candles", "3", "lit", "true");
             g.casks(len - 5, len - 3, 2 - dep, 3 - dep, 0, 2, false);
             for (int x = 4; x < len - 2; x += 8) lampUnder(x, eaves, -dep / 2);
-            for (int x = 6; x < len - 2; x += 8) if (!m.air(x, f - 1, -1)) m.set(x, f - 2, -2, "minecraft:lantern", "hanging", "true");
+            for (int x = 6; x < len - 2; x += 8) lantern(x, f - 2, -2);
         }
         return joined ? f : 0;
     }

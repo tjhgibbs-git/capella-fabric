@@ -117,15 +117,17 @@ class DockyardTest {
     @Test
     void everyFloorIsReachedInBetween() {
         Random r = new Random(4);
-        for (int i = 0; i < 24; i++) {
-            BuildingType type = List.of(BuildingType.SLIPWAY, BuildingType.BOATHALL, BuildingType.WAREHOUSE).get(i % 3);
-            BuildingParams p = of(type).seed(r.nextInt(10_000));
-            for (Param.Int size : List.of(Params.LENGTH, Params.WIDTH, Params.HEIGHT)) {
-                int[] range = Params.range(size, type);
-                p.set(size, range[0] + r.nextInt(range[1] - range[0] + 1));
-            }
-            assertAllReached(p.set(Params.QUAY_HEIGHT, 1 + r.nextInt(9)).set(Params.HALL_BAYS, 1 + r.nextInt(3)).set(Params.HULL_STAGE, HullStage.values()[r.nextInt(4)]));
+        for (int i = 0; i < Integer.getInteger("capella.yards", 48); i++) assertAllReached(random(r, i));
+    }
+
+    private static BuildingParams random(Random r, int i) {
+        BuildingType type = List.of(BuildingType.SLIPWAY, BuildingType.BOATHALL, BuildingType.WAREHOUSE).get(i % 3);
+        BuildingParams p = of(type).seed(r.nextInt(10_000));
+        for (Param.Int size : List.of(Params.LENGTH, Params.WIDTH, Params.HEIGHT)) {
+            int[] range = Params.range(size, type);
+            p.set(size, range[0] + r.nextInt(range[1] - range[0] + 1));
         }
+        return p.set(Params.QUAY_HEIGHT, 1 + r.nextInt(9)).set(Params.HALL_BAYS, 1 + r.nextInt(3)).set(Params.HULL_STAGE, HullStage.values()[r.nextInt(4)]);
     }
 
     /** Whether there is a way round: the place is still reached when a plug stands in the middle of the usual one. */
@@ -218,6 +220,51 @@ class DockyardTest {
         assertTrue(differences(preset("slipway"), preset("slipway").set(Params.SHIP_TIMBER, Params.ShipTimber.PALE_OAK)) > 300);
     }
 
+    /** The game's own rule for a lantern: a whole face or a centre post, above it if it hangs and under it if it stands. */
+    private static boolean holds(BlockState s, boolean above) {
+        if (s == null) return false;
+        String name = s.name;
+        if (name.endsWith("_slab") && !"double".equals(s.prop("type"))) return s.prop("type").equals(above ? "bottom" : "top");
+        if (name.endsWith("_stairs")) return s.prop("half").equals(above ? "bottom" : "top");
+        if (name.endsWith("_chain")) return "y".equals(s.prop("axis"));
+        return !name.matches(".*(_trapdoor|_door|_pane|_bars|_carpet|_button|_bed|lantern|ladder|water|candle|lectern)");
+    }
+
+    private static void assertLanternsHeld(BuildingParams p) {
+        Mason m = Harbour.blocks(p);
+        int[] b = m.bounds();
+        for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
+            if (!m.is(x, y, z, "minecraft:lantern")) continue;
+            boolean hangs = "true".equals(m.get(x, y, z).prop("hanging"));
+            BlockState by = m.get(x, y + (hangs ? 1 : -1), z);
+            assertTrue(holds(by, hangs), "lantern at " + x + " " + y + " " + z + " by " + (by == null ? "air" : by.key()) + ": " + p.encode());
+        }
+    }
+
+    @Test
+    void everyLanternIsHeld() {
+        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) for (int seed : new int[]{1, 7}) assertLanternsHeld(Presets.get(id).params(seed));
+        Random r = new Random(11);
+        for (int i = 0; i < 30; i++) assertLanternsHeld(random(r, i));
+    }
+
+    /** The crane's stair is free at the foot, and nothing has been built through its floor. */
+    @Test
+    void theCraneIsClimbed() {
+        int climbed = 0;
+        for (int l = 66; l <= 129; l += 9) for (int w = 25; w <= 61; w += 9) {
+            BuildingParams p = sized(BuildingType.SLIPWAY, l, w, 18);
+            Mason m = Harbour.blocks(p);
+            Set<Long> seen = walk(p, m);
+            Slipway yard = new Slipway(p);
+            int y = yard.q + HarbourKit.CRANE_FLOOR, z = -(Math.min(yard.hw, yard.shopFront) - 5), n = 0;
+            for (int x = yard.head - 8; x <= yard.head - 4; x++) for (int o = z - 2; o <= z + 2; o++) if (seen.contains(Walker.key(x, y, o))) n++;
+            assertTrue(n >= 3, l + " by " + w + ": " + n);
+            climbed++;
+        }
+        assertEquals(40, climbed);
+    }
+
     /** Lanterns, ladders and torches all have something to hang on or stand against. */
     @Test
     void nothingHangsInTheAir() {
@@ -228,7 +275,6 @@ class DockyardTest {
                 BlockState s = m.get(x, y, z);
                 if (s == null) continue;
                 String at = id + ": " + s.key() + " at " + x + " " + y + " " + z;
-                if (s.key().startsWith("minecraft:lantern")) assertFalse(m.air(x, y + ("true".equals(s.prop("hanging")) ? 1 : -1), z), at);
                 if (s.key().startsWith("minecraft:ladder")) {
                     String f = s.prop("facing");
                     assertFalse(m.air(x + (f.equals("west") ? 1 : f.equals("east") ? -1 : 0), y, z + (f.equals("north") ? 1 : f.equals("south") ? -1 : 0)), at);
