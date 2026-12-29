@@ -335,7 +335,7 @@ final class BoatHall extends Yard {
             f.set(zc + t, y, 1, s.timberTrapdoor, "facing", f.outward, "open", "true", "half", "bottom");
         }
         for (int side : new int[]{-1, 1}) {
-            f.ledge(zc + side * (half + 3), q + 4, 1, true);
+            f.trim(zc + side * (half + 3), q + 4, 1);
             f.set(zc + side * (half + 3), q + 3, 1, "minecraft:lantern", "hanging", "true");
         }
         // Stepped lancets over the door, the middle one highest.
