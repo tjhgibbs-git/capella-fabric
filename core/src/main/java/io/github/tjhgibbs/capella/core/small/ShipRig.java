@@ -29,7 +29,7 @@ final class ShipRig {
         int foot = s.weather + 4, yard = s.main.crow() > 0 ? s.main.crow() - 2 : (int) Math.round(s.top * 0.82);
         int hw = Math.max(4, (int) Math.round(Math.min(s.b * 1.75, (yard - foot) * 0.62)));
         canvas.square(s.main.x() + 1, yard, foot, hw, hw, Math.max(2, s.l / 10.0), true);
-        shrouds(s.main, 1, yard - 1);
+        shrouds(s.main, s.l < 27 ? 1 : 2, yard - 1, -1, 0);
         if (s.l >= 27) bowsprit(s.weather + s.storey, s.l / 6, false);
     }
 
@@ -41,8 +41,9 @@ final class ShipRig {
             int next = i + 1 < masts.size() ? masts.get(i + 1).x() + 2 : -s.l / 9;
             int before = i > 0 ? (masts.get(i - 1).x() - a.x()) * 6 / 10 : s.l - 3 - a.x();
             lateen(a, i % 2 == 0 ? 1 : -1, a.x() - next, before, Math.max(2, s.l / 16.0));
-            // On a narrow quarterdeck they would hang across the stairs.
-            if (i == 0 || s.b >= 6) shrouds(a, 1, a.crow() > 0 ? a.crow() - 2 : (int) (a.top() * 0.86));
+            // Only to windward: on the other side is the sail.
+            if (a == s.main) shrouds(a, s.l / 16, a.crow() > 0 ? a.crow() - 3 : (int) (a.top() * 0.86), -1, -1);
+            else if (s.b >= 6) shrouds(a, 2, (int) (a.top() * 0.86), 1, i % 2 == 0 ? -1 : 1);
         }
     }
 
@@ -54,10 +55,10 @@ final class ShipRig {
             Ship.Mast a = s.mizzens.get(i);
             int next = i + 1 < s.mizzens.size() ? s.mizzens.get(i + 1).x() + 2 : -s.l / 12;
             lateen(a, i % 2 == 0 ? 1 : -1, a.x() - next, (s.main.x() - a.x()) / 2, Math.max(2, s.l / 26.0));
-            shrouds(a, 1, (int) (a.top() * 0.86));
+            if (i == 0) shrouds(a, s.l / 28, (int) (a.top() * 0.86), 1, -1);
         }
-        shrouds(s.main, s.l < 58 ? 1 : s.l < 90 ? 2 : 3, s.main.crow() - 2);
-        shrouds(s.foremast, s.l < 90 ? 1 : 2, s.foremast.crow() - 2);
+        shrouds(s.main, Math.max(2, s.l / 18), s.main.crow() - 3, -1, 0);
+        shrouds(s.foremast, Math.max(2, s.l / 24), s.foremast.crow() - 3, -1, 0);
         bowsprit(s.weather + s.fore.length * s.storey, (int) Math.round(s.l * 0.2), s.l >= 58);
     }
 
@@ -140,31 +141,49 @@ final class ShipRig {
 
     // ---- Standing rigging ---------------------------------------------------------------------
 
-    /** Ropes from the masthead to the sides, abaft the mast where the sail does not foul them. */
-    private void shrouds(Ship.Mast a, int n, int head) {
-        for (int side = -1; side <= 1; side += 2) for (int k = 0; k < n; k++) {
-            int x = n == 1 ? a.x() : a.x() - a.r() - 2 - 3 * k, foot = s.weather;
-            int w = s.side(x) + 1;
-            // On a castle they come down outside its breastwork.
-            for (int y = a.top(); y > s.weather; y--) if (!m.air(x, y - 1, side * (w - 1)) || !m.air(x, y - 1, side * (w - 2))) {
-                foot = y;
-                w = !m.air(x, y - 1, side * (w - 1)) ? w - 1 : w - 2;
-                break;
-            }
-            line(x, foot, side * w, n == 1 ? x : a.x() - a.r() - (k > 0 ? 1 : 0), head, side * (a.r() + (k > 0 ? 0 : 1)));
+    /**
+     * The net of shrouds and ratlines on each side of a mast: a web of fence, broad at the chains and narrowing to the
+     * masthead, leaning in a block at a time. Every step is doubled, so it hangs together all the way. It goes up whole
+     * or not at all: where a sail or a castle is in the way a narrower web is tried.
+     *
+     * @param dir   the way it spreads from the mast, 1 forward or -1 aft
+     * @param sides which sides: 0 both, else that one only
+     */
+    private void shrouds(Ship.Mast a, int spread, int head, int dir, int sides) {
+        int deck = a.foot(), limit = dir > 0 ? s.aft[0] - 2 - a.x() : a == s.main ? a.x() - s.aft[0] - s.storey - 2 : a.x() - s.fore[s.fore.length - 1] - 2;
+        // In the waist they stand on channels outside the bulwark, on a castle on the moulding of its deck.
+        int base = deck == s.weather ? deck + 1 : deck;
+        for (int side = -1; side <= 1; side += 2) {
+            if (sides != 0 && sides != side) continue;
+            for (int w = Math.max(0, Math.min(spread, limit)); w >= 0; w--) if (web(a, side, w, base, head, dir)) break;
         }
     }
 
-    /** A steep rope of fence, which joins to itself where it steps in towards the mast. */
-    private void line(int x0, int y0, int z0, int x1, int y1, int z1) {
-        int px = x0, pz = z0;
-        for (int y = y0; y <= y1; y++) {
-            double f = (y - y0) / Math.max(1.0, y1 - y0);
-            int x = (int) Math.round(x0 + (x1 - x0) * f), z = (int) Math.round(z0 + (z1 - z0) * f);
-            for (int q = Math.min(z, pz); q <= Math.max(z, pz); q++) m.setIfAir(px, y, q, t.frameFence());
-            for (int q = Math.min(x, px); q <= Math.max(x, px); q++) m.setIfAir(q, y, z, t.frameFence());
-            px = x;
-            pz = z;
+    private boolean web(Ship.Mast a, int side, int spread, int base, int head, int dir) {
+        int out = 0, in = a.r() + 1;
+        for (int k = 0; k <= spread; k++) out = Math.max(out, edge(a.x() + dir * k, base) + 1);
+        if (head - base < out - in || head - base < 5) return false;
+        java.util.List<int[]> cells = new java.util.ArrayList<>();
+        int before = out;
+        for (int y = base; y <= head; y++) {
+            double f = (y - base) / (double) (head - base);
+            int z = (int) Math.round(out + (in - out) * f), wide = (int) Math.round(spread * (1 - f));
+            for (int k = 0; k <= wide; k++) for (int q = z; q <= before; q++) cells.add(new int[]{a.x() + dir * k, y, side * q});
+            before = z;
         }
+        for (int[] c : cells) if (!m.air(c[0], c[1], c[2])) {
+            // Shields come off for the lowest row.
+            if (c[1] > base || !m.get(c[0], c[1], c[2]).name.endsWith("_trapdoor")) return false;
+        }
+        for (int[] c : cells) m.set(c[0], c[1], c[2], t.frameFence());
+        for (int k = 0; k <= spread; k++) for (int z = edge(a.x() + dir * k, base) + 1; z <= out; z++) m.set(a.x() + dir * k, base - 1, side * z, t.framePlanks());
+        return true;
+    }
+
+    /** Half the breadth of what stands at the level a web rises from. */
+    private int edge(int x, int base) {
+        int z = s.b + 1;
+        while (z > 0 && (m.air(x, base - 1, z) || m.get(x, base - 1, z).name.endsWith("_stairs"))) z--;
+        return z;
     }
 }

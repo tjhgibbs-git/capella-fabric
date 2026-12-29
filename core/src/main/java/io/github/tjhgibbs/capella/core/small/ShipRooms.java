@@ -44,6 +44,7 @@ final class ShipRooms {
             if (s.l >= 58) brig(s.decks[0]);
             cabins();
             waist();
+            openDecks();
         }
         lights();
     }
@@ -268,6 +269,95 @@ final class ShipRooms {
         }
     }
 
+    // ---- Open decks of the castles ------------------------------------------------------------
+
+    private void openDecks() {
+        for (int i = 0; i < s.aft.length; i++) {
+            int y = s.weather + (i + 1) * s.storey, x1 = s.aft[i] - 1;
+            boolean poop = i == s.aft.length - 1;
+            int x0 = poop ? castles.stern(i) + 1 : s.aft[i + 1] + 1;
+            if (poop && s.type != BuildingType.COG && s.b >= 6) awning(y, x0 + 1, x1 - 2, castles.afterSide(i).applyAsInt(x0) - 2);
+            if (i == 0) binnacle(y, x1);
+            else if (s.b >= 9) grating(y, (x0 + x1) / 2);
+            seats(y, x0, x1);
+        }
+        boolean cable = s.b < 7;
+        for (int i = 0; i < s.fore.length; i++) {
+            int y = s.weather + (i + 1) * s.storey, x0 = s.fore[i] + 1;
+            boolean head = i == s.fore.length - 1;
+            if (!cable) cable = windlass(y, x0 + 1, head ? castles.stem() - 6 : s.fore[i + 1] - 3);
+            if (s.b >= 7) grating(y, x0 + 2);
+            seats(y, x0, head ? castles.stem() - 2 : s.fore[i + 1] - 1);
+        }
+    }
+
+    /** Benches with their backs to the breastwork, lockers between them. */
+    private void seats(int y, int x0, int x1) {
+        for (int side = -1; side <= 1; side += 2) for (int x = x0; x <= x1; x++) {
+            int z = wall(x, y, side), n = Math.floorMod(x - x0, 7);
+            if (z == 0 || n == 0 || n > 4 || !m.air(x, y + 2, z)) continue;
+            if (n < 4) m.stairs(x, y, z, t.trimStairs(), Mason.dir(0, side), false);
+            else m.set(x, y, z, s.hash("locker", x, y, side) < 0.5 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -side));
+        }
+    }
+
+    /** The compass in its case, by the helmsman's hand at the fore edge of the quarterdeck. */
+    private void binnacle(int y, int x) {
+        for (int k = 1; k <= 4; k++) for (int z : new int[]{0, 1, -1}) {
+            int at = x - k;
+            if (!m.air(at, y, z) || !m.air(at, y + 1, z) || !s.full(at, y - 1, z) || !m.air(at - 1, y, z) || s.b < 6) continue;
+            s.log(at, y, z, t.wale(), "y");
+            m.set(at, y + 1, z, "minecraft:lantern", "hanging", "false");
+            for (int side = -1; side <= 1; side += 2) if (m.air(at, y, z + side)) {
+                m.set(at, y, z + side, t.trapdoor(), "facing", Mason.dir(0, side), "half", "bottom", "open", "true");
+            }
+            return;
+        }
+    }
+
+    /** A low coaming with a grating over it, to let air down to the cabins. */
+    private void grating(int y, int xc) {
+        for (int off = 0; off < 9; off++) for (int sign = -1; sign <= 1; sign += 2) {
+            int x = xc + sign * off;
+            boolean room = true;
+            for (int dx = -2; dx <= 2; dx++) for (int z = -2; z <= 2; z++) room &= m.air(x + dx, y, z) && m.air(x + dx, y + 1, z) && s.full(x + dx, y - 1, z);
+            if (!room) continue;
+            for (int dx = -2; dx <= 2; dx++) for (int z = -2; z <= 2; z++) {
+                if (Math.abs(dx) == 2 || Math.abs(z) == 2) m.slab(x + dx, y, z, t.frameSlab(), false);
+                else m.set(x + dx, y, z, t.trapdoor(), "facing", "north", "half", "top", "open", "false");
+            }
+            return;
+        }
+    }
+
+    /** The barrel that heaves the cable in, between its two bitts. */
+    private boolean windlass(int y, int x0, int x1) {
+        int half = Math.min(3, s.b / 3);
+        for (int x = x1; x >= x0; x--) {
+            boolean room = true;
+            for (int z = -half; z <= half; z++) for (int dx = -1; dx <= 1; dx++) room &= m.air(x + dx, y, z) && s.full(x + dx, y - 1, z);
+            if (!room) continue;
+            for (int z = -half; z <= half; z++) {
+                if (Math.abs(z) == half) for (int q = 0; q < 2; q++) s.log(x, y + q, z, t.wale(), "y");
+                else s.log(x, y, z, t.spar, "z");
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Striped cloth on four or six posts, shade for the poop. */
+    private void awning(int y, int x0, int x1, int w) {
+        x1 = Math.min(x1, x0 + 8);
+        if (x1 - x0 < 3 || w < 2) return;
+        // A mast may come up through it, and nothing else.
+        for (int x = x0; x <= x1; x++) for (int z = -w; z <= w; z++) for (int q = y; q <= y + 3; q++) if (!m.air(x, q, z) && z != 0) return;
+        for (int x : new int[]{x0, x1}) for (int z = -w; z <= w; z += 2 * w) for (int q = y; q < y + 3; q++) m.set(x, q, z, t.trimFence());
+        for (int x = x0; x <= x1; x++) for (int z = -w; z <= w; z++) if (m.air(x, y + 3, z)) {
+            m.slab(x, y + 3, z, Math.floorMod(x - x0, 4) < 2 ? "minecraft:red_wool_slab" : "minecraft:white_wool_slab", false);
+        }
+    }
+
     /** The ship's boat, stowed on chocks before the main mast. */
     private void skiff(int x0, int y) {
         int len = Math.min(11, s.fore[0] - s.storey - 2 - x0);
@@ -291,10 +381,19 @@ final class ShipRooms {
      * between: the quiet way up for whoever finds the locker door.
      */
     private void secret() {
-        int last = s.aft.length - 1, lo = s.decks[s.decks.length - 2], hi = s.weather + last * s.storey;
-        if (last == 0) hi = s.weather;
-        int x = 3, z = -(castles.afterSide(last).applyAsInt(x) - 1);
-        for (int q = lo; q < hi + s.storey - 1; q++) if (q < s.weather && !s.within(x, q, z)) return;
+        int lo = s.decks[s.decks.length - 2];
+        // To the highest cabin with room for it. As far aft as the hull is wide enough to hide it, against the side if it can be, else a little way in.
+        for (int last = s.aft.length - 1; last >= 0; last--) for (int in = 1; in <= 4; in++) for (int x = 3; x <= s.aft[last] - 3; x++) {
+            int z = -(castles.afterSide(last).applyAsInt(x) - in);
+            boolean room = z < -2;
+            for (int q = lo; q < s.weather; q++) room &= s.within(x, q, z);
+            if (!room) continue;
+            shaft(x, z, lo, s.weather + last * s.storey);
+            return;
+        }
+    }
+
+    private void shaft(int x, int z, int lo, int hi) {
         for (int q = lo; q < hi + s.storey - 1; q++) {
             boolean floor = q == hi - 1 || q == s.weather - 1;
             for (int i = s.aft.length; i > 0; i--) floor |= q == s.weather + i * s.storey - 1;
@@ -323,16 +422,12 @@ final class ShipRooms {
         }
         for (int i = 0; i < s.aft.length; i++) for (int x = castles.stern(i) + 3; x < s.aft[i] - 1; x += 8) hang(x, s.weather + (i + 1) * s.storey - 1, lane0);
         for (int i = 0; i < s.fore.length; i++) hang(s.fore[i] + 3, s.weather + (i + 1) * s.storey - 1, lane0);
-        // The great lanterns over the stern.
-        int y = s.weather + s.aft.length * s.storey, x = castles.stern(s.aft.length - 1);
-        for (int z : s.b >= 9 ? new int[]{-3, 0, 3} : new int[]{0}) {
-            int q = y;
-            while (!m.air(x, q, z)) q++;
-            if (m.get(x, q - 1, z).name.endsWith("_slab")) q--;
-            m.set(x, q, z, t.frameFence());
-            m.set(x, q + 1, z, t.frameFence());
-            m.set(x, q + 2, z, "minecraft:lantern", "hanging", "false");
-        }
+        if (s.type != BuildingType.COG) return;
+        int x = castles.stern(0), y = s.weather + s.storey;
+        while (!m.air(x, y, 0)) y++;
+        if (m.get(x, y - 1, 0).name.endsWith("_slab")) y--;
+        for (int k = 0; k < 2; k++) m.set(x, y + k, 0, t.frameFence());
+        m.set(x, y + 2, 0, "minecraft:lantern", "hanging", "false");
     }
 
     private void hang(int x, int ceiling, int z) {
