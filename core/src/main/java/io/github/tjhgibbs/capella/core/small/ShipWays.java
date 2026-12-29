@@ -152,12 +152,10 @@ final class ShipWays {
 
     // ---- Gangplank ----------------------------------------------------------------------------
 
-    /** Out through a gap in the bulwark, sloping to a foot that lies level with the quay. */
+    /** Out through a gap in the bulwark, down (or up) to a foot that lies level with the quay and near the side. */
     private void gangplank(int side) {
         int y = s.weather, q = s.p.integer(Params.QUAY_HEIGHT), drop = y - q, edge = 0;
         for (int i = -1; i <= s.portWide; i++) edge = Math.max(edge, s.side(s.port + i));
-        // Stairs only where half steps would carry her too far from the quay.
-        int slope = Math.abs(drop) <= 2 ? 2 * Math.abs(drop) : Math.abs(drop), run = Math.max(4, slope + 2);
         for (int x = s.port - 1; x <= s.port + s.portWide; x++) {
             boolean post = x < s.port || x == s.port + s.portWide;
             for (int z = s.side(x) - 1; z <= edge; z++) {
@@ -169,8 +167,16 @@ final class ShipWays {
                 if (z > s.side(x)) m.set(x, y - 1, side * z, t.deck());
                 s.keep(x, y, side * z);
             }
-            if (post) continue;
-            for (int z = 0; z < s.side(x); z++) s.keep(x, y, side * z);
+            if (!post) for (int z = 0; z < s.side(x); z++) s.keep(x, y, side * z);
+        }
+        if (Math.abs(drop) <= 4) straight(side, edge, drop, y, q);
+        else brow(side, drop, y, q);
+    }
+
+    private void straight(int side, int edge, int drop, int y, int q) {
+        // Half steps where they do not carry her too far from the quay, else stairs.
+        int slope = Math.abs(drop) <= 2 ? 2 * Math.abs(drop) : Math.abs(drop), run = Math.max(4, slope + 2);
+        for (int x = s.port; x < s.port + s.portWide; x++) {
             double feet = y;
             for (int i = 1; i <= run; i++) {
                 int z = side * (edge + i);
@@ -187,5 +193,53 @@ final class ShipWays {
                 } else m.slab(x, q - 1, z, t.deckSlab(), true);
             }
         }
+        s.footX = s.port;
+        s.footZ = side * (edge + run);
+    }
+
+    /**
+     * Where the quay lies far above or below the deck: a landing outside the port, a stair along the ship's side, and a
+     * second landing that reaches out to the quay. It runs forward, or aft if there is a sail in the way of that.
+     */
+    private void brow(int side, int drop, int y, int q) {
+        int n = Math.abs(drop), dir = 1;
+        for (int d = 1; d >= -1; d -= 2) if (clearRun(side, drop, y, d)) {
+            dir = d;
+            break;
+        }
+        int x0 = dir > 0 ? s.port + s.portWide : s.port - 1, z0 = 0;
+        for (int x = Math.min(s.port, x0); x <= Math.max(s.port + s.portWide, x0 + n + 3); x++) z0 = Math.max(z0, s.side(x));
+        for (int x = Math.min(s.port, x0 + dir * (n + 1)); x < s.port; x++) z0 = Math.max(z0, s.side(x));
+        for (int x = s.port; x < s.port + s.portWide; x++) for (int z = s.side(x) + 1; z <= z0 + 2; z++) tread(x, y - 1, side * z);
+        for (int i = 0; i < n; i++) for (int k = 1; k <= 2; k++) {
+            int x = x0 + dir * i, at = drop > 0 ? y - 1 - i : y + i;
+            boolean up = drop > 0 == dir < 0;
+            m.stairs(x, at, side * (z0 + k), t.deckStairs(), up ? "east" : "west", false);
+            for (int c = 1; c <= 3; c++) m.clear(x, at + c, side * (z0 + k));
+            // A string under the treads, so that it is a stair and not a flight of loose steps.
+            m.setIfAir(x, at - 1, side * (z0 + k), t.frameStairs(), "facing", up ? "west" : "east", "half", "top");
+        }
+        for (int i = n; i <= n + 1; i++) for (int k = 1; k <= 4; k++) tread(x0 + dir * i, q - 1, side * (z0 + k));
+        s.footX = x0 + dir * n;
+        s.footZ = side * (z0 + 4);
+        // Handrails round the upper landing, clear of the way.
+        for (int x = s.port; x < s.port + s.portWide; x++) m.set(x, y - 1, side * (z0 + 3), t.framePlanks());
+        for (int x = s.port; x < s.port + s.portWide; x++) m.set(x, y, side * (z0 + 3), t.trimFence());
+    }
+
+    private void tread(int x, int y, int z) {
+        m.set(x, y, z, t.deck());
+        for (int c = 1; c <= 3; c++) m.clear(x, y + c, z);
+    }
+
+    private boolean clearRun(int side, int drop, int y, int dir) {
+        for (int i = 0; i <= Math.abs(drop) + 2; i++) {
+            int x = (dir > 0 ? s.port + s.portWide : s.port - 1) + dir * i;
+            if (x < 1 || x >= s.l) return false;
+            for (int k = 1; k <= 4; k++) for (int c = 0; c < 4; c++) {
+                if (!m.air(x, (drop > 0 ? y - i : y + Math.min(i, -drop)) + c, side * (s.side(x) + k))) return false;
+            }
+        }
+        return true;
     }
 }

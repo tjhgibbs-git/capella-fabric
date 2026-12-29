@@ -39,6 +39,8 @@ final class Ship {
     /** First x of the entry port, and how wide it is. */
     final int port, portWide;
     final boolean furnish;
+    /** Where the gangplank comes down, if there is one: a cell of its foot. */
+    int footX, footZ;
     private final Set<Long> kept = new HashSet<>();
 
     Ship(BuildingParams p) {

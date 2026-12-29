@@ -8,30 +8,31 @@ import io.github.tjhgibbs.capella.core.params.Params;
  * lighter than either, as scrubbed decks are.
  */
 final class ShipTimbers {
-    /** Planking wood, structure, decks, trim, and the boarding of the castles. */
-    private final String hull, frame, deck, trim, boards;
+    /** Planking wood, structure, decks, trim, the boarding of the castles, and carving. */
+    private final String hull, frame, deck, trim, boards, accent;
     /** Below the water, where she is payed with tar. */
     final String bottom;
     /** Masts and yards. */
     final String spar;
 
-    private ShipTimbers(String hull, String frame, String deck, String trim, String boards, String bottom, String spar) {
+    private ShipTimbers(String hull, String frame, String deck, String trim, String boards, String accent, String bottom, String spar) {
         this.hull = hull;
         this.frame = frame;
         this.deck = deck;
         this.trim = trim;
         this.boards = boards;
+        this.accent = accent;
         this.bottom = mc(bottom);
         this.spar = mc(spar);
     }
 
     static ShipTimbers of(Params.ShipTimber t) {
         return switch (t) {
-            case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "oak", "spruce_planks", "stripped_spruce_log");
-            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "dark_oak_planks", "stripped_oak_log");
+            case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "oak", "birch", "spruce_planks", "stripped_spruce_log");
+            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "birch", "dark_oak_planks", "stripped_oak_log");
             // Black as pitch needs the relief the other way about: paler rails on dark sides, and painted castles.
-            case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "mangrove", "dark_oak_log", "stripped_spruce_log");
-            case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "pale_oak", "spruce_planks", "stripped_spruce_log");
+            case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "mangrove", "birch", "dark_oak_log", "stripped_spruce_log");
+            case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "pale_oak", "mangrove", "spruce_planks", "stripped_spruce_log");
         };
     }
 
@@ -105,6 +106,22 @@ final class ShipTimbers {
 
     String trimFence() {
         return mc(trim + "_fence");
+    }
+
+    String accentPlanks() {
+        return mc(accent + "_planks");
+    }
+
+    String accentStairs() {
+        return mc(accent + "_stairs");
+    }
+
+    String accentSlab() {
+        return mc(accent + "_slab");
+    }
+
+    String accentFence() {
+        return mc(accent + "_fence");
     }
 
     String trapdoor() {

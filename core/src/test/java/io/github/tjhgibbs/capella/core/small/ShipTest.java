@@ -66,18 +66,14 @@ class ShipTest {
             boolean port = turn++ % 2 == 0;
             int quay = 1 + turn * 5 % 9;
             p.set(Params.MOORING, port ? Mooring.PORT : Mooring.STARBOARD).set(Params.QUAY_HEIGHT, quay);
-            Ship s = new Ship(p);
+            Ship s = Ships.raise(p);
             Mason m = Harbour.blocks(p);
             Walker.World w = world(m);
-            int z = port ? -1 : 1;
-            while (Double.isNaN(Walker.stand(w, s.port, quay, z)) || Math.abs(z) <= s.side(s.port)) {
-                z += port ? -1 : 1;
-                assertTrue(Math.abs(z) < 60, "no foot to the plank: " + p.encode());
-            }
-            while (!Double.isNaN(Walker.stand(w, s.port, quay, z + (port ? -1 : 1)))) z += port ? -1 : 1;
-            int clear = Math.abs(z) - s.side(s.port);
-            assertTrue(clear >= 3 && clear <= 11, "plank " + clear + " long: " + p.encode());
-            Set<Long> seen = Walker.walk(w, s.port, quay, z, 1 << 20);
+            int clear = Math.abs(s.footZ) - s.side(Math.min(s.l - 1, Math.max(0, s.footX)));
+            assertEquals(port, s.footZ < 0, p.encode());
+            assertTrue(clear >= 3 && clear <= 7, "foot " + clear + " from the side: " + p.encode());
+            assertEquals(quay, Walker.stand(w, s.footX, quay, s.footZ), "no foot to the plank: " + p.encode());
+            Set<Long> seen = Walker.walk(w, s.footX, quay, s.footZ, 1 << 20);
             List<Integer> levels = new ArrayList<>();
             for (int y : s.decks) levels.add(y);
             for (int i = 1; i <= Math.max(s.aft.length, s.fore.length); i++) levels.add(s.weather + i * s.storey);
@@ -93,6 +89,70 @@ class ShipTest {
             }
         }
         assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+    }
+
+    /** A ladder behind the panelling runs from the berths up to the captain's cabin, with a door at each end. */
+    @Test
+    void theSecretWayLeadsToTheCaptain() {
+        List<BuildingParams> all = fleet();
+        for (int l = 58; l <= Params.range(Params.LENGTH, BuildingType.CARRACK)[1]; l += 9) all.add(ship(BuildingType.CARRACK, l, l / 4 | 1, l / 3 + 14));
+        int found = 0;
+        for (BuildingParams p : all) {
+            if (p.get(Params.TYPE) != BuildingType.CARRACK || p.integer(Params.LENGTH) < 58) continue;
+            p.set(Params.MOORING, Mooring.STARBOARD);
+            Ship s = Ships.raise(p);
+            Mason m = Harbour.blocks(p);
+            Walker.World w = world(m);
+            Set<Long> seen = Walker.walk(w, s.footX, p.integer(Params.QUAY_HEIGHT), s.footZ, 1 << 20);
+            int lo = s.decks[s.decks.length - 2], hi, x = -1, z = 0;
+            for (int i = 0; i <= s.aft[s.aft.length - 1]; i++) for (int k = -s.b; k < 0; k++) if (x < 0 && m.is(i, lo, k, "minecraft:ladder")) {
+                x = i;
+                z = k;
+            }
+            assertTrue(x >= 0, "no ladder: " + p.encode());
+            found++;
+            for (hi = lo; m.is(x, hi, z, "minecraft:ladder"); ) hi++;
+            assertTrue(hi >= s.weather && (hi - s.weather) % s.storey == 0, "ends at " + hi + ": " + p.encode());
+            assertTrue(m.air(x, hi, z) && m.air(x, hi + 1, z), "no head room: " + p.encode());
+            for (int y : new int[]{lo, hi}) {
+                assertTrue(m.get(x, y, z + 1).name.endsWith("_door") && m.get(x, y + 1, z + 1).name.endsWith("_door"), "no door at " + y + ": " + p.encode());
+                assertTrue(seen.contains(Walker.key(x, y, z + 2)), "cut off at " + y + ": " + p.encode());
+            }
+            // Out of the door at the top and across the cabin.
+            assertTrue(Walker.walk(w, x, hi, z + 2, 400).size() > 20, p.encode());
+        }
+        assertTrue(found > 8);
+    }
+
+    /** A net of shrouds is one piece of joined fence from its chains to its head. */
+    @Test
+    void shroudsHangTogether() {
+        for (BuildingParams p : fleet()) {
+            Ship s = Ships.raise(p);
+            Mason m = Harbour.blocks(p);
+            int webs = 0;
+            for (Ship.Mast a : s.masts()) for (int side = -1; side <= 1; side += 2) {
+                int top = 0, z = side * (a.r() + 1);
+                for (int y = a.foot() + 6; y < a.top(); y++) if (m.is(a.x(), y, z, s.t.frameFence())) top = y;
+                if (top == 0) continue;
+                int low = top;
+                Set<Long> seen = new HashSet<>();
+                ArrayDeque<int[]> q = new ArrayDeque<>();
+                q.add(new int[]{a.x(), top, z});
+                while (!q.isEmpty()) {
+                    int[] c = q.poll();
+                    low = Math.min(low, c[1]);
+                    for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                        int[] n = {c[0] + d[0], c[1] + d[1], c[2] + d[2]};
+                        if (m.is(n[0], n[1], n[2], s.t.frameFence()) && seen.add(Walker.key(n[0], n[1], n[2]))) q.add(n);
+                    }
+                }
+                assertTrue(low <= a.foot() + 1, "ends in the air at " + low + ": " + p.encode());
+                webs++;
+            }
+            // Some are too broad for so short a mast.
+            if (s.top - s.weather > 7 * s.b / 2) assertTrue(webs > 0, "no shrouds: " + p.encode());
+        }
     }
 
     /** The narrowest holds have no room for a stair. */
@@ -254,12 +314,12 @@ class ShipTest {
         }
     }
 
-    /** Blocks beyond each side of the hull at the entry port, at deck level and below. */
+    /** Blocks beyond each side of the hull by the entry port, at deck level and below, sails aside. */
     private static int[] plank(BuildingParams p) {
         Ship s = new Ship(p);
         Mason m = Harbour.blocks(p);
         int[] n = new int[2];
-        for (int y = 0; y <= 10; y++) for (int z = s.b + 2; z < s.b + 12; z++) {
+        for (int y = 0; y <= 10; y++) for (int z = s.b + 3; z < s.b + 12; z++) {
             if (!m.air(s.port, y, -z) && !m.get(s.port, y, -z).name.contains("wool")) n[0]++;
             if (!m.air(s.port, y, z) && !m.get(s.port, y, z).name.contains("wool")) n[1]++;
         }

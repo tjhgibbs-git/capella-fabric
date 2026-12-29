@@ -28,7 +28,7 @@ final class ShipCastles {
         if (s.type == BuildingType.CARRACK) beak();
         for (int i = 0; i < s.aft.length; i++) climb(i, s.aft[i], 1, afterSide(i));
         for (int i = 0; i < s.fore.length; i++) climb(i, s.fore[i], -1, foreSide());
-        if (s.type == BuildingType.CARRACK && s.aft.length > 1) gallery();
+        new ShipStern(s, this).build();
     }
 
     // ---- Shapes -------------------------------------------------------------------------------
@@ -234,21 +234,5 @@ final class ShipCastles {
     private int below(int i, boolean aft, int x) {
         if (i == 0) return s.side(x);
         return aft ? afterSide(i - 1).applyAsInt(x) : foreSide().applyAsInt(x);
-    }
-
-    /** A balcony across the stern outside the cabin. */
-    private void gallery() {
-        int i = 1, y = s.weather + h, x0 = stern(1), w = afterSide(1).applyAsInt(0), deep = s.l >= 58 ? 2 : 1;
-        if (s.l < 58) return;
-        for (int z = -w; z <= w; z++) for (int k = 1; k <= deep; k++) {
-            int x = x0 - k;
-            boolean rail = k == deep || Math.abs(z) == w;
-            m.set(x, y - 1, z, rail ? t.framePlanks() : t.deck());
-            if (rail) m.set(x, y, z, t.trimFence());
-            if (k == 1 && Math.floorMod(z, 3) == 1) m.stairs(x, y - 2, z, t.frameStairs(), "east", true);
-        }
-        for (int q = y; q < y + 2; q++) m.clear(x0, q, 0);
-        m.set(x0, y, 0, t.door(), "facing", "east", "half", "lower", "hinge", "left", "open", "false");
-        m.set(x0, y + 1, 0, t.door(), "facing", "east", "half", "upper", "hinge", "left", "open", "false");
     }
 }
