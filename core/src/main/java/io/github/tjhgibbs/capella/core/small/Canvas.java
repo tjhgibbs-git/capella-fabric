@@ -36,9 +36,9 @@ final class Canvas {
                 yield wool(Math.floorMod((int) Math.floor(z / stripe + 0.5), 2) == 0 ? "red" : "white");
             }
             case CROSS -> {
-                double arm = Math.min(hw, high / 2.0) * 0.78, a = Math.abs(z), b = Math.abs(y), thick = Math.max(0.6, arm * 0.13);
+                double arm = Math.min(hw, high / 2.0) * 0.78, a = Math.abs(z), b = Math.abs(y), thick = Math.max(0.6, arm * 0.13), flare = arm < 6 ? 0 : 0.42;
                 // Arms that spread towards their ends.
-                boolean cross = emblem && (b <= thick + Math.max(0, a - arm * 0.3) * 0.42 && a <= arm || a <= thick + Math.max(0, b - arm * 0.3) * 0.42 && b <= arm);
+                boolean cross = emblem && (b <= thick + Math.max(0, a - arm * 0.3) * flare && a <= arm || a <= thick + Math.max(0, b - arm * 0.3) * flare && b <= arm);
                 yield wool(cross ? "red" : edge ? "light_gray" : "white");
             }
             case TANNED -> edge ? "minecraft:brown_wool" : "minecraft:terracotta";
@@ -47,6 +47,10 @@ final class Canvas {
 
     private String shaped(String block) {
         return block.equals("minecraft:terracotta") ? "minecraft:granite_stairs" : block + "_stairs";
+    }
+
+    private String slab(String block) {
+        return block.equals("minecraft:terracotta") ? "minecraft:granite_slab" : block + "_slab";
     }
 
     // ---- Square sails -------------------------------------------------------------------------
@@ -75,7 +79,7 @@ final class Canvas {
             int w = (int) Math.round(hw);
             for (int z = -w; z <= w; z++) {
                 double u = z / Math.max(1.0, hw);
-                if (v > 1 - 0.14 * (1 - Math.pow(Math.min(1, Math.abs(u) / 0.8), 2)) + 1e-6) continue;
+                if (high >= 9 && v > 1 - 0.14 * (1 - Math.pow(Math.min(1, Math.abs(u) / 0.8), 2)) + 1e-6) continue;
                 double full = Math.sin(Math.PI * Math.pow(v, 0.8) * 0.80) * (1 - Math.pow(Math.abs(u), 2.6) * 0.72);
                 at[z + mid][j] = (int) Math.round(belly * Math.max(0, full));
             }
@@ -85,7 +89,7 @@ final class Canvas {
             if (f < 0) continue;
             int z = i - mid, y = yard - j;
             double v = j / (double) high, u = z / Math.max(1.0, head + (base - head) * v);
-            boolean edge = at[i - 1][j] < 0 || at[i + 1][j] < 0 || j == high || at[i][j + 1] < 0;
+            boolean edge = high >= 9 && (at[i - 1][j] < 0 || at[i + 1][j] < 0 || j == high || at[i][j + 1] < 0);
             String c = colour(u, v, base, high, edge, emblem);
             m.set(x + f, y, z, c);
             int up = j == 1 ? 0 : at[i][j - 1], down = j == high ? -1 : at[i][j + 1];
@@ -109,11 +113,12 @@ final class Canvas {
     /** Rolled up along the yard and tied. */
     private void furl(int x, int yard, int head, int high) {
         for (int z = -head; z <= head; z++) {
-            boolean gasket = Math.floorMod(z, 4) == 2;
-            String c = cloth == Sailcloth.TANNED ? "minecraft:terracotta" : wool(cloth == Sailcloth.STRIPED && Math.floorMod(z, 4) == 0 ? "red" : "white");
-            m.set(x, yard - 1, z, gasket ? "minecraft:brown_wool" : c);
-            if (!gasket && high > 9 && Math.abs(z) < head - 1) m.stairs(x, yard - 2, z, shaped(c), "west", true);
-            if (high > 9) m.stairs(x + 1, yard - 1, z, shaped(gasket ? "minecraft:brown_wool" : c), "west", false);
+            boolean gasket = Math.floorMod(z, 5) == 2;
+            String c = gasket ? wool("brown") : colour(z / (double) head, 0.5, head, high, false, false);
+            m.set(x, yard - 1, z, c);
+            if (high > 9) m.stairs(x + 1, yard - 1, z, shaped(c), "west", false);
+            // The bunt hangs heavier than the yardarms.
+            if (high > 9 && Math.abs(z) < head * 2 / 3) m.set(x, yard - 2, z, gasket ? c + "_slab" : slab(c), "type", "top");
         }
     }
 

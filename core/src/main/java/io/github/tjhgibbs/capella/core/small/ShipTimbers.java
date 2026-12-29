@@ -8,29 +8,30 @@ import io.github.tjhgibbs.capella.core.params.Params;
  * lighter than either, as scrubbed decks are.
  */
 final class ShipTimbers {
-    /** Planking wood, structure, decks and trim. */
-    private final String hull, frame, deck, trim;
+    /** Planking wood, structure, decks, trim, and the boarding of the castles. */
+    private final String hull, frame, deck, trim, boards;
     /** Below the water, where she is payed with tar. */
     final String bottom;
     /** Masts and yards. */
     final String spar;
 
-    private ShipTimbers(String hull, String frame, String deck, String trim, String bottom, String spar) {
+    private ShipTimbers(String hull, String frame, String deck, String trim, String boards, String bottom, String spar) {
         this.hull = hull;
         this.frame = frame;
         this.deck = deck;
         this.trim = trim;
+        this.boards = boards;
         this.bottom = mc(bottom);
         this.spar = mc(spar);
     }
 
     static ShipTimbers of(Params.ShipTimber t) {
         return switch (t) {
-            case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "spruce_planks", "stripped_spruce_log");
-            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "dark_oak_planks", "stripped_oak_log");
-            // Black as pitch needs the relief the other way about: paler rails on dark sides.
-            case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "dark_oak_log", "stripped_spruce_log");
-            case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "spruce_planks", "stripped_spruce_log");
+            case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "oak", "spruce_planks", "stripped_spruce_log");
+            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "dark_oak_planks", "stripped_oak_log");
+            // Black as pitch needs the relief the other way about: paler rails on dark sides, and painted castles.
+            case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "mangrove", "dark_oak_log", "stripped_spruce_log");
+            case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "pale_oak", "spruce_planks", "stripped_spruce_log");
         };
     }
 
@@ -46,9 +47,8 @@ final class ShipTimbers {
         return mc("stripped_" + hull + "_log");
     }
 
-    /** Boarding of a castle: mostly plain, with a grained board at breast height. */
-    String strakeOr(int course) {
-        return planks();
+    String boards() {
+        return mc(boards + "_planks");
     }
 
     String hullStairs() {

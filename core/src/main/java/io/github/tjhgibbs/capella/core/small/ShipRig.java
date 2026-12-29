@@ -2,8 +2,6 @@ package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
-import io.github.tjhgibbs.capella.core.params.Params.Sailcloth;
-import io.github.tjhgibbs.capella.core.params.Params.Sails;
 
 /** Masts and tops, yards and the sails on them, shrouds and pennants. The wind is always from right astern. */
 final class ShipRig {
@@ -58,8 +56,8 @@ final class ShipRig {
             lateen(a, i % 2 == 0 ? 1 : -1, a.x() - next, (s.main.x() - a.x()) / 2, Math.max(2, s.l / 26.0));
             shrouds(a, 1, (int) (a.top() * 0.86));
         }
-        shrouds(s.main, s.l < 58 ? 2 : 3, s.main.crow() - 2);
-        shrouds(s.foremast, 2, s.foremast.crow() - 2);
+        shrouds(s.main, s.l < 58 ? 1 : s.l < 90 ? 2 : 3, s.main.crow() - 2);
+        shrouds(s.foremast, s.l < 90 ? 1 : 2, s.foremast.crow() - 2);
         bowsprit(s.weather + s.fore.length * s.storey, (int) Math.round(s.l * 0.2), s.l >= 58);
     }
 
@@ -135,7 +133,7 @@ final class ShipRig {
             if (Math.floorMod(i, 2) == 0 && i > 0) m.stairs(x, y - 1, 0, t.trimStairs(), "west", true);
         }
         if (sail) {
-            int i = reach * 7 / 10, hw = (int) Math.round(s.b * 0.62), y = y0 + i / 2 - 2;
+            int i = reach * 7 / 20 * 2, hw = (int) Math.round(s.b * 0.62), y = y0 + i / 2 - 1;
             canvas.square(from + i, y, Math.max(3, y - (int) (hw * 1.1) - 1), hw, hw, 1.6, false);
         }
     }
@@ -163,9 +161,8 @@ final class ShipRig {
         for (int y = y0; y <= y1; y++) {
             double f = (y - y0) / Math.max(1.0, y1 - y0);
             int x = (int) Math.round(x0 + (x1 - x0) * f), z = (int) Math.round(z0 + (z1 - z0) * f);
-            if (z != pz) m.setIfAir(px, y, z, t.frameFence());
-            if (x != px || z != pz) m.setIfAir(px, y, pz, t.frameFence());
-            m.setIfAir(x, y, z, t.frameFence());
+            for (int q = Math.min(z, pz); q <= Math.max(z, pz); q++) m.setIfAir(px, y, q, t.frameFence());
+            for (int q = Math.min(x, px); q <= Math.max(x, px); q++) m.setIfAir(q, y, z, t.frameFence());
             px = x;
             pz = z;
         }

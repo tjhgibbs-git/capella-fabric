@@ -78,7 +78,8 @@ final class ShipCastles {
     private void after(int i) {
         int y = s.weather + i * h, x0 = stern(i), x1 = s.aft[i];
         IntUnaryOperator side = afterSide(i);
-        storey(y, x0, x1, side, true, i);
+        // Under a cog's square platform the walls keep to the hull.
+        storey(y, x0, x1, s.type == BuildingType.COG ? s::side : side, true, i);
         int up = i + 1 < s.aft.length ? s.aft[i + 1] + 1 : x0;
         roof(y + h, x0, x1, up, x1, side, i + 1 < s.aft.length ? afterSide(i + 1) : null);
         if (x0 < 0) for (int z = -side.applyAsInt(0); z <= side.applyAsInt(0); z++) for (int x = x0; x < stern(i - 1); x++) {
@@ -88,8 +89,8 @@ final class ShipCastles {
     }
 
     private void forward(int i) {
-        int y = s.weather + i * h, x0 = s.fore[i], x1 = i == 0 && s.type == BuildingType.CARRACK ? s.l - 1 : stem();
-        IntUnaryOperator side = i == 0 && s.type == BuildingType.CARRACK ? s::side : foreSide();
+        int y = s.weather + i * h, x0 = s.fore[i], x1 = i == 0 ? s.l - 1 : stem();
+        IntUnaryOperator side = i == 0 ? s::side : foreSide();
         storey(y, x0, x1, side, false, i);
         roof(y + h, x0, stem(), x0, i + 1 < s.fore.length ? s.fore[i + 1] - 1 : stem(), foreSide(), null);
     }
@@ -111,7 +112,7 @@ final class ShipCastles {
                 // The hull's own sheer sweeps up through the lowest storey.
                 if (i == 0 && x != front && !m.air(x, q, z) && s.full(x, q, z)) continue;
                 if (post) s.log(x, q, z, t.wale(), "y");
-                else m.set(x, q, z, q == y ? t.planks() : t.strakeOr(q - y));
+                else m.set(x, q, z, t.boards());
             }
             if (post) continue;
             if (s.type == BuildingType.COG && x != front) {
@@ -132,12 +133,12 @@ final class ShipCastles {
      * column to its fellow, along x or along z.
      */
     private void light(int x, int y, int z, int toward, boolean alongX, boolean single) {
-        int head = y + h - 2, sill = y + 1;
+        int head = Math.max(y + 2, y + h - 2), sill = y + 1;
         for (int q = sill; q < head; q++) {
-            if (m.is(x, q, z, t.wale()) || s.weather == y && q < s.rail(x)) continue;
+            if (m.is(x, q, z, t.wale()) || s.weather == y && q < s.rail(x) && (alongX || x <= 0)) continue;
             m.set(x, q, z, "minecraft:glass_pane");
         }
-        if (single || m.is(x, head, z, t.wale())) return;
+        if (single || h < 4 || m.is(x, head, z, t.wale())) return;
         m.stairs(x, head, z, t.frameStairs(), alongX ? Mason.dir(-toward, 0) : Mason.dir(0, -toward), true);
     }
 
@@ -175,7 +176,7 @@ final class ShipCastles {
     }
 
     private void breast(int x, int y, int z, int along) {
-        m.set(x, y, z, t.planks());
+        m.set(x, y, z, t.boards());
         if (Math.floorMod(along, 3) != 0) m.set(x, y + 1, z, t.trimPlanks());
         else m.slab(x, y + 1, z, t.trimSlab(), false);
     }

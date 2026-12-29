@@ -23,8 +23,8 @@ final class ShipWays {
         for (int i = s.decks.length - 2; i >= 0; i--) {
             int lo = s.decks[i], hi = s.decks[i + 1], turn = i % 2 == 0 ? 1 : -1;
             // One pair of stairs under the sterncastle, one forward of the main mast, on opposite sides of the ship.
-            boolean one = flight(lo, hi, s.l * (s.l < 58 ? 64 : 68) / 100, turn, 0);
-            boolean two = flight(lo, hi, s.l * (30 + 6 * (i % 2)) / 100, -turn, 0);
+            boolean one = flight(lo, hi, s.l * (s.l < 58 ? 64 : 68) / 100, turn);
+            boolean two = flight(lo, hi, s.l * (30 + 6 * (i % 2)) / 100, -turn);
             if (!one && !two) ladder(lo, hi);
         }
     }
@@ -35,7 +35,7 @@ final class ShipWays {
      * Cuts a stair between two decks as near as it will go to {@code want}, on the side asked for if there is room.
      * It needs a clear way on and off, and a hull wide enough for its whole length.
      */
-    private boolean flight(int lo, int hi, int want, int side, int tries) {
+    private boolean flight(int lo, int hi, int want, int side) {
         int n = hi - lo;
         for (int wide = s.b >= 10 ? 3 : s.b >= 5 ? 2 : 1; wide >= 1; wide--) {
             for (int off = 0; off < s.l / 3; off++) for (int sign = -1; sign <= 1; sign += 2) for (int turn = 0; turn < 2; turn++) for (int up = -1; up <= 1; up += 2) {

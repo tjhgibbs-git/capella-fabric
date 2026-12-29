@@ -165,6 +165,7 @@ class ShipTest {
         List<BuildingParams> all = fleet();
         for (int l = 9; l <= 19; l += 2) all.add(ship(BuildingType.SAILBOAT, l, 3 + l % 5, 8 + l % 7 * 2));
         int turn = 0;
+        List<String> wrong = new ArrayList<>();
         for (BuildingParams p : all) {
             p.set(Params.SAILS, Sails.values()[turn++ % 3]);
             Mason m = Harbour.blocks(p);
@@ -192,8 +193,9 @@ class ShipTest {
                 if (m.air(x, y, z) || m.is(x, y, z, Tide.DRY) || seen.contains(Walker.key(x, y, z))) continue;
                 if (loose++ == 0) first = m.get(x, y, z).key() + " at " + x + " " + y + " " + z;
             }
-            assertEquals(0, loose, first + " in " + p.encode());
+            if (loose > 0) wrong.add(loose + " loose: " + first + " in " + p.encode());
         }
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
     @Test
@@ -210,5 +212,57 @@ class ShipTest {
             }
             assertTrue(hi - lo + 1 >= l * 0.45, l + "x" + w + ": " + lo + ".." + hi);
         }
+    }
+
+    /** Ladders, lanterns, carpets and doors have what they need to stay up when a neighbour changes. */
+    @Test
+    void fittingsAreHeldUp() {
+        for (BuildingParams p : fleet()) {
+            Ship s = new Ship(p);
+            Mason m = Harbour.blocks(p);
+            int[] b = m.bounds();
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
+                BlockState c = m.get(x, y, z);
+                if (c == null) continue;
+                String at = c.key() + " at " + x + " " + y + " " + z + " in " + p.encode();
+                if (c.name.endsWith("ladder")) {
+                    String f = c.prop("facing");
+                    BlockState behind = m.get(x + (f.equals("west") ? 1 : f.equals("east") ? -1 : 0), y, z + (f.equals("south") ? -1 : f.equals("north") ? 1 : 0));
+                    assertTrue(behind != null && Tide.holds(behind) && !behind.name.endsWith("pane"), at);
+                } else if (c.name.endsWith("lantern")) assertFalse(m.air(x, y + ("true".equals(c.prop("hanging")) ? 1 : -1), z), at);
+                else if (c.name.endsWith("carpet") || c.name.endsWith("_door") && "lower".equals(c.prop("half")) || c.name.endsWith("candle")) assertFalse(m.air(x, y - 1, z), at);
+                else if (c.name.endsWith("_bed")) assertTrue(s.full(x, y - 1, z) || m.is(x, y - 1, z, s.t.deck()) || !m.air(x, y - 1, z), at);
+            }
+        }
+    }
+
+    @Test
+    void everySettingShows() {
+        for (BuildingType t : DECKED) for (int size = 0; size < 2; size++) {
+            int[] l = Params.range(Params.LENGTH, t), w = Params.range(Params.WIDTH, t), h = Params.range(Params.HEIGHT, t), d = Params.defaultSize(t);
+            BuildingParams p = size == 0 ? ship(t, l[0], w[0], h[0]) : ship(t, d[0], d[1], d[2]);
+            assertTrue(count(Harbour.blocks(p), "glass_pane") > 0, t + ": no windows");
+            Mason bare = Harbour.blocks(p.copy().set(Params.FURNISHINGS, false));
+            assertTrue(count(bare, "barrel") == 0 && count(bare, "red_carpet") == 0, t + ": not bare");
+            assertTrue(count(Harbour.blocks(p), "barrel") > 0, t + ": nothing aboard");
+            Set<String> sides = new HashSet<>();
+            for (Mooring v : Mooring.values()) sides.add(java.util.Arrays.toString(plank(p.copy().set(Params.MOORING, v))));
+            assertEquals(3, sides.size(), t.name());
+            Set<Integer> woods = new HashSet<>();
+            for (Params.ShipTimber v : Params.ShipTimber.values()) woods.add(count(Harbour.blocks(p.copy().set(Params.SHIP_TIMBER, v)), "dark_oak_planks"));
+            assertTrue(woods.size() >= 2, t.name());
+        }
+    }
+
+    /** Blocks beyond each side of the hull at the entry port, at deck level and below. */
+    private static int[] plank(BuildingParams p) {
+        Ship s = new Ship(p);
+        Mason m = Harbour.blocks(p);
+        int[] n = new int[2];
+        for (int y = 0; y <= 10; y++) for (int z = s.b + 2; z < s.b + 12; z++) {
+            if (!m.air(s.port, y, -z) && !m.get(s.port, y, -z).name.contains("wool")) n[0]++;
+            if (!m.air(s.port, y, z) && !m.get(s.port, y, z).name.contains("wool")) n[1]++;
+        }
+        return n;
     }
 }

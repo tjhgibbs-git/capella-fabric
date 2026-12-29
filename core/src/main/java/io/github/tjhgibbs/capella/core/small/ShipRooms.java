@@ -114,7 +114,7 @@ final class ShipRooms {
             s.keep(x, y, z);
         }
         for (int q = y; q < y + 2; q++) if (m.is(x0 + 2, q, lane1 + 1, "minecraft:iron_bars")) m.clear(x0 + 2, q, lane1 + 1);
-        m.setIfAir(x0 + 4, y, lane1 + 2, "minecraft:hay_block", "axis", "x");
+        if (s.full(x0 + 4, y - 1, lane1 + 2)) m.setIfAir(x0 + 4, y, lane1 + 2, "minecraft:hay_block", "axis", "x");
     }
 
     /** Hammocks slung between posts along the sides, and mess tables down the middle of a broad ship. */
@@ -276,10 +276,11 @@ final class ShipRooms {
         for (int x = 0; x < len; x++) for (int k = -1; k <= 1; k++) {
             int h = boat.half(x, k);
             for (int z = -h; z <= h; z++) {
-                boolean shell = k < 0 || Math.abs(z) == h || Math.abs(z) > boat.half(x - 1, k) || Math.abs(z) > boat.half(x + 1, k) || x == 0 || x == len - 1;
+                boolean shell = k < 0 || Math.abs(z) == h || Math.abs(z) > boat.half(x - 1, k) || Math.abs(z) > boat.half(x + 1, k) || boat.half(x - 1, k) <= 0 || boat.half(x + 1, k) <= 0;
                 if (k == 1 && shell) m.slab(x0 + x, y + 2, z, t.frameSlab(), false);
                 else if (shell) ShipHull.lay(m, x0 + x, y + 1 + k, z, k < 0 ? t.trimPlanks() : t.strake());
-                else if (k == 0 && x % 3 == 0) m.slab(x0 + x, y + 1, z, t.trimSlab(), false);
+                if (k == 0 && Math.abs(z) > boat.half(x, -1) && z != 0) m.stairs(x0 + x, y, z, t.trimStairs(), Mason.dir(0, -z), true);
+                if (k == 0 && !shell && x % 3 == 0) m.slab(x0 + x, y + 1, z, t.trimSlab(), false);
             }
         }
         for (int x = x0 - 1; x <= x0 + len; x++) for (int z = -3; z <= 3; z++) s.keep(x, y, z);
@@ -297,7 +298,7 @@ final class ShipRooms {
         for (int q = lo; q < hi + s.storey - 1; q++) {
             boolean floor = q == hi - 1 || q == s.weather - 1;
             for (int i = s.aft.length; i > 0; i--) floor |= q == s.weather + i * s.storey - 1;
-            m.setIfAir(x, q, z - 1, t.planks());
+            if (!s.full(x, q, z - 1)) m.set(x, q, z - 1, t.planks());
             for (int dx = -1; dx <= 1; dx += 2) if (!floor) m.set(x + dx, q, z, t.planks());
             if (!floor) m.set(x, q, z + 1, t.planks());
             m.clear(x, q, z);
