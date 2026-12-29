@@ -1,0 +1,257 @@
+package io.github.tjhgibbs.capella.core.small;
+
+import io.github.tjhgibbs.capella.core.params.Params;
+
+/** What the halls of a {@link BoatHall} hold: hulls, spars and stores, skiffs, tackle, light. */
+final class BoatHallFittings {
+    private final BoatHall b;
+    private final Mason m;
+    private final Style s;
+    private final Goods goods;
+    private final int q;
+
+    BoatHallFittings(BoatHall b) {
+        this.b = b;
+        m = b.m;
+        s = b.s;
+        q = b.q;
+        goods = new Goods(b);
+    }
+
+    void fill() {
+        for (int i = 0; i < b.n; i++) {
+            switch (b.use(i)) {
+                case HULL -> hull(i);
+                case STORES -> {
+                    if (b.furnish) stores(i);
+                }
+                case WATER -> {
+                    footbridge(i);
+                    if (b.furnish) skiffs(i);
+                }
+            }
+            if (b.furnish) quays(i);
+            if (b.crane) tackle(i);
+            lights(i);
+        }
+        front();
+    }
+
+    private void hull(int i) {
+        int zc = b.centre(i), beam = 2 * b.c - 1, room = b.b - 2 - (b.head + 2);
+        boolean slip = b.slip(i);
+        int length = Math.min(room, beam * 5), gallery = b.level[1];
+        // On the slip the deck comes level with the gallery; afloat, as near the quay as she will float.
+        int free = Math.max(2, Math.min(5, q)), draught = b.c >= 4 ? 3 : 2;
+        if (slip) {
+            int deep = gallery - q - 1;
+            draught = deep * 2 / 5;
+            free = deep - draught;
+        }
+        HullLines lines = new HullLines(length, beam, draught, free);
+        int stern = b.head + 2 + (room - length) / 2;
+        Stocks ship = new Stocks(b, lines, stern, 1, zc, slip ? q + 1 : -draught, !slip);
+        ship.build(b.p.get(Params.HULL_STAGE));
+        int mid = stern + length / 2;
+        if (slip) {
+            blocks(ship, zc);
+            if (b.p.get(Params.HULL_STAGE) != Params.HullStage.KEEL) for (int side : new int[]{-1, 1}) {
+                int x = mid + side * length / 6 - 1;
+                open(x, 2, zc + side * b.edge, gallery);
+                ship.brow(x, 2, side, b.edge, gallery);
+            }
+            return;
+        }
+        for (int side : new int[]{-1, 1}) gangway(ship, mid + side * length / 6 - 1, zc, side, free);
+        if (b.furnish) benches(ship, zc, free);
+    }
+
+    /** Takes the rail away where a plank goes over. */
+    private void open(int x, int width, int z, int y) {
+        for (int k = 0; k < width; k++) m.clear(x + k, y, z);
+    }
+
+    /** A brow from the quay to a hull afloat; if the quay is much higher, steps go down to it in the quay's edge. */
+    private void gangway(Stocks ship, int x, int zc, int side, int deck) {
+        int z = zc + side * (b.c + 1), drop = q - deck;
+        if (drop == 0) {
+            ship.brow(x, 2, side, b.c + 1, q);
+            return;
+        }
+        if (drop < 0) return;
+        for (int k = 0; k <= drop + 1; k++) {
+            int cx = x + 1 - k, level = Math.max(deck, q - 1 - k + 1);
+            for (int y = deck; y < q + 2; y++) if (y >= level) m.clear(cx, y, z);
+            b.trim(cx, level - 1, z);
+        }
+        for (int k = 0; k < drop; k++) {
+            int cx = x + 2 + drop - 1 - k;
+            for (int y = q - 1 - k; y < q; y++) m.clear(cx, y, z);
+            m.stairs(cx, q - 1 - k, z, s.plinth.stairs(b.seed, cx, q, z, 0), "east", false);
+        }
+        for (int cx = x - drop; cx < x; cx++) {
+            // The rest of the edge stays as it was.
+            for (int y = deck - 1; y < q; y++) b.trim(cx, y, z);
+        }
+        for (int y = deck; y < q; y++) for (int cx = x; cx <= x + 1; cx++) m.clear(cx, y, z);
+        ship.brow(x, 2, side, b.c + 1, deck);
+    }
+
+    /** Rowing benches either side of a gangway, for a hull that is wide enough to have one. */
+    private void benches(Stocks ship, int zc, int deck) {
+        HullLines h = ship.lines;
+        for (int st = h.length / 5; st < h.length * 3 / 4; st += 2) for (int side : new int[]{-1, 1}) for (int o = 2; o < h.half(st, deck - 1); o++) {
+            int x = ship.x(st), z = zc + side * o;
+            if (m.air(x, deck, z) && !m.air(x, deck - 1, z) && m.air(x, deck + 1, z) && h.sheer(st) == 0 && m.air(x - 1, deck, z)) m.slab(x, deck, z, b.hullSlab, false);
+        }
+    }
+
+    /** Keel blocks and bilge shores under a hull on the slip. */
+    private void blocks(Stocks ship, int zc) {
+        for (int st = 1; st < ship.lines.length; st += 3) {
+            int x = ship.x(st);
+            int[] at = ship.half(st, 1) >= 3 ? new int[]{0, -ship.half(st, 1) + 1, ship.half(st, 1) - 1} : new int[]{0};
+            for (int o : at) {
+                int top = q + 1;
+                while (top < q + 6 && m.air(x, top, zc + o)) top++;
+                if (m.air(x, top, zc + o)) continue;
+                for (int y = top - 1; y >= -8 && m.air(x, y, zc + o); y--) b.log(x, y, zc + o, o == 0 ? "z" : "y");
+            }
+        }
+    }
+
+    // ---- Stores and small craft ---------------------------------------------------------------
+
+    /** Masts and spars in long stacks down the middle, the rest in bays either side: lanes that cross and cover to use. */
+    private void stores(int i) {
+        int zc = b.centre(i), x0 = b.head, x1 = b.b - 6;
+        for (int x = x0; x + 9 <= x1; x += 13) {
+            int len = Math.min(11, x1 - x);
+            double draw = b.chance("spars", x, i, 0);
+            goods.timber(x, x + len - 1, zc - 2, zc, q, draw < 0.5 ? 3 : 2, b.hullLog, "x");
+            if (b.c >= 4) goods.timber(x + 2, x + len, zc + 2, zc + 3, q, draw < 0.5 ? 1 : 2, s.timberLog, "x");
+        }
+        if (b.hw >= 8) for (int k = 1; k + 1 < b.bays; k++) for (int side : new int[]{-1, 1}) {
+            double draw = b.chance("stores", k, i, side);
+            if (draw < 0.25) continue;
+            int o0 = b.c + 2, o1 = Math.min(o0 + 1, b.wallLane - b.flightWidth - 1), x = b.line(k) + 2;
+            if (o1 < o0) continue;
+            goods.any((draw * 7) % 1, x, x + 2 + (int) (draw * 10) % 2, zc + Math.min(side * o0, side * o1), zc + Math.max(side * o0, side * o1), q, draw > 0.6 ? 2 : 1);
+        }
+    }
+
+    /** A crossing at gallery height where there is no hull to walk over, half way down the hall. */
+    private void footbridge(int i) {
+        if (b.b - b.head < 14) return;
+        int zc = b.centre(i), x = b.line(b.bays / 2 + 1) - 1, y = b.level[1];
+        for (int dx = -1; dx <= 3; dx++) for (int o = -b.edge; o <= b.edge; o++) {
+            boolean rail = dx == -1 || dx == 3, end = Math.abs(o) == b.edge;
+            if (end) {
+                if (!rail) m.clear(x + dx, y, zc + o);
+                continue;
+            }
+            if (rail) b.log(x + dx, y - 1, zc + o, "z");
+            else b.plank(x + dx, y - 1, zc + o);
+            if (rail) b.fence(x + dx, y, zc + o);
+        }
+        // Struts to the gallery posts keep so long a span honest.
+        for (int side : new int[]{-1, 1}) for (int dx : new int[]{-1, 3}) {
+            m.stairs(x + dx, y - 2, zc + side * (b.edge - 1), s.timberStairs, side < 0 ? "north" : "south", true);
+        }
+    }
+
+    private void skiffs(int i) {
+        int zc = b.centre(i);
+        for (int k = 0; k < (b.b - b.head) / 12; k++) {
+            int x = b.head + 3 + k * 12, z = zc + (k % 2 == 0 ? -1 : 1) * Math.max(0, b.c - 2);
+            if (b.chance("skiff", k, i, 0) < 0.25) continue;
+            skiff(x, z);
+        }
+    }
+
+    /** A pulling boat, seven blocks by three. */
+    private void skiff(int x, int z) {
+        for (int dx = 0; dx <= 6; dx++) for (int dz = -1; dz <= 1; dz++) {
+            boolean end = dx == 0 || dx == 6;
+            if (end && dz != 0) continue;
+            m.set(x + dx, -1, z + dz, b.hull);
+            if (end) m.slab(x + dx, 0, z, b.hullSlab, false);
+            else if (dz != 0) m.set(x + dx, 0, z + dz, b.hullSlab.replace("_slab", "_trapdoor"), "facing", dz < 0 ? "south" : "north", "open", "true", "half", "bottom");
+        }
+        for (int dx : new int[]{2, 4}) m.slab(x + dx, 0, z, b.hullSlab, false);
+    }
+
+    /** Benches, racks and coils against the outer walls and round the head of the berth. */
+    private void quays(int i) {
+        int zc = b.centre(i);
+        for (int side : new int[]{-1, 1}) {
+            boolean outer = side < 0 ? i == 0 : i == b.n - 1;
+            if (!outer) continue;
+            for (int k = 0; k < b.bays; k++) {
+                int x = b.line(k) + 2, z = zc + side * b.hw;
+                double draw = b.chance("bench", k, i, side);
+                if (flightAt(x, side) || flightAt(x + b.bay - 4, side) || draw < 0.2) continue;
+                for (int dx = 0; dx <= b.bay - 4; dx++) {
+                    if (draw < 0.45) {
+                        // Oars stood in a rack.
+                        b.fence(x + dx, q, z);
+                        b.fence(x + dx, q + 1, z);
+                    } else if (draw < 0.7) {
+                        if (dx == 0) m.set(x, q, z, "minecraft:fletching_table");
+                        else if (dx == b.bay - 4) m.set(x + dx, q, z, "minecraft:crafting_table");
+                        else m.slab(x + dx, q, z, s.timberSlab, true);
+                    } else if (dx % 2 == 0) goods.coil(x + dx, z, q);
+                    else m.set(x + dx, q, z, "minecraft:barrel", "facing", "up");
+                }
+            }
+        }
+    }
+
+    private boolean flightAt(int x, int side) {
+        int rise = b.level[1] - q;
+        return side < 0 ? x >= b.a + 4 && x <= b.a + 6 + rise : x <= b.b - 2 && x >= b.b - 4 - rise;
+    }
+
+    /** A hoist on a beam under the ties, its fall hanging over the berth. */
+    private void tackle(int i) {
+        int zc = b.centre(i), x = b.line(Math.max(1, b.bays / 2)) + (b.use(i) == BoatHall.Use.HULL ? 0 : -b.bay);
+        if (x <= b.a + 2) return;
+        int z = zc + 3 <= zc + b.hw - 2 ? zc + 3 : zc, low = b.level[1] + (b.h >= 14 ? 4 : 2);
+        if (b.base - 2 <= low) return;
+        for (int y = low; y < b.base - 1; y++) {
+            if (!m.air(x, y, z)) return;
+        }
+        for (int y = low + 1; y < b.base - 1; y++) b.chain(x, y, z);
+        m.set(x, low, z, "minecraft:polished_deepslate_wall");
+    }
+
+    private void lights(int i) {
+        int zc = b.centre(i);
+        for (int k = 0; k < b.bays; k++) for (int side : new int[]{-1, 1}) {
+            if ((k + (side > 0 ? 1 : 0)) % 2 == 0) continue;
+            for (int t = 1; t + 1 < b.level.length; t++) {
+                int x = b.line(k) + b.bay / 2, z = zc + side * (b.edge + 1), y = b.level[t] - 1;
+                if (!m.air(x, y, z) && m.air(x, y - 1, z)) m.set(x, y - 1, z, "minecraft:lantern", "hanging", "true");
+            }
+        }
+        for (int k = 1; k < b.bays; k += 3) for (int side : new int[]{-1, 1}) {
+            int x = b.line(k), z = zc + side * Math.max(1, b.hw / 2);
+            if (m.air(x, b.base - 2, z) && !m.air(x, b.base - 1, z) && b.h >= 12) b.hang(x, b.base - 1, z, 2);
+        }
+    }
+
+    // ---- The quay in front --------------------------------------------------------------------
+
+    private void front() {
+        int apron = b.l - 1 - b.b, x = b.b + apron - 1;
+        for (int i = 0; i < b.n; i++) for (int side : new int[]{-1, 1}) {
+            if (b.use(i) == BoatHall.Use.STORES) continue;
+            HarbourKit.bollard(m, s, x, q, b.centre(i) + side * (b.c + 2));
+        }
+        for (int i = 0; i <= b.n; i++) b.lamp(x, q, b.wallLine(i));
+        if (!b.crane || apron < 7 || b.hw < 7) return;
+        int line = b.n / 2, z = b.wallLine(line) + (line == 0 ? -1 : 0), cx = x - 4;
+        // The jib swings over the nearer berth.
+        HarbourKit.crane(m, s, cx, q, z, "south", Math.min(b.h - 2, 10), Math.min(b.hw, 9));
+    }
+}

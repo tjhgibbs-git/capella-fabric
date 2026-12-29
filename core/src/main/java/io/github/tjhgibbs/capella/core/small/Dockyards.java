@@ -3,15 +3,18 @@ package io.github.tjhgibbs.capella.core.small;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 
-/** Placeholder: see {@link Harbour}. */
+/** Where ships are built and laid up, and their cargoes stored. See {@link Harbour} for the datum. */
 final class Dockyards {
     private Dockyards() {
     }
 
     static Mason build(BuildingParams p) {
-        Mason m = new Mason(p.seed());
-        int l = p.integer(Params.LENGTH), w = p.integer(Params.WIDTH), z0 = -w / 2;
-        for (int x = 0; x < l; x++) for (int z = z0; z < z0 + w; z++) for (int y = -3; y < p.integer(Params.QUAY_HEIGHT); y++) m.set(x, y, z, "minecraft:oak_planks");
-        return m;
+        Yard yard = switch (p.get(Params.TYPE)) {
+            case SLIPWAY -> new Slipway(p);
+            case BOATHALL -> new BoatHall(p);
+            default -> new Warehouse(p);
+        };
+        yard.build();
+        return yard.m;
     }
 }
