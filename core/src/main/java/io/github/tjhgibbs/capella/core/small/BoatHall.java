@@ -31,8 +31,8 @@ final class BoatHall extends Yard {
         n = p.integer(Params.HALL_BAYS);
         hw = (w - 1) / 2;
         margin = hw >= 8 ? 4 : 2;
-        a = 3;
-        int room = l - 1 - a - (l < 40 ? 4 : l < 60 ? 5 : 6), best = 6;
+        a = l < 40 ? 2 : 3;
+        int room = l - 1 - a - (l < 40 ? 3 : l < 60 ? 5 : 6), best = 6;
         for (int size : hw >= 9 ? new int[]{8, 10} : new int[]{6, 8}) {
             if (room / size >= 3 && (room % size < room % best || best == 6 && hw >= 9 && room >= 24)) best = size;
         }
@@ -76,11 +76,16 @@ final class BoatHall extends Yard {
         return Math.max(0, Math.min(n - 1, Math.floorDiv(z - wallLine(0), 2 * hw + 2)));
     }
 
+    /** Height of a building slip's floor, in half blocks so that it can be walked. */
+    private int slope(int x) {
+        return Math.max(-8, 2 * q - Math.round((x - head + 1) * 2f * (q + 4) / (l - 1 - head)));
+    }
+
     /** Standing level of the ground, the berths and the water stairs beside them included. */
     int ground(int x, int z) {
         int i = hallAt(z), o = z - centre(i);
         if (use(i) == Use.STORES || x < head) return q;
-        if (Math.abs(o) <= c) return slip(i) ? Math.max(-4, q - (x - head) * (q + 4) / Math.max(1, b - head)) : -4;
+        if (Math.abs(o) <= c) return slip(i) ? Math.floorDiv(slope(x), 2) : -4;
         // Water stairs in the front quay, down to a landing a boat can come alongside.
         int down = x - (b + 2);
         if (o == c + 1 && !slip(i) && down >= 0 && b + 2 + q + 2 < l) return Math.max(0, q - 1 - down);
@@ -93,7 +98,7 @@ final class BoatHall extends Yard {
         quay(0, l - 1, z0, z1, this::ground);
         quayFace(new Face(true, z0, -1), 0, l - 1, 7);
         quayFace(new Face(true, z1, 1), 0, l - 1, 7);
-        for (int i = 0; i < n; i++) waterStairs(i);
+        for (int i = 0; i < n; i++) berth(i);
         landSteps(0, hw >= 8 ? 2 : 1);
         floors();
         for (int i = 0; i <= n; i++) wall(i);
@@ -101,7 +106,7 @@ final class BoatHall extends Yard {
             fronts(i);
             roof(a + 1, b - 1, centre(i) - hw + 2, centre(i) + hw - 2, base);
         }
-        for (int i = 0; i <= n; i++) if (piers) leads(i);
+        for (int i = 0; i <= n; i++) leads(i);
         for (int i = 0; i < n; i++) {
             trusses(i);
             galleries(i);
@@ -120,12 +125,25 @@ final class BoatHall extends Yard {
             int o = Math.abs(z - centre(hallAt(z)));
             boolean lip = x >= head && o == c + 1 || x == head - 1 && o <= c;
             if (use(hallAt(z)) != Use.STORES && lip) trim(x, q - 1, z);
-            else m.set(x, q - 1, z, ((x + z) % 7 == 0 && o < hw ? s.floorBorder : s.floorField).block(seed, x, q - 1, z, 0));
+            else m.set(x, q - 1, z, ((x - a) % bay == 0 || o > wallLane ? s.floorBorder : s.floorField).block(seed, x, q - 1, z, 0));
         }
     }
 
-    private void waterStairs(int i) {
-        if (use(i) == Use.STORES || slip(i) || b + 2 + q + 2 >= l) return;
+    /** Half steps and timber ways on a slip; ways out of the water of a wet berth. */
+    private void berth(int i) {
+        if (use(i) == Use.STORES) return;
+        int zc = centre(i);
+        if (slip(i)) {
+            for (int x = head; x < l; x++) for (int o = -c; o <= c; o++) {
+                int y = Math.floorDiv(slope(x), 2);
+                boolean way = Math.abs(o) == Math.max(1, c - 2);
+                if (Math.floorMod(slope(x), 2) == 1) m.slab(x, y, zc + o, way ? s.timberSlab : s.plinth.slab(seed, x, y, zc + o, 0), false);
+                else if (way) log(x, y - 1, zc + o, "x");
+            }
+            return;
+        }
+        for (int side : new int[]{-1, 1}) for (int y = -3; y < q; y++) m.set(head, y, zc + side * (c - 1), "minecraft:ladder", "facing", "east");
+        if (b + 2 + q + 2 >= l) return;
         int z = centre(i) + c + 1;
         for (int k = 0; k < q; k++) m.stairs(b + 2 + k, q - 1 - k, z, s.plinth.stairs(seed, b + 2 + k, 0, z, 0), "west", false);
     }
@@ -260,7 +278,7 @@ final class BoatHall extends Yard {
         boolean outer = Math.abs(z) == wallLine(n);
         int half = hw >= 8 && !outer ? 1 : 0;
         sea.buttress(z, half, q, base + (piers ? 1 : -2), hw >= 11 ? 3 : 2, piers ? hw / 2 : 0);
-        land.buttress(z, half, q, base + (piers ? 1 : -2), hw >= 11 ? 2 : 1, piers ? hw / 2 : 0);
+        land.buttress(z, half, q, base + (piers ? 1 : -2), hw >= 11 && a > 2 ? 2 : 1, piers ? hw / 2 : 0);
     }
 
     /** Head of the water gate's sides and how far it rises from there. */
@@ -285,7 +303,7 @@ final class BoatHall extends Yard {
         else for (int t = -c; t <= c; t++) {
             // The portcullis hangs in the head of the arch.
             int top = spring + f.rise(t, c, rise) - 1;
-            for (int y = Math.max(top - 3, spring - 1); y <= top; y++) if (f.air(zc + t, y, back)) f.set(zc + t, y, back, "minecraft:iron_bars");
+            for (int y = Math.max(q + 3, Math.max(top - (h < 12 ? 1 : 3), spring - 1)); y <= top; y++) if (f.air(zc + t, y, back)) f.set(zc + t, y, back, "minecraft:iron_bars");
         }
         // Posterns from the quays inside to the one in front.
         int o = (c + 1 + wallLane) / 2 + (hw >= 11 ? 1 : 0), half = hw >= 11 ? 1 : 0;
@@ -420,17 +438,19 @@ final class BoatHall extends Yard {
         for (int t = 1; t + 1 < level.length; t++) for (int side : new int[]{-1, 1}) {
             boolean landward = (t % 2 == 1) == (side < 0);
             int rise = level[t] - level[t - 1], x = landward ? a + 5 : b - 3;
-            int z = side < 0 ? zc - wallLane : zc + wallLane - flightWidth + 1;
+            // In a short hall flights over one another would meet: every other one keeps to the inner lane.
+            int lane = wallLane - (t % 2 == 0 && b - a < 2 * rise + 9 ? flightWidth : 0);
+            int z = side < 0 ? zc - lane : zc + lane - flightWidth + 1;
             for (int k = 0; k < rise; k++) for (int f = 0; f < flightWidth; f++) for (int v = 1; v <= 3; v++) {
                 int fx = x + (landward ? k : -k);
                 if (m.is(fx, level[t - 1] + k + v, z + f, s.timberFence)) m.clear(fx, level[t - 1] + k + v, z + f);
             }
             flight(x, level[t - 1], z, landward ? "east" : "west", rise, flightWidth, s.timberStairs);
             // The gallery is railed where the flight comes up through it.
-            int lane = side < 0 ? z + flightWidth : z - 1;
+            int guard = side < 0 ? z + flightWidth : z - 1;
             for (int k = 0; k < rise - 1; k++) {
                 int fx = x + (landward ? k : -k);
-                if (level[t - 1] + k + 3 >= level[t] - 1 && m.air(fx, level[t] - 1, z)) m.set(fx, level[t], lane, s.timberTrapdoor, "facing", side < 0 ? "south" : "north", "open", "true", "half", "bottom");
+                if (level[t - 1] + k + 3 >= level[t] - 1 && m.air(fx, level[t] - 1, z) && m.air(fx, level[t], guard)) m.set(fx, level[t], guard, s.timberTrapdoor, "facing", side < 0 ? "south" : "north", "open", "true", "half", "bottom");
             }
         }
         if (highWalk) highStairs(i);

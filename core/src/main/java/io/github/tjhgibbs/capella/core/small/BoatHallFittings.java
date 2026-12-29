@@ -78,7 +78,12 @@ final class BoatHallFittings {
             ship.brow(x, 2, side, b.c + 1, q);
             return;
         }
-        if (drop < 0) return;
+        if (drop < 0) {
+            // She floats a block over a low quay: a step up on to the plank.
+            if (drop == -1) for (int k = 0; k < 2; k++) m.stairs(x + k, q, z, s.timberStairs, side < 0 ? "south" : "north", false);
+            ship.brow(x, 2, side, b.c + 1, deck);
+            return;
+        }
         for (int k = 0; k <= drop + 1; k++) {
             int cx = x + 1 - k, level = Math.max(deck, q - 1 - k + 1);
             for (int y = deck; y < q + 2; y++) if (y >= level) m.clear(cx, y, z);
@@ -246,7 +251,8 @@ final class BoatHallFittings {
         int apron = b.l - 1 - b.b, x = b.b + apron - 1;
         for (int i = 0; i < b.n; i++) for (int side : new int[]{-1, 1}) {
             if (b.use(i) == BoatHall.Use.STORES) continue;
-            HarbourKit.bollard(m, s, x, q, b.centre(i) + side * (b.c + 2));
+            if (b.hw >= 7) HarbourKit.bollard(m, s, x, q, b.centre(i) + side * (b.c + 2));
+            else if (side < 0) HarbourKit.bollard(m, s, x, q, b.centre(i) - b.c - 1);
         }
         for (int i = 0; i <= b.n; i++) b.lamp(x, q, b.wallLine(i));
         if (!b.crane || apron < 7 || b.hw < 7) return;

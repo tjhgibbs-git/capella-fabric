@@ -65,9 +65,11 @@ final class Warehouse extends Yard {
         office = l >= 25 && hw >= 7;
         stairWidth = hw >= 10 ? 2 : 1;
         int mid = nb / 2;
-        well0 = bays[mid] + 1;
-        well1 = Math.min(bays[mid + 1] - 1, well0 + (hw >= 10 ? 4 : 2));
-        wellHalf = hw >= 10 ? 2 : 1;
+        // In a short store the well is small and dead centre, to leave a way past it at both ends.
+        boolean snug = b - a < 20;
+        well0 = snug ? (a + b) / 2 - 1 : bays[mid] + 1;
+        well1 = snug ? well0 + 2 : Math.min(bays[mid + 1] - 1, well0 + (hw >= 10 ? 4 : 2));
+        wellHalf = hw >= 10 && !snug ? 2 : 1;
         stock = stock();
     }
 
