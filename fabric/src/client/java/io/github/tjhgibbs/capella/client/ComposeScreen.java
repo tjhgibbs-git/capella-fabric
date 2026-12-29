@@ -814,6 +814,12 @@ public final class ComposeScreen extends Screen {
         Piece moving = through != 0 ? ComposeClient.project.piece(through) : tool == Tool.ADD ? held : null;
         boolean water = moving != null && moving.type().harbour();
         ComposeClient.PieceInfo skip = through == 0 ? null : ComposeClient.pieces.get(through);
+        if (water && skip != null && d.y < 0) {
+            // Within its own berth the ship hides the surface: use the level it floats at.
+            double t = (moving.y - moving.lift - eye.y) / d.y;
+            BlockPos p = BlockPos.containing(eye.x + d.x * t, moving.y - moving.lift - 0.5, eye.z + d.z * t);
+            if (t > 0 && t < REACH && inside(skip.min(), skip.max(), p, 0)) return p;
+        }
         for (int i = 0; i < 400; i++) {
             BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, mc.player));
             if (r.getType() == HitResult.Type.MISS) return null;
@@ -928,8 +934,11 @@ public final class ComposeScreen extends Screen {
                     pressed = piece;
                     pressX = e.x();
                     pressY = e.y();
-                    grabX = h.ground.getX() - piece.x;
-                    grabZ = h.ground.getZ() - piece.z;
+                    // A ship is dragged by the water under the mouse, not by the masthead it is over.
+                    BlockPos held = piece.type().harbour() ? hit(e.x(), e.y(), piece.id) : null;
+                    if (held == null) held = h.ground;
+                    grabX = held.getX() - piece.x;
+                    grabZ = held.getZ() - piece.z;
                 }
             }
             case ADD -> {

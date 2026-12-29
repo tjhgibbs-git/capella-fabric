@@ -570,9 +570,14 @@ public final class GeneratorScreen extends Screen {
      */
     private static BlockPos buildTarget(Minecraft mc, boolean water) {
         if (mc.player.pick(128, 0, water) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            return hit.getBlockPos().relative(hit.getDirection()).above(ClientPrefs.yOffset);
+            return lifted(mc, hit.getBlockPos().relative(hit.getDirection()), water);
         }
-        return mc.player.blockPosition().above(ClientPrefs.yOffset);
+        return lifted(mc, mc.player.blockPosition(), water);
+    }
+
+    /** The surface first, then the player's own offset, so that a ship can be sunk or raised on purpose. */
+    private static BlockPos lifted(Minecraft mc, BlockPos p, boolean water) {
+        return (water ? io.github.tjhgibbs.capella.mod.CapellaMod.surface(mc.level, p) : p).above(ClientPrefs.yOffset);
     }
 
     private void openSave() {

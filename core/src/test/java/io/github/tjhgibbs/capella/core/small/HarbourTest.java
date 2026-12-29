@@ -6,6 +6,7 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Param;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Presets;
+import io.github.tjhgibbs.capella.core.raster.Volume;
 import org.junit.jupiter.api.Test;
 
 import java.util.Random;
@@ -63,6 +64,29 @@ class HarbourTest {
                 assertTight(m, p.encode());
             }
         }
+    }
+
+    /** Taking the lamps out must not leave holes for the sea: an empty cell among dry ones keeps the water that was there. */
+    @Test
+    void darkRoomsStayDry() {
+        for (Presets.Preset preset : Presets.all()) {
+            BuildingParams p = preset.params(1).set(Params.LIGHTING, io.github.tjhgibbs.capella.core.params.Params.Lighting.NONE);
+            if (!p.get(Params.TYPE).harbour()) continue;
+            Volume v = finished(p);
+            for (int y = v.minY; y < 0; y++) for (int z = v.minZ + 1; z < v.minZ + v.sizeZ - 1; z++) for (int x = v.minX + 1; x < v.minX + v.sizeX - 1; x++) {
+                if (v.idAt(x, y, z) != 0) continue;
+                for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                    int id = v.idAt(x + d[0], y, z + d[2]);
+                    assertFalse(id != 0 && v.stateOfId(id).name.equals(Tide.DRY), preset.id() + ": sea left in a room at " + x + " " + y + " " + z);
+                }
+            }
+        }
+    }
+
+    private static Volume finished(BuildingParams p) {
+        Volume v = Harbour.build(p, 0);
+        io.github.tjhgibbs.capella.core.detail.Finish.decorative(v, p);
+        return v;
     }
 
     @Test

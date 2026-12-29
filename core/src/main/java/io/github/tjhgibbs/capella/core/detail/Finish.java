@@ -199,7 +199,7 @@ public final class Finish {
         }
         if (!any) return false;
         Style.Mix stained = windows == Windows.STAINED ? Style.of(p.get(Params.STONE)).glassRich : null;
-        boolean changed = false;
+        boolean changed = false, harbour = p.get(Params.TYPE).harbour();
         for (int y = v.minY; y < v.minY + v.sizeY; y++)
             for (int z = v.minZ; z < v.minZ + v.sizeZ; z++)
                 for (int x = v.minX; x < v.minX + v.sizeX; x++) {
@@ -214,7 +214,10 @@ public final class Finish {
                         to = v.intern(new BlockState(name, s.props));
                         if (to == id) continue;
                     }
-                    v.setId(x, y, z, to, to == 0 ? RasterPass.NONE : v.passAt(x, y, z));
+                    if (to == 0 && y < 0 && harbour && !"true".equals(v.stateOfId(id).prop("waterlogged"))) {
+                        // Left empty, a place below the water keeps the sea that was there: clear it as Tide does.
+                        v.setId(x, y, z, v.intern(new BlockState("minecraft:cave_air", Map.of())), v.passAt(x, y, z));
+                    } else v.setId(x, y, z, to, to == 0 ? RasterPass.NONE : v.passAt(x, y, z));
                     changed = true;
                 }
         return changed;

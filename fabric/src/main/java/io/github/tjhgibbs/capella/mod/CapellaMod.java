@@ -40,7 +40,7 @@ public final class CapellaMod implements ModInitializer {
     }
 
     /** The first block above the water that covers this one, or the block itself on dry land. */
-    private static BlockPos surface(ServerLevel level, BlockPos pos) {
+    public static BlockPos surface(net.minecraft.world.level.Level level, BlockPos pos) {
         BlockPos p = pos;
         while (p.getY() < level.getMaxY() && level.getFluidState(p).is(FluidTags.WATER)) p = p.above();
         return p;
@@ -73,8 +73,6 @@ public final class CapellaMod implements ModInitializer {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
-        // Harbour buildings are set out from the water's surface, wherever in the water the player pointed.
-        BlockPos at = params.get(Params.TYPE).harbour() ? surface(level, pos) : pos;
         var server = level.getServer();
         player.sendSystemMessage(Component.translatable("capella.msg.generating"));
         Generation.generate(params, BuildingGenerator.turnsFacing(facing)).whenComplete((building, error) -> server.execute(() -> {
@@ -83,7 +81,7 @@ public final class CapellaMod implements ModInitializer {
                 player.sendSystemMessage(Component.translatable("capella.msg.failed", String.valueOf(error.getMessage())));
                 return;
             }
-            int invalid = BuildingPlacer.enqueue(level, building.volume(), at, player.getUUID(),
+            int invalid = BuildingPlacer.enqueue(level, building.volume(), pos, player.getUUID(),
                     count -> player.sendSystemMessage(Component.translatable("capella.msg.placed", count)));
             if (invalid > 0) {
                 player.sendSystemMessage(Component.translatable("capella.msg.invalid_blocks", invalid));

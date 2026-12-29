@@ -42,7 +42,7 @@ public final class Floodlight {
         for (int id = 1; id < n; id++) {
             BlockState s = v.stateOfId(id);
             String b = s.name;
-            if (b.equals("minecraft:air") || b.equals("minecraft:structure_void")) continue;
+            if (b.equals("minecraft:air") || b.equals("minecraft:cave_air") || b.equals("minecraft:structure_void")) continue;
             any[id] = true;
             boolean thin = b.endsWith("_pane") || b.endsWith("_wall") || b.endsWith("_fence") || b.endsWith("lantern") || b.endsWith("_chain")
                     || b.endsWith("rod") || b.endsWith("candle") || b.endsWith("_door") || b.endsWith("trapdoor") || b.endsWith("carpet");

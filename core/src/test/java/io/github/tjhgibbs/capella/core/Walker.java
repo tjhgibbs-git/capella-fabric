@@ -38,6 +38,16 @@ public final class Walker {
         return 1;
     }
 
+    private static boolean open(World w, int x, int from, int to, int z) {
+        for (int y = from; y <= to; y++) if (!clear(w.at(x, y, z))) return false;
+        return true;
+    }
+
+    /** Whether a head can rise half a block into this cell. */
+    private static boolean headroom(String s) {
+        return top(s) < 0 || name(s).endsWith("_slab") && s.contains("type=top");
+    }
+
     private static boolean stair(String s) {
         return name(s).endsWith("_stairs") && s.contains("half=bottom");
     }
@@ -61,8 +71,11 @@ public final class Walker {
                     double rise = to - from;
                     boolean onStair = stair(w.at(nx, (int) Math.floor(to - 0.01), nz));
                     if (rise > (onStair ? 1.0 : 0.5) + 1e-6) continue;
-                    // Room to step out over the edge.
-                    if (rise < 0 && !clear(w.at(nx, c[1] + 1, nz))) continue;
+                    // Room to step out over the edge,
+                    // and nothing solid on the way down.
+                    if (rise < 0 && !open(w, nx, ny + 1, c[1] + 1, nz)) continue;
+                    // Going up lifts the head while still under this cell's ceiling.
+                    if (rise > 0 && !headroom(w.at(c[0], c[1] + 2, c[2]))) continue;
                     if (seen.add(key(nx, ny, nz))) q.add(new int[]{nx, ny, nz});
                     break;
                 }
