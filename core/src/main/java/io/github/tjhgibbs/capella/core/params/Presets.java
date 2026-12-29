@@ -205,8 +205,8 @@ public final class Presets {
                 p -> size(p, BuildingType.JETTY, 41, 5, 8).set(Params.DOCK_HEAD, Params.DockHead.TEE));
         add("berthedjetty", "Berthed jetty", "A long jetty with finger piers down both sides, room for a small fleet.",
                 p -> size(p, BuildingType.JETTY, 81, 7, 10).set(Params.QUAY_HEIGHT, 3).set(Params.DOCK_BERTHS, 3).set(Params.BERTH_LENGTH, 25).set(Params.DOCK_HEAD, Params.DockHead.TEE));
-        add("quay", "Stone quay", "A dressed stone quay with bollards, water stairs and a treadwheel crane.",
-                p -> size(p, BuildingType.QUAY, 65, 17, 8).set(Params.QUAY_HEIGHT, 3).set(Params.DOCK_VAULTS, false));
+        add("quay", "Stone quay", "A dressed stone quay with water stairs, a treadwheel crane, sheds behind a battlemented sea wall and dry cellars under the water.",
+                p -> size(p, BuildingType.QUAY, 65, 17, 8).set(Params.QUAY_HEIGHT, 3));
         add("harbourmole", "Harbour mole", "A long stone arm guarded by a light tower, over vaults that open on the water.",
                 p -> size(p, BuildingType.QUAY, 105, 17, 12).set(Params.QUAY_HEIGHT, 7).set(Params.DOCK_HEAD, Params.DockHead.BEACON));
         add("grandquay", "Grand quay", "A broad quay with sheds and cranes over a smugglers' maze of vaults.",
