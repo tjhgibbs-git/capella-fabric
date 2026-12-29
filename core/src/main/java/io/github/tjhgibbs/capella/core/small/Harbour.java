@@ -28,6 +28,7 @@ public final class Harbour {
             case DOCKYARDS -> Dockyards.build(p);
             default -> throw new IllegalArgumentException("Not of the harbour");
         };
+        Loose.drop(m);
         Tide.settle(m);
         return m;
     }
