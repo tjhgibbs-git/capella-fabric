@@ -43,10 +43,8 @@ final class QuayDeck {
     }
 
     private void beacon() {
-        int in = w < 13 ? 2 : w < 25 ? 3 : 4, out = LightTower.outer(in, false), cx = (head.x0() + head.x1()) / 2, cz = (head.z0() + head.z1()) / 2;
-        new LightTower(k, cx, cz, in, Math.clamp(1 + k.l / 28, 2, 5), false).build();
-        k.take(cx - out - 1, cx + out + 1, cz - out - 1, cz + out + 1);
-        k.take(cx - out - 3, cx - out - 2, cz - 1, cz + 1);
+        int cx = (head.x0() + head.x1()) / 2, cz = (head.z0() + head.z1()) / 2;
+        new LightTower(k, cx, cz, k.towerRoom(), Math.clamp(1 + k.l / 28, 2, 5), false).build();
     }
 
     // ---- The weather side ----------------------------------------------------------------------
@@ -145,16 +143,9 @@ final class QuayDeck {
         boolean wide = w >= 25;
         int deep = w < RAMPART_WIDTH ? 5 : wide ? Math.min(11, (w - 9) / 2 | 1) : 7;
         int za = w < RAMPART_WIDTH ? z0 + 1 : wide ? z0 + 6 : z0 + 4, long_ = w < RAMPART_WIDTH ? 9 : wide ? 17 : 13;
-        int gap = 7;
-        for (int x = k.ramp + 5, i = 0; x + long_ < seaward - 2; ) {
-            if (!k.free(x - 1, x + long_, za, za + deep - 1)) {
-                x++;
-                continue;
-            }
-            shed(new Wharf.Rect(x, x + long_ - 1, za, za + deep - 1), true, wide || deep >= 7 && i % 2 == 1);
-            x += long_ + gap;
-            i++;
-        }
+        row(za, long_, deep);
+        // Between the hatches and the cranes there may only be room for something smaller.
+        if (!wide && deep > 5) row(za, 9, 5);
         // A second row, nearer the ships, of open market roofs.
         if (wide) for (int x = k.ramp + 14; x + 11 < seaward - 2; ) {
             int a = za + deep + 4;
@@ -166,6 +157,18 @@ final class QuayDeck {
             x += 26;
         }
         if (head != null && k.head != DockHead.BEACON) headShed();
+    }
+
+    private void row(int za, int long_, int deep) {
+        for (int x = k.ramp + 5, i = 0; x + long_ < seaward - 2; ) {
+            if (!k.free(x - 3, x + long_ + 2, za, za + deep - 1)) {
+                x++;
+                continue;
+            }
+            shed(new Wharf.Rect(x, x + long_ - 1, za, za + deep - 1), true, w >= 25 || deep >= 7 && i % 2 == 1);
+            x += long_ + 7;
+            i++;
+        }
     }
 
     /** One more across the north arm of a T, or at the corner of an L, its back to the open sea. */

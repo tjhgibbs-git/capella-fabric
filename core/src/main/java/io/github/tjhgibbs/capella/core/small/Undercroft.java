@@ -127,9 +127,25 @@ final class Undercroft {
             if (cell(i - 1, r) && !wet[i - 1][r] && join(room, i * nr + r, (i - 1) * nr + r)) alongX[i][r] = Way.DOOR;
             if (cell(i, r - 1) && !wet[i][r - 1] && !leaned[i][r] && join(room, i * nr + r, i * nr + r - 1)) alongZ[i][r] = Way.DOOR;
         }
+        if (cellarAt >= 0) join(room, cellarAt * nr + cellarRows()[0], cellarAt * nr + cellarRows()[cellarRows().length - 1]);
+        fillCutOff(room);
         for (int i = 0; i < nc; i++) for (int r = 0; r < nr; r++) {
             if (!cell[i][r] || wet[i][r] || stair[i][r] || overCellar(i, r)) continue;
             gate[i][r] = floor == 0 && outward(i, r) != null && !beside(i, r) && Math.floorMod(i + r * 2 + (int) (seed % 3), 3) == 0;
+        }
+    }
+
+    /** Bays that no steps lead to stay solid ground. */
+    private void fillCutOff(int[] room) {
+        boolean[] reached = new boolean[nc * nr];
+        for (int[] f : flights) reached[root(room, f[0] * nr + f[1])] = true;
+        // The steps in the face have a door into vaults that stand above the water.
+        if (floor == 0) for (int i = 0; i < nc; i++) for (int r = 0; r < nr; r++) if (cell[i][r] && beside(i, r)) reached[root(room, i * nr + r)] = true;
+        for (int i = 0; i < nc; i++) for (int r = 0; r < nr; r++) {
+            if (!cell[i][r] || wet[i][r] || reached[root(room, i * nr + r)]) continue;
+            cell[i][r] = false;
+            alongX[i][r] = alongX[i + 1][r] = null;
+            alongZ[i][r] = alongZ[i][r + 1] = null;
         }
     }
 
@@ -351,7 +367,7 @@ final class Undercroft {
             for (int c = i; c <= i + 2; c++) for (int r : cellarRows()) ok &= cell[c][r] && !beside(c, r);
             if (!ok) continue;
             cellarAt = i;
-            for (int r : cellarRows()) for (int c = i; c <= i + 2; c++) if (c > i || true) stair[c][r] |= c == i;
+            for (int r : cellarRows()) for (int c = i; c <= i + 2; c++) stair[c][r] |= c == i;
             return;
         }
     }

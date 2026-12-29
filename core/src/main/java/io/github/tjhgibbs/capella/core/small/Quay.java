@@ -78,7 +78,7 @@ final class Quay extends Wharf {
         return w < 13 ? 1 : 2;
     }
 
-    private int towerRoom() {
+    int towerRoom() {
         return w < 13 ? 2 : w < 25 ? 3 : 4;
     }
 
@@ -108,6 +108,11 @@ final class Quay extends Wharf {
 
     private void layout() {
         take(0, ramp, -rampHalf - 1, rampHalf + 1);
+        if (head == DockHead.BEACON) {
+            int out = LightTower.outer(towerRoom(), false) + 1, cx = (headRect.x0() + headRect.x1()) / 2, cz = (headRect.z0() + headRect.z1()) / 2;
+            take(cx - out, cx + out, cz - out, cz + out);
+            take(cx - out - 2, cx - out - 1, cz - 1, cz + 1);
+        }
         // A great quay is watched over from a tower at the root of its rampart.
         if (w >= 25 && seaward - ramp >= 40) {
             watch = new int[]{ramp + 6, z0 + 5};
@@ -133,7 +138,7 @@ final class Quay extends Wharf {
     /** Cranes along the south edge and on the arm of the head, with room to walk behind each. */
     private void placeCranes() {
         if (!crane) return;
-        int z = w < QuayDeck.RAMPART_WIDTH ? z1 - 2 : z1 - 3, behind = w < QuayDeck.RAMPART_WIDTH ? 2 : 4;
+        int z = w < QuayDeck.RAMPART_WIDTH ? z1 - 2 : z1 - 3, behind = w < 21 ? 2 : 4;
         for (int i = 0; i < (l < 90 ? 1 : 2); i++) {
             int want = i == 0 ? seaward - 6 : ramp + (seaward - ramp) * 9 / 20;
             for (int room = 4; room >= 2 && cranes.size() == i; room--) for (int t = 0; t < l && cranes.size() == i; t++) {

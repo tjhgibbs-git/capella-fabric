@@ -322,7 +322,9 @@ final class Jetty extends Wharf {
         }
         if (storeAt != null) {
             new Shed(m, s, storeAt, q, true).eave(3).gables(false, false).side((storeAt.x1() - storeAt.x0()) / 2, true).furnish(furnish).build();
+            int door = (storeAt.x0() + storeAt.x1()) / 2;
             take(storeAt.x0(), storeAt.x1(), storeAt.z0(), storeAt.z1());
+            take(door - 1, door + 1, z0, z0 + 2);
         }
         if (headRect == null) {
             if (crane && craneAt == null) davit(l - 1, z1 + 1);
