@@ -266,6 +266,9 @@ public final class Params {
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[][]{{17, 129}, {5, 17}, {5, 32}}[i];
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}}[i];
             case PARISH -> new int[][]{{28, 80}, {11, 25}, {6, 16}}[i];
+            case TOWN_CHURCH -> new int[][]{{48, 90}, {23, 37}, {14, 22}}[i];
+            case ROUND_CHURCH -> new int[][]{{34, 60}, {21, 35}, {20, 30}}[i];
+            case STAVE_CHURCH -> new int[][]{{27, 45}, {17, 27}, {15, 23}}[i];
             case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}}[i];
             case ABBEY -> new int[][]{{44, 110}, {34, 48}, {30, 60}}[i];
             case COURTYARD -> new int[][]{{17, 81}, {17, 81}, {5, 12}}[i];
@@ -304,6 +307,9 @@ public final class Params {
             case FARMHOUSE -> new int[]{11, 17, 9};
             case CHAPEL -> new int[]{25, 11, 9};
             case PARISH -> new int[]{46, 15, 12};
+            case TOWN_CHURCH -> new int[]{66, 29, 16};
+            case ROUND_CHURCH -> new int[]{46, 27, 23};
+            case STAVE_CHURCH -> new int[]{34, 23, 17};
             case TOWER -> new int[]{9, 9, 30};
             case ABBEY -> new int[]{90, 40, 44};
             case COURTYARD -> new int[]{33, 33, 6};
@@ -332,6 +338,7 @@ public final class Params {
     public static boolean applies(Param<?> p, BuildingType type) {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.harbour()) return harbour(p, type);
+        if (p == SHIP_TIMBER && type == BuildingType.STAVE_CHURCH) return true;
         if (harbourOnly(p)) return false;
         if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
         if (type.group == Group.PARTS) {
@@ -369,6 +376,7 @@ public final class Params {
         if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP;
         if (p == LENGTH) return type != BuildingType.TOWER;
         if (p == BELFRY) return type == BuildingType.CHAPEL || type == BuildingType.PARISH;
+        if (type.detailedChurch()) return p == FURNISHINGS || type == BuildingType.TOWN_CHURCH && (p == PORCH || p == TOWER_CAP || p == TRACERY);
         if (p == PORCH) return type == BuildingType.PARISH;
         if (p == TOWER_CAP) return type != BuildingType.CHAPEL;
         if (p == TRACERY) return type != BuildingType.TOWER;
@@ -454,6 +462,9 @@ public final class Params {
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TRACERY, STONE);
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
+            case TOWN_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, TOWER_CAP, PORCH, STONE);
+            case ROUND_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, STONE);
+            case STAVE_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, SHIP_TIMBER, FURNISHINGS, STONE);
             case TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
             case ABBEY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, CHEVET, WEST_TOWERS, FLOOR_TIERS, STONE);
             case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
@@ -485,6 +496,8 @@ public final class Params {
             case ROUND_WATCHTOWER -> 8;
             default -> 9;
         });
+        // Stave churches are tarred.
+        if (type == BuildingType.STAVE_CHURCH) bp.set(SHIP_TIMBER, ShipTimber.DARK_OAK);
         snapChoices(bp);
     }
 
@@ -516,6 +529,8 @@ public final class Params {
     /** In the GUI's order (the Building button cycles through them so), grouped as the preset list is. */
     public enum BuildingType {
         CHAPEL(Group.CHURCHES), PARISH(Group.CHURCHES),
+        /** An aisled town church, a round church and a timber stave church (see small.ChurchKit). */
+        TOWN_CHURCH(Group.CHURCHES), ROUND_CHURCH(Group.CHURCHES), STAVE_CHURCH(Group.CHURCHES),
         /** An abbey or collegiate church: the cathedral plan on a compact section, between the parish church and the cathedral. */
         ABBEY(Group.ABBEYS),
         /** Arcaded walks round an open court: cloisters, and courts of other shapes and more floors (see Courtyard). */
@@ -571,6 +586,11 @@ public final class Params {
 
         BuildingType(Group group) {
             this.group = group;
+        }
+
+        /** Drawn in full by small.ChurchKit rather than by SmallChurch and the detailer. */
+        public boolean detailedChurch() {
+            return this == TOWN_CHURCH || this == ROUND_CHURCH || this == STAVE_CHURCH;
         }
 
         /** Built by the cathedral generator (aisles, storeys, transepts, flyers). */
