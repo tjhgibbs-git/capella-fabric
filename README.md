@@ -136,6 +136,28 @@ are cleared when pasted into terrain. Smaller buildings omit balconies or sunken
 there is insufficient room. Existing saved parameter strings remain readable; the new seeded
 layouts change the result when regenerating a small church.
 
+## Harbours: docks, ships and dockyards
+
+![A harbour laid out with the docks, ships and dockyards](docs/images/pr-harbour/harbour.jpg)
+
+Three more collections, all set out from the **water's surface**. Aim at the water (or the bank beside it) and *Build here*
+floats the building at the right level whatever the depth; `/capella place carrack` does the same when you stand in or by water.
+
+- **Docks**: `fishingjetty`, `jetty`, `berthedjetty` (timber on driven piles, with finger piers as berths), `quay`,
+  `harbourmole` (a stone arm ending in a light tower to climb) and `grandquay`. Large quays are hollow: dry vaults, store rooms
+  and a wet canal run under the deck.
+- **Ships**: `fishingboat`, `cog`, `caravel`, `carrack` and `greatship`, 13 to 113 blocks long. Decks, castles, cabins, holds
+  and fighting tops are all reached on foot or by ladder, and holds below the waterline stay dry. **Sails** are set, furled or
+  bare; **Sailcloth** is plain, striped, crossed or tanned; **Timber** picks the planking; **Gangplank** goes out to port or
+  starboard and comes down at the *Quay height*.
+- **Dockyards**: `slipway` and `greatslip` (a hull on the stocks among climbable staging), `boathall` and `arsenal` (1 to 6
+  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well). **Ship on the stocks** runs from
+  an empty slip through keel and frames to a planked hull.
+
+Give neighbours the same **Quay height** (blocks from the water to the deck, 1 to 9) and their decks and gangplanks meet. Docks and yards grow from the shore
+out to sea; stand on the bank and face the water. Everything works in Compose mode too, floating at the waterline.
+`./gradlew :core:reviewHarbour -PcoreOnly` renders offline sheets to `core/build/harbour-review`.
+
 ## Compose mode: many buildings, one site
 
 ![A citadel on a sea cliff, laid out and built with Compose mode](docs/images/compose-citadel.jpg)

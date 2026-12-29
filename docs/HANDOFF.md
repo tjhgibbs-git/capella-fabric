@@ -57,6 +57,24 @@ After gate 5 the port deliberately diverged from Capella, so `OracleTest` is dis
 - `.schem` pastes in Axiom and WorldEdit (door at the paste point).
 - Placement speed for colossal (~500k blocks).
 
+## Unreleased: harbours (2026-12)
+
+Docks, ships and dockyards: nine building types in three groups, `BuildingType.harbour()`.
+
+- **Datum** (`small/Harbour`): y=0 is the first block of air above the water, y=-1 the top layer of water. x runs from the shore
+  out to sea, or stern to bow. The working level is *Quay height*, shared by every type so that decks and gangplanks meet.
+- **Water** (`small/Tide`): the last step floods from outside. Shaped blocks the sea reaches are waterlogged; empty space it cannot
+  reach becomes `cave_air`, so rooms below the waterline are cleared and stay dry. A leak therefore shows up as a wet room in
+  the tests, not only in the game.
+- **Hulls** (`small/HullLines`) are one set of curves, used by the ships and by the hull on the stocks.
+- **Placing**: `CapellaMod.surface` lifts a harbour building from under the water to its surface; the screens aim at fluids for these
+  types. Compose floats them at the waterline.
+- **Tests**: `HarbourTest` (no wet rooms, datum), `DockTest`, `ShipTest`, `DockyardTest` (walk the routes over many sizes and
+  seeds) and `HarbourGameTests`, which builds in a tank of real water and lets it tick.
+- `BuildingPlacer` sends finished chunks again a second after building. Tall masts and cranes could otherwise be left black on
+  the client until relog.
+- **Not checked**: two players placing at once; pasting the exports with Axiom or WorldEdit. Exports carry their own waterlogging but no sea.
+
 ## Unreleased: Compose mode (2026-12)
 
 A separate mode for laying out many buildings on real land. The generator screen gains only the button that opens it.
