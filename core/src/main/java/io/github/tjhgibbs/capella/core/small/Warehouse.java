@@ -79,7 +79,7 @@ final class Warehouse extends Yard {
         List<Stock> left = new ArrayList<>(List.of(Stock.SACKS, Stock.RACKS, Stock.CASKS));
         if (hw >= 7 && l >= 29) left.add(1, Stock.WELL);
         int i = 1;
-        if (n >= 5 && row > 0) {
+        if (n >= 5 && row > 0 && l >= 25) {
             out[i++] = Stock.BINS;
             out[i++] = Stock.GANGWAYS;
         }
@@ -211,16 +211,22 @@ final class Warehouse extends Yard {
         trimWall(f.x(0, 0), top + 2, 0);
     }
 
+    private boolean byWell(int x) {
+        return x >= well0 - 3 && x <= well1 + 3;
+    }
+
     private void dormers() {
         if (hw < 6) return;
         for (int k = 1; k + 2 < bays.length; k += 2) {
             int x = (bays[k] + bays[k + 1]) / 2;
+            // Their cheeks come down to the floor, and in a narrow loft would close the way past the well.
+            if (hw < 10 && byWell(x)) continue;
             for (int side : new int[]{-1, 1}) if (!(turret && side < 0 && x < a + 10)) dormer(x, side, -hw, hw, eaves);
         }
         // A steep roof has a second row of lights, over the upper loft.
         if (hw >= 11) for (int k = 2; k + 2 < bays.length; k += 2) for (int side : new int[]{-1, 1}) {
             int x = (bays[k] + bays[k + 1]) / 2;
-            if (!(turret && side < 0 && x < a + 10)) dormer(x, side, -hw + 6, hw - 6, eaves + 6);
+            if (!byWell(x) && !(turret && side < 0 && x < a + 10)) dormer(x, side, -hw + 6, hw - 6, eaves + 6);
         }
     }
 
@@ -550,10 +556,42 @@ final class Warehouse extends Yard {
 
     // ---- The loft -----------------------------------------------------------------------------
 
+    private int cockHalf() {
+        return Math.min(hw - 3, hw - 7 + eaves - loft);
+    }
+
+    private int cockStart() {
+        return bays[1] + (turret ? 2 : 0);
+    }
+
+    private int cockEnd() {
+        return bays[bays.length - 2];
+    }
+
+    /** Whether there is a second loft: the roof must be broad enough, and a stair must find room beside the well. */
+    private boolean cockLoft() {
+        return cockHalf() >= 2 && cockEnd() - cockStart() >= 12 && !cockStairs().isEmpty();
+    }
+
+    /** Foot, direction and near side of each stair to the second loft: by the middle, or outside the well's rails. */
+    private List<int[]> cockStairs() {
+        int x0 = cockStart(), x1 = cockEnd();
+        List<int[]> out = new ArrayList<>();
+        for (int side : new int[]{1, -1}) {
+            int foot = side > 0 ? Math.min(x0 + 3, x1 - 8) : x1 - 3, top = foot + side * 6;
+            if (top <= x0 || top >= x1) continue;
+            boolean beside = Math.max(foot, top) >= well0 - 2 && Math.min(foot, top) <= well1 + 2;
+            int near = beside ? wellHalf + 2 : 1;
+            if (beside && near + 1 >= cockHalf()) continue;
+            out.add(new int[]{foot, side, side > 0 ? near : -near - 1});
+        }
+        return out;
+    }
+
     /** Open trusses, a windlass by the loading door, and in a broad roof a second loft up among the collars. */
     private void loft(int ridge) {
-        int knee = eaves - loft, half = Math.min(hw - 3, hw - 7 + knee);
-        boolean cock = half >= 2;
+        int knee = eaves - loft, half = cockHalf();
+        boolean cock = cockLoft();
         int deck = loft + 6;
         for (int k = 1; k + 1 < bays.length; k++) {
             int x = bays[k];
@@ -571,7 +609,7 @@ final class Warehouse extends Yard {
             }
         }
         if (!cock) return;
-        int x0 = bays[1] + (turret ? 2 : 0), x1 = bays[bays.length - 2], up = Math.min(x0 + 3, x1 - 8);
+        int x0 = cockStart(), x1 = cockEnd();
         for (int x = x0; x <= x1; x++) for (int z = -half; z <= half; z++) {
             if (x >= well0 && x <= well1 && Math.abs(z) <= wellHalf) continue;
             if (Math.abs(z) == half || isBay(x)) log(x, deck - 1, z, isBay(x) ? "z" : "x");
@@ -583,8 +621,7 @@ final class Warehouse extends Yard {
             boolean in = x >= well0 && x <= well1 && Math.abs(z) <= wellHalf;
             if (!in && Math.abs(z) < half && !(z == 0 && x < well0)) fence(x, deck, z);
         }
-        for (int[] f : new int[][]{{up, 1, 1}, {x1 - 3, -1, -2}}) {
-            if (f[0] + f[1] * 6 <= x0 || f[0] + f[1] * 6 >= x1) continue;
+        for (int[] f : cockStairs()) {
             flight(f[0], loft, f[2], f[1] > 0 ? "east" : "west", 6, 2, s.timberStairs);
             int rail = f[2] > 0 ? f[2] - 1 : f[2] + 2;
             for (int i = 2; i < 6; i++) {
@@ -599,7 +636,7 @@ final class Warehouse extends Yard {
 
     /** The well's own hoist: a drum over the loft floor, a chain all the way down and a load part of the way. */
     private void well() {
-        boolean cock = hw - 7 + eaves - loft >= 2;
+        boolean cock = cockLoft();
         int cx = (well0 + well1) / 2, top = loft + (cock ? 9 : 4);
         if (hw < 5) return;
         int beam = Math.min(top, roofTop(0, -hw, hw, eaves) - 3);
@@ -627,8 +664,8 @@ final class Warehouse extends Yard {
         }
         for (int k = 1; k + 1 < bays.length; k += 2) {
             int x = bays[k];
-            boolean cock = hw - 7 + eaves - loft >= 2;
-            int y = cock ? loft + 4 : loft + 2 + (hw + eaves - loft >= 7 ? 1 : 0), z = cock ? Math.min(hw - 3, hw - 7 + eaves - loft) - 1 : 1;
+            boolean cock = cockLoft();
+            int y = cock ? loft + 4 : loft + 2 + (hw + eaves - loft >= 7 ? 1 : 0), z = cock ? cockHalf() - 1 : 1;
             if (m.air(x, y, z) && !m.air(x, y + 1, z)) m.set(x, y, z, "minecraft:lantern", "hanging", "true");
         }
         if (loggia) for (int side : new int[]{-1, 1}) if (hw >= 7) hang(b - 2, level(1) - 1, side * 3, 0);

@@ -42,6 +42,8 @@ final class WarehouseStores {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
             if (b.inWell(i, x + dx, z + dz) || i + 1 <= b.n && b.inWell(i + 1, x + dx, z + dz) && b.stock[Math.min(i + 1, b.n - 1)] != Warehouse.Stock.WELL) return false;
         }
+        // In a narrow house the only way past the well runs along the wall behind its posts.
+        if (in < 10 && i > 0 && x >= b.well0 - 2 && x <= b.well1 + 2 && Math.abs(z) > b.wellHalf) return false;
         if (m.air(x, b.level(i) - 1, z)) return false;
         if (i > 0) return true;
         int door = b.sideDoorBay();
@@ -228,6 +230,7 @@ final class WarehouseStores {
             for (int x = x0; x <= x1; x++) for (int z = z0; z <= z0 + 1; z++) {
                 boolean near = false;
                 for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) near |= b.stairwell(x + dx, z + dz) || b.inWell(b.n, x + dx, z + dz);
+                if (in < 10 && x >= b.well0 - 2 && x <= b.well1 + 2) near = true;
                 if (near || !m.air(x, y, z) || m.air(x, y - 1, z)) continue;
                 if (draw < 0.6) goods.bales(x, x, z, z, y, 1);
                 else if (draw < 0.8) goods.coil(x, z, y);
