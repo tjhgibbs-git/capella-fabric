@@ -30,7 +30,10 @@ final class BoatHallFittings {
                     if (b.furnish) skiffs(i);
                 }
             }
-            if (b.furnish) quays(i);
+            if (b.furnish) {
+                quays(i);
+                galleries(i);
+            }
             if (b.crane) tackle(i);
             lights(i);
         }
@@ -51,6 +54,7 @@ final class BoatHallFittings {
         HullLines lines = new HullLines(length, beam, draught, free);
         int stern = b.head + 2 + (room - length) / 2;
         Stocks ship = new Stocks(b, lines, stern, 1, zc, slip ? q + 1 : -draught, !slip);
+        ship.ceiling = b.base - 2;
         ship.build(b.p.get(Params.HULL_STAGE));
         int mid = stern + length / 2;
         if (slip) {
@@ -212,22 +216,62 @@ final class BoatHallFittings {
         }
     }
 
+    /**
+     * What a yard keeps out of the wet: cordage, canvas and small timber along the outer walls of the galleries, and in
+     * the arches between halls now and then. Always one lane at the least is left clear.
+     */
+    private void galleries(int i) {
+        int zc = b.centre(i), deep = b.wallLane - b.edge >= 4 ? 2 : 1;
+        for (int t = 1; t + 1 < b.level.length; t++) for (int side : new int[]{-1, 1}) for (int k = 0; k < b.bays; k++) {
+            int y = b.level[t], x0 = b.line(k) + 2, x1 = b.line(k + 1) - 2;
+            double draw = b.chance("gallery", k + 31 * t, i, side);
+            if (draw < 0.3) continue;
+            int za = zc + side * (b.wallLane - deep + 1), zb = zc + side * b.wallLane, z0 = Math.min(za, zb), z1 = Math.max(za, zb), rail = zc + side * b.edge;
+            while (x0 <= x1 && !free(x0, z0, z1, y, rail)) x0++;
+            while (x1 >= x0 && !free(x1, z0, z1, y, rail)) x1--;
+            // An arch through to the next hall stays open.
+            if (side < 0 ? i > 0 : i < b.n - 1) x1 = Math.min(x1, x0 + 2);
+            if (x1 - x0 < 1) continue;
+            boolean all = true;
+            for (int x = x0; x <= x1; x++) all &= free(x, z0, z1, y, rail);
+            if (!all) continue;
+            if (draw < 0.45) goods.timber(x0, x1, z0, z1, y, 1, b.hullLog, "x");
+            else if (draw < 0.6) for (int x = x0; x <= x1; x += 2) goods.coil(x, zb, y);
+            else if (draw < 0.75) for (int x = x0; x <= x1; x++) m.set(x, y, zb, x % 3 == 0 ? "minecraft:loom" : "minecraft:white_wool");
+            else goods.any((draw * 13) % 1, x0, Math.min(x1, x0 + 2), z0, z1, y, 1);
+        }
+    }
+
+    /** Boards underfoot, nothing on them, no stair within a step, and a clear lane from there to the rail. */
+    private boolean free(int x, int z0, int z1, int y, int rail) {
+        for (int dx = -1; dx <= 1; dx++) for (int z = z0 - 1; z <= z1 + 1; z++) for (int v = y; v < y + 2; v++) if (m.is(x + dx, v, z, s.timberStairs)) return false;
+        for (int z = rail < z0 ? rail + 1 : z0; z <= (rail < z0 ? z1 : rail - 1); z++) {
+            if (!m.air(x, y, z) || !m.air(x, y + 1, z)) return false;
+            for (int dx = -1; dx <= 1; dx++) if (m.air(x + dx, y - 1, z)) return false;
+        }
+        return true;
+    }
+
     private boolean flightAt(int x, int side) {
         int rise = b.level[1] - q;
         return side < 0 ? x >= b.a + 4 && x <= b.a + 6 + rise : x <= b.b - 2 && x >= b.b - 4 - rise;
     }
 
-    /** A hoist on a beam under the ties, its fall hanging over the berth. */
+    /** A runner slung under the ties the length of the berth, and a fall from it with a load on the hook. */
     private void tackle(int i) {
-        int zc = b.centre(i), x = b.line(Math.max(1, b.bays / 2)) + (b.use(i) == BoatHall.Use.HULL ? 0 : -b.bay);
-        if (x <= b.a + 2) return;
-        int z = zc + 3 <= zc + b.hw - 2 ? zc + 3 : zc, low = b.level[1] + (b.h >= 14 ? 4 : 2);
-        if (b.base - 2 <= low) return;
-        for (int y = low; y < b.base - 1; y++) {
-            if (!m.air(x, y, z)) return;
+        int z = b.centre(i) + (b.c >= 3 ? 2 : 1), y = b.base - 2, x0 = b.line(1), x1 = b.line(b.bays - 1);
+        for (int x = x0; x <= x1; x++) if (m.air(x, y, z)) b.log(x, y, z, "x");
+        int mid = (x0 + x1) / 2 + 1, low = b.level[1] + (b.h >= 14 ? 4 : 2);
+        if (low >= y) return;
+        for (int k = 0; k < x1 - x0; k++) {
+            int x = mid + (k % 2 == 0 ? k / 2 : -k / 2 - 1);
+            boolean clear = x > x0 && x < x1;
+            for (int v = low - 1; v < y; v++) clear &= m.air(x, v, z);
+            if (!clear) continue;
+            for (int v = low + 1; v < y; v++) b.chain(x, v, z);
+            m.set(x, low, z, "minecraft:polished_deepslate_wall");
+            return;
         }
-        for (int y = low + 1; y < b.base - 1; y++) b.chain(x, y, z);
-        m.set(x, low, z, "minecraft:polished_deepslate_wall");
     }
 
     private void lights(int i) {

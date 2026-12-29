@@ -17,6 +17,8 @@ final class Stocks {
     /** World x of the stern, the way the bow points, the centreline and the height of the lowest strake. */
     private final int stern, dir, zc, base;
     private final boolean afloat;
+    /** World height of whatever hangs lowest over the hull. */
+    int ceiling = Integer.MAX_VALUE;
 
     Stocks(Yard yard, HullLines lines, int stern, int dir, int zc, int base, boolean afloat) {
         this.yard = yard;
@@ -105,7 +107,7 @@ final class Stocks {
         if (planked) bulwarks();
         else timberheads();
         ladders();
-        if (!afloat && lines.beam >= 9 && lines.length >= 36) castle(planked);
+        if (!afloat && lines.beam >= 9 && lines.length >= 36 && base + castleDeck() + 3 <= ceiling) castle(planked);
     }
 
     /** Ribs run up past the deck, cut to no common length yet. */
@@ -149,6 +151,10 @@ final class Stocks {
             int foot = end + 1;
             while (foot < lines.length && foot - end < top - weather(foot)) foot++;
             int rise = top - weather(foot);
+            // On a skeleton hull the foot needs boards of its own, from the side to the ones down the middle.
+            for (int st = foot + 1; st <= foot + 2; st++) for (int o = 1; o < half; o++) {
+                if (m.air(x(st), base + weather(foot) - 1, zc + side * o)) plank(st, weather(foot) - 1, side * o);
+            }
             for (int w = 0; w < width; w++) for (int k = top - 1; k <= top + 2; k++) m.clear(x(end), base + k, zc + z0 + w);
             for (int w = 0; w < width; w++) plank(end, top - 1, z0 + w);
             yard.flight(x(foot), base + weather(foot), zc + z0, dir > 0 ? "west" : "east", rise, width, yard.hullStairs);

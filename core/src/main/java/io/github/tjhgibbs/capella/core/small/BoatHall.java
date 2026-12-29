@@ -362,7 +362,8 @@ final class BoatHall extends Yard {
             for (int o = -hw; o <= hw; o++) if (m.air(x, base - 1, zc + o)) log(x, base - 1, zc + o, "z");
             for (int y = base; y < underside(0); y++) log(x, y, zc, "y");
             if (hw >= 7) for (int o = -hw; o <= hw; o++) if (o != 0 && collar < underside(o)) log(x, collar, zc + o, "z");
-            // Braces from the wall posts up to the tie.
+            // Braces from the wall posts up to the tie, where the top gallery leaves the height for them.
+            if (base - (hw >= 8 ? 4 : 3) < level[level.length - 2] + 3) continue;
             for (int side : new int[]{-1, 1}) for (int d = 0; d < (hw >= 8 ? 3 : 2); d++) {
                 int z = zc + side * ((piers ? hw - 1 : hw) - d), y = base - 2 - ((hw >= 8 ? 2 : 1) - d);
                 for (int v = y; v < base - 1; v++) if (m.air(x, v, z)) {

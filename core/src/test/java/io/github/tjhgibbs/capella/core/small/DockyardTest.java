@@ -1,0 +1,240 @@
+package io.github.tjhgibbs.capella.core.small;
+
+import io.github.tjhgibbs.capella.core.Walker;
+import io.github.tjhgibbs.capella.core.blockstate.BlockState;
+import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Param;
+import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
+import io.github.tjhgibbs.capella.core.params.Params.HullStage;
+import io.github.tjhgibbs.capella.core.params.Presets;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class DockyardTest {
+    /** Fewer cells than this is a gap between goods or the pointed end of a hold, not a floor. */
+    private static final int PATCH = 24;
+
+    private static BuildingParams of(BuildingType type) {
+        return new BuildingParams().seed(3).set(Params.TYPE, type);
+    }
+
+    private static BuildingParams sized(BuildingType type, int length, int width, int height) {
+        return of(type).set(Params.LENGTH, length).set(Params.WIDTH, width).set(Params.HEIGHT, height);
+    }
+
+    private static BuildingParams preset(String id) {
+        return Presets.get(id).params(1);
+    }
+
+    private static Walker.World world(Mason m) {
+        return (x, y, z) -> {
+            BlockState s = m.get(x, y, z);
+            return s == null ? "" : s.key();
+        };
+    }
+
+    /** Everything one can walk to from the foot of the landward steps. */
+    private static Set<Long> walk(BuildingParams p, Mason m) {
+        return Walker.walk(world(m), -p.integer(Params.QUAY_HEIGHT) - 1, 0, 0, 3_000_000);
+    }
+
+    private static int reachedAt(Set<Long> seen, Mason m, int y) {
+        int[] b = m.bounds();
+        int n = 0;
+        for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) if (seen.contains(Walker.key(x, y, z))) n++;
+        return n;
+    }
+
+    /** Boarded floors under cover, above the water, that the walk never came to. */
+    private static List<String> cutOff(Mason m, Set<Long> seen) {
+        Walker.World world = world(m);
+        int[] b = m.bounds();
+        Set<Long> done = new HashSet<>();
+        List<String> out = new ArrayList<>();
+        for (int y = 0; y <= b[4]; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+            if (!open(world, seen, done, x, y, z)) continue;
+            int cells = 0, covered = 0;
+            ArrayDeque<int[]> queue = new ArrayDeque<>(List.of(new int[]{x, z}));
+            while (!queue.isEmpty()) {
+                int[] c = queue.poll();
+                cells++;
+                for (int u = y + 2; u <= y + 16; u++) if (!m.air(c[0], u, c[1])) {
+                    covered++;
+                    break;
+                }
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (open(world, seen, done, c[0] + d[0], y, c[1] + d[1])) queue.add(new int[]{c[0] + d[0], c[1] + d[1]});
+            }
+            if (cells >= PATCH && covered * 2 > cells) out.add(cells + " at " + x + " " + y + " " + z);
+        }
+        return out;
+    }
+
+    private static boolean open(Walker.World world, Set<Long> seen, Set<Long> done, int x, int y, int z) {
+        long k = Walker.key(x, y, z);
+        if (seen.contains(k) || done.contains(k) || !world.at(x, y - 1, z).contains("_planks") || Double.isNaN(Walker.stand(world, x, y, z))) return false;
+        return done.add(k);
+    }
+
+    private static Set<Long> assertAllReached(BuildingParams p) {
+        Params.clampSizes(p);
+        Mason m = Harbour.blocks(p);
+        Set<Long> seen = walk(p, m);
+        assertTrue(reachedAt(seen, m, p.integer(Params.QUAY_HEIGHT)) > 60, "no way up to the quay: " + p.encode());
+        assertEquals(List.of(), cutOff(m, seen), p.encode());
+        return seen;
+    }
+
+    @Test
+    void everyFloorOfThePresetsIsReached() {
+        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) assertAllReached(preset(id));
+    }
+
+    @Test
+    void everyFloorIsReachedAtTheEndsOfTheRange() {
+        for (BuildingType type : List.of(BuildingType.SLIPWAY, BuildingType.BOATHALL, BuildingType.WAREHOUSE)) {
+            int[] l = Params.range(Params.LENGTH, type), w = Params.range(Params.WIDTH, type), h = Params.range(Params.HEIGHT, type);
+            assertAllReached(of(type));
+            for (int k = 0; k < 8; k++) {
+                // The greatest halls side by side are the arsenal again, several times over; two show what there is to show.
+                BuildingParams p = sized(type, l[k & 1], w[k >> 1 & 1], h[k >> 2 & 1]).set(Params.HALL_BAYS, 1 + k % 2);
+                assertAllReached(p.set(Params.QUAY_HEIGHT, k % 3 == 0 ? 1 : k % 3 == 1 ? 9 : 4).set(Params.HULL_STAGE, HullStage.values()[(k + 2) % 4]));
+            }
+        }
+    }
+
+    @Test
+    void everyFloorIsReachedInBetween() {
+        Random r = new Random(4);
+        for (int i = 0; i < 24; i++) {
+            BuildingType type = List.of(BuildingType.SLIPWAY, BuildingType.BOATHALL, BuildingType.WAREHOUSE).get(i % 3);
+            BuildingParams p = of(type).seed(r.nextInt(10_000));
+            for (Param.Int size : List.of(Params.LENGTH, Params.WIDTH, Params.HEIGHT)) {
+                int[] range = Params.range(size, type);
+                p.set(size, range[0] + r.nextInt(range[1] - range[0] + 1));
+            }
+            assertAllReached(p.set(Params.QUAY_HEIGHT, 1 + r.nextInt(9)).set(Params.HALL_BAYS, 1 + r.nextInt(3)).set(Params.HULL_STAGE, HullStage.values()[r.nextInt(4)]));
+        }
+    }
+
+    /** Whether there is a way round: the place is still reached when a plug stands in the middle of the usual one. */
+    @Test
+    void aStoreHasTwoWaysUp() {
+        BuildingParams p = preset("granary");
+        Warehouse store = new Warehouse(p);
+        assertTrue(store.twoStairs && store.turret);
+        Mason m = Harbour.blocks(p);
+        int y = store.level(1);
+        for (int plug = 0; plug < 2; plug++) {
+            Mason shut = Harbour.blocks(p);
+            int x0 = plug == 0 ? store.a + 1 : store.seaStair() - 6, x1 = plug == 0 ? store.a + 9 : store.seaStair() + 1;
+            for (int x = x0; x <= x1; x++) for (int z = plug == 0 ? -store.hw : 1; z <= (plug == 0 ? -1 : store.hw); z++) {
+                if (m.air(x, store.q + 1, z)) shut.set(x, store.q + 1, z, "minecraft:stone");
+            }
+            assertTrue(reachedAt(walk(p, shut), shut, y) > 200, "stair " + plug + " is the only one");
+        }
+    }
+
+    @Test
+    void theStrongroomIsDryAndReached() {
+        BuildingParams p = preset("warehouse");
+        Warehouse store = new Warehouse(p);
+        Mason m = Harbour.blocks(p);
+        assertTrue(store.office);
+        assertTrue(reachedAt(walk(p, m), m, store.q - 6) >= 12);
+        HarbourTest.assertTight(m, "warehouse");
+    }
+
+    /** Every water gate is open from the bay to the head of the berth, at the water and well over it. */
+    @Test
+    void theHallsOpenOnTheWater() {
+        BuildingParams p = preset("arsenal").set(Params.HULL_STAGE, HullStage.EMPTY);
+        BoatHall halls = new BoatHall(p);
+        Mason m = Harbour.blocks(p);
+        int open = 0;
+        for (int i = 0; i < p.integer(Params.HALL_BAYS); i++) {
+            boolean through = true;
+            for (int x = p.integer(Params.LENGTH) - 1; x > p.integer(Params.LENGTH) - 12; x--) for (int y = -1; y < 6; y++) {
+                BlockState s = m.get(x, y, halls.centre(i));
+                through &= s == null || s.key().startsWith("minecraft:water") || y < 0 && s.key().contains("slab");
+            }
+            if (through) open++;
+        }
+        assertTrue(open >= 2, "gates open: " + open);
+    }
+
+    @Test
+    void theHullGrowsStageByStage() {
+        for (String id : List.of("slipway", "greatslip")) {
+            int last = -1;
+            for (HullStage stage : HullStage.values()) {
+                BuildingParams p = preset(id).set(Params.HULL_STAGE, stage).set(Params.SHIP_TIMBER, Params.ShipTimber.PALE_OAK);
+                Mason m = Harbour.blocks(p);
+                int[] b = m.bounds();
+                int timber = 0;
+                for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = -p.integer(Params.WIDTH) / 5; z <= p.integer(Params.WIDTH) / 5; z++) {
+                    BlockState s = m.get(x, y, z);
+                    if (s != null && s.key().contains("pale_oak")) timber++;
+                }
+                assertTrue(timber > last, id + " " + stage + ": " + timber + " after " + last);
+                last = timber;
+            }
+        }
+    }
+
+    private static int differences(BuildingParams p, BuildingParams q) {
+        Mason a = Harbour.blocks(p), b = Harbour.blocks(q);
+        int[] r = a.bounds(), t = b.bounds();
+        int n = 0;
+        for (int x = Math.min(r[0], t[0]); x <= Math.max(r[3], t[3]); x++) for (int y = Math.min(r[1], t[1]); y <= Math.max(r[4], t[4]); y++) for (int z = Math.min(r[2], t[2]); z <= Math.max(r[5], t[5]); z++) {
+            BlockState s = a.get(x, y, z), u = b.get(x, y, z);
+            if (s == null ? u != null : u == null || !s.key().equals(u.key())) n++;
+        }
+        return n;
+    }
+
+    @Test
+    void theSameSettingsBuildTheSameAndOthersDoNot() {
+        for (String id : List.of("slipway", "boathall", "warehouse")) {
+            assertEquals(0, differences(preset(id), preset(id)), id);
+            assertNotEquals(0, differences(preset(id), Presets.get(id).params(2)), id);
+            assertTrue(differences(preset(id), preset(id).set(Params.QUAY_HEIGHT, 5)) > 500, id);
+            assertTrue(differences(preset(id), preset(id).set(Params.CRANE, !preset(id).get(Params.CRANE))) > 5, id);
+            assertTrue(differences(preset(id), preset(id).set(Params.FURNISHINGS, false)) > 60, id);
+        }
+        assertTrue(differences(preset("boathall"), preset("boathall").set(Params.HALL_BAYS, 4)) > 2000);
+        assertTrue(differences(preset("boathall"), preset("boathall").set(Params.HULL_STAGE, HullStage.EMPTY)) > 100);
+        assertTrue(differences(preset("slipway"), preset("slipway").set(Params.SHIP_TIMBER, Params.ShipTimber.PALE_OAK)) > 300);
+    }
+
+    /** Lanterns, ladders and torches all have something to hang on or stand against. */
+    @Test
+    void nothingHangsInTheAir() {
+        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) {
+            Mason m = Harbour.blocks(preset(id));
+            int[] b = m.bounds();
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
+                BlockState s = m.get(x, y, z);
+                if (s == null) continue;
+                String at = id + ": " + s.key() + " at " + x + " " + y + " " + z;
+                if (s.key().startsWith("minecraft:lantern")) assertFalse(m.air(x, y + ("true".equals(s.prop("hanging")) ? 1 : -1), z), at);
+                if (s.key().startsWith("minecraft:ladder")) {
+                    String f = s.prop("facing");
+                    assertFalse(m.air(x + (f.equals("west") ? 1 : f.equals("east") ? -1 : 0), y, z + (f.equals("north") ? 1 : f.equals("south") ? -1 : 0)), at);
+                }
+                if (s.key().matches("minecraft:(gravel|sand|red_sand|.*_carpet|.*_button)(\\[.*)?")) assertFalse(m.air(x, y - 1, z), at);
+            }
+        }
+    }
+}
