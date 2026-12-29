@@ -3,15 +3,20 @@ package io.github.tjhgibbs.capella.core.small;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 
-/** Placeholder: see {@link Harbour}. */
+/** Sailing ships of the later middle ages, from a fishing boat to a royal carrack. See {@link Harbour} for the frame. */
 final class Ships {
     private Ships() {
     }
 
     static Mason build(BuildingParams p) {
-        Mason m = new Mason(p.seed());
-        int l = p.integer(Params.LENGTH), w = p.integer(Params.WIDTH), z0 = -w / 2;
-        for (int x = 0; x < l; x++) for (int z = z0; z < z0 + w; z++) for (int y = -3; y < p.integer(Params.QUAY_HEIGHT); y++) m.set(x, y, z, "minecraft:oak_planks");
-        return m;
+        if (p.get(Params.TYPE) == Params.BuildingType.SAILBOAT) return Boat.build(p);
+        Ship s = new Ship(p);
+        new ShipHull(s).build();
+        ShipCastles castles = new ShipCastles(s);
+        castles.build();
+        new ShipRig(s).build();
+        new ShipWays(s).build();
+        new ShipRooms(s, castles).build();
+        return s.m;
     }
 }

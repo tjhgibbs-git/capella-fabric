@@ -217,7 +217,7 @@ public final class Presets {
                 p -> size(p, BuildingType.COG, 31, 11, 31).set(Params.SAILCLOTH, Params.Sailcloth.STRIPED));
         add("caravel", "Caravel", "A lean lateen-rigged explorer with a raised stern cabin and a hold below.",
                 p -> size(p, BuildingType.CARAVEL, 43, 11, 35).set(Params.SHIP_TIMBER, Params.ShipTimber.SPRUCE));
-        add("carrack", "Carrack", "A three-masted ship with towering castles, a great cabin, gun-deck berths and a hold.",
+        add("carrack", "Carrack", "A three-masted ship with towering castles, a great cabin, a berth deck and a hold.",
                 p -> size(p, BuildingType.CARRACK, 73, 19, 60).set(Params.SAILCLOTH, Params.Sailcloth.CROSS));
         add("greatship", "Great ship", "A royal carrack big enough to be a level of its own: several decks, castles fore and aft, and tops to climb to.",
                 p -> size(p, BuildingType.CARRACK, 113, 29, 92).set(Params.SHIP_TIMBER, Params.ShipTimber.DARK_OAK).set(Params.SAILCLOTH, Params.Sailcloth.STRIPED));
