@@ -2,6 +2,7 @@ package io.github.tjhgibbs.capella.mod;
 
 import io.github.tjhgibbs.capella.core.BuildingGenerator;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Params;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -12,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,6 +37,13 @@ public final class CapellaMod implements ModInitializer {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> CapellaCommands.register(dispatcher));
         io.github.tjhgibbs.capella.mod.compose.ComposeServer.register();
         LOG.info("Capella building generator ready");
+    }
+
+    /** The first block above the water that covers this one, or the block itself on dry land. */
+    private static BlockPos surface(ServerLevel level, BlockPos pos) {
+        BlockPos p = pos;
+        while (p.getY() < level.getMaxY() && level.getFluidState(p).is(FluidTags.WATER)) p = p.above();
+        return p;
     }
 
     /** Whether this player may build: creative mode (which covers singleplayer building). */
@@ -64,6 +73,8 @@ public final class CapellaMod implements ModInitializer {
             return;
         }
         ServerLevel level = (ServerLevel) player.level();
+        // Harbour buildings are set out from the water's surface, wherever in the water the player pointed.
+        BlockPos at = params.get(Params.TYPE).harbour() ? surface(level, pos) : pos;
         var server = level.getServer();
         player.sendSystemMessage(Component.translatable("capella.msg.generating"));
         Generation.generate(params, BuildingGenerator.turnsFacing(facing)).whenComplete((building, error) -> server.execute(() -> {
@@ -72,7 +83,7 @@ public final class CapellaMod implements ModInitializer {
                 player.sendSystemMessage(Component.translatable("capella.msg.failed", String.valueOf(error.getMessage())));
                 return;
             }
-            int invalid = BuildingPlacer.enqueue(level, building.volume(), pos, player.getUUID(),
+            int invalid = BuildingPlacer.enqueue(level, building.volume(), at, player.getUUID(),
                     count -> player.sendSystemMessage(Component.translatable("capella.msg.placed", count)));
             if (invalid > 0) {
                 player.sendSystemMessage(Component.translatable("capella.msg.invalid_blocks", invalid));

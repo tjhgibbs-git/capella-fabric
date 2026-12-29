@@ -106,6 +106,35 @@ public final class Params {
     public static final Param.Choice<Roofing> ROOFING = reg(new Param.Choice<>("roofing", "Roofs", Category.MATERIALS, Roofing.class, Roofing.MATCH));
     public static final Param.Choice<Floodlights> FLOODLIGHTS = reg(new Param.Choice<>("floodlights", "Outside lights", Category.MATERIALS, Floodlights.class, Floodlights.NONE));
 
+    // ---- Harbour: docks, ships and dockyards (see small.Harbour) ------------------------------
+    /** What the seaward end of a dock opens out into. */
+    public enum DockHead { PLAIN, TEE, ELL,
+        /** A light tower to climb. */
+        BEACON }
+    public enum Sails { SET, FURLED, NONE }
+    public enum Sailcloth { PLAIN, STRIPED, CROSS, TANNED }
+    public enum ShipTimber { OAK, SPRUCE, DARK_OAK, PALE_OAK }
+    /** Which side a ship lies alongside, and so where her gangplank goes out. */
+    public enum Mooring { NONE, PORT, STARBOARD }
+    /** How far the ship on the stocks has got. */
+    public enum HullStage { EMPTY, KEEL, FRAMES, PLANKED }
+    /** Blocks from the water to the working level, shared by docks, yards and gangplanks so that they meet. */
+    public static final Param.Int QUAY_HEIGHT = reg(new Param.Int("quay_height", "Quay height", Category.ELEVATION, 1, 9, 2));
+    public static final Param.Choice<DockHead> DOCK_HEAD = reg(new Param.Choice<>("dock_head", "Seaward end", Category.PLAN, DockHead.class, DockHead.PLAIN));
+    /** Finger piers along each side. */
+    public static final Param.Int DOCK_BERTHS = reg(new Param.Int("dock_berths", "Finger piers", Category.PLAN, 0, 6, 0));
+    public static final Param.Int BERTH_LENGTH = reg(new Param.Int("berth_length", "Finger length", Category.PLAN, 7, 45, 17));
+    public static final Param.Bool DOCK_SHEDS = reg(new Param.Bool("dock_sheds", "Sheds", Category.PLAN, true));
+    public static final Param.Bool DOCK_VAULTS = reg(new Param.Bool("dock_vaults", "Vaults below", Category.INTERIOR, true));
+    public static final Param.Bool CRANE = reg(new Param.Bool("crane", "Crane", Category.PLAN, true));
+    public static final Param.Choice<Sails> SAILS = reg(new Param.Choice<>("sails", "Sails", Category.STYLE, Sails.class, Sails.SET));
+    public static final Param.Choice<Sailcloth> SAILCLOTH = reg(new Param.Choice<>("sailcloth", "Sailcloth", Category.STYLE, Sailcloth.class, Sailcloth.PLAIN));
+    public static final Param.Choice<ShipTimber> SHIP_TIMBER = reg(new Param.Choice<>("ship_timber", "Timber", Category.MATERIALS, ShipTimber.class, ShipTimber.OAK));
+    public static final Param.Choice<Mooring> MOORING = reg(new Param.Choice<>("mooring", "Gangplank", Category.PLAN, Mooring.class, Mooring.NONE));
+    public static final Param.Choice<HullStage> HULL_STAGE = reg(new Param.Choice<>("hull_stage", "Ship on the stocks", Category.PLAN, HullStage.class, HullStage.FRAMES));
+    /** Halls side by side, each with its own water gate. */
+    public static final Param.Int HALL_BAYS = reg(new Param.Int("hall_bays", "Halls", Category.PLAN, 1, 6, 2));
+
     /** Signed percentage grade along the bridge, quantised to walkable half-block terraces. */
     public static final Param.Int BRIDGE_SLOPE = reg(new Param.Int("bridge_slope", "Slope (%)", Category.PLAN, -25, 25, 0));
     /** Relative heading in 22.5 degree steps; placement quarter-turns are added to it. */
@@ -223,6 +252,15 @@ public final class Params {
         if (p != LENGTH && p != WIDTH && p != HEIGHT) return new int[]{p.min(), p.max()};
         int i = p == LENGTH ? 0 : p == WIDTH ? 1 : 2;
         return switch (type) {
+            case JETTY -> new int[][]{{9, 129}, {3, 13}, {3, 32}}[i];
+            case QUAY -> new int[][]{{17, 161}, {9, 41}, {3, 32}}[i];
+            case SAILBOAT -> new int[][]{{9, 19}, {3, 7}, {8, 24}}[i];
+            case COG -> new int[][]{{19, 49}, {7, 15}, {18, 48}}[i];
+            case CARAVEL -> new int[][]{{27, 65}, {7, 17}, {22, 60}}[i];
+            case CARRACK -> new int[][]{{45, 121}, {13, 31}, {36, 100}}[i];
+            case SLIPWAY -> new int[][]{{33, 129}, {17, 61}, {8, 24}}[i];
+            case BOATHALL -> new int[][]{{25, 97}, {11, 31}, {8, 30}}[i];
+            case WAREHOUSE -> new int[][]{{17, 73}, {11, 33}, {5, 35}}[i];
             case TOWNHOUSE, COTTAGE, FARMHOUSE -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[][]{{17, 129}, {5, 17}, {5, 32}}[i];
@@ -252,6 +290,15 @@ public final class Params {
     public static int[] defaultSize(BuildingType type) {
         return switch (type) {
             case SUSPENSION_BRIDGE, GOTHIC_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[]{49, 9, 12};
+            case JETTY -> new int[]{41, 5, 8};
+            case QUAY -> new int[]{65, 17, 8};
+            case SAILBOAT -> new int[]{13, 5, 13};
+            case COG -> new int[]{31, 11, 31};
+            case CARAVEL -> new int[]{43, 11, 35};
+            case CARRACK -> new int[]{73, 19, 60};
+            case SLIPWAY -> new int[]{65, 31, 12};
+            case BOATHALL -> new int[]{45, 17, 14};
+            case WAREHOUSE -> new int[]{33, 17, 15};
             case TOWNHOUSE -> new int[]{14, 9, 10};
             case COTTAGE -> new int[]{11, 9, 5};
             case FARMHOUSE -> new int[]{11, 17, 9};
@@ -284,6 +331,8 @@ public final class Params {
     /** Whether a setting means anything for this type (the GUI hides the rest). */
     public static boolean applies(Param<?> p, BuildingType type) {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
+        if (type.harbour()) return harbour(p, type);
+        if (harbourOnly(p)) return false;
         if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
         if (type.group == Group.PARTS) {
             if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return p != PART_WINDOWS && p != LIGHTING || type != BuildingType.STATELY_TOWER && type != BuildingType.BUTTRESS_ROW || p == LIGHTING && type == BuildingType.STATELY_TOWER;
@@ -326,6 +375,23 @@ public final class Params {
         return !small;
     }
 
+    private static boolean harbourOnly(Param<?> p) {
+        return p == QUAY_HEIGHT || p == DOCK_HEAD || p == DOCK_BERTHS || p == BERTH_LENGTH || p == DOCK_SHEDS || p == DOCK_VAULTS || p == CRANE
+                || p == SAILS || p == SAILCLOTH || p == SHIP_TIMBER || p == MOORING || p == HULL_STAGE || p == HALL_BAYS;
+    }
+
+    private static boolean harbour(Param<?> p, BuildingType type) {
+        if (p == TYPE || p == LENGTH || p == WIDTH || p == HEIGHT || p == LIGHTING) return true;
+        return switch (type.group) {
+            case SHIPS -> p == SAILS || p == SAILCLOTH || p == SHIP_TIMBER || type != BuildingType.SAILBOAT
+                    && (p == MOORING || p == QUAY_HEIGHT || p == FURNISHINGS || p == WINDOWS);
+            case DOCKS -> p == STONE || p == QUAY_HEIGHT || p == DOCK_HEAD || p == CRANE || p == DOCK_SHEDS || p == FURNISHINGS
+                    || type == BuildingType.JETTY && (p == DOCK_BERTHS || p == BERTH_LENGTH) || type == BuildingType.QUAY && p == DOCK_VAULTS;
+            default -> p == STONE || p == QUAY_HEIGHT || p == FURNISHINGS || p == CRANE || p == WINDOWS || p == ROOFING || p == FLOODLIGHTS
+                    || type != BuildingType.WAREHOUSE && (p == HULL_STAGE || p == SHIP_TIMBER) || type == BuildingType.BOATHALL && p == HALL_BAYS;
+        };
+    }
+
     private static boolean gridOnly(Param<?> p) {
         return p == GRID_NAVES_ALONG || p == GRID_NAVES_ACROSS || p == GRID_SPAN || p == GRID_TOWER || p == GRID_TOWERS;
     }
@@ -336,7 +402,7 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && !type.wall() && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
+        return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
                 && type.group != Group.PARTS;
     }
 
@@ -352,6 +418,7 @@ public final class Params {
     public static boolean glazed(BuildingType type) {
         return switch (type) {
             case TOWER, GREAT_TOWER, GOTHIC_TURRET, BARRACKS, STABLES -> true;
+            case COG, CARAVEL, CARRACK, SLIPWAY, BOATHALL, WAREHOUSE -> true;
             default -> false;
         };
     }
@@ -374,6 +441,13 @@ public final class Params {
     /** The handful of settings the GUI shows before "All settings", by type. */
     public static List<Param<?>> basic(BuildingType type) {
         return switch (type) {
+            case JETTY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, DOCK_HEAD, DOCK_BERTHS, BERTH_LENGTH, DOCK_SHEDS, CRANE, STONE);
+            case QUAY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, DOCK_HEAD, DOCK_VAULTS, DOCK_SHEDS, CRANE, STONE);
+            case SAILBOAT -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, SAILS, SAILCLOTH, SHIP_TIMBER);
+            case COG, CARAVEL, CARRACK -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, SAILS, SAILCLOTH, SHIP_TIMBER, MOORING, QUAY_HEIGHT, FURNISHINGS);
+            case SLIPWAY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, HULL_STAGE, CRANE, FURNISHINGS, STONE);
+            case BOATHALL -> List.of(TYPE, HALL_BAYS, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, HULL_STAGE, CRANE, STONE);
+            case WAREHOUSE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, CRANE, FURNISHINGS, STONE);
             case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
@@ -461,7 +535,17 @@ public final class Params {
         STONE_VIADUCT(Group.BRIDGES), TIMBER_TRESTLE(Group.BRIDGES),
         /** Parts of great buildings, to stand alone or be joined up (see Masses). */
         GREAT_HALL(Group.PARTS), ROSE_FRONT(Group.PARTS), GATE_FRONT(Group.PARTS), GABLED_KEEP(Group.PARTS), TIERED_SPIRE(Group.PARTS), STATELY_TOWER(Group.PARTS), BUTTRESS_ROW(Group.PARTS), CROSSING_GRID(Group.PARTS),
+        /** A timber jetty on piles, and a stone quay or mole. */
+        JETTY(Group.DOCKS), QUAY(Group.DOCKS),
+        SAILBOAT(Group.SHIPS), COG(Group.SHIPS), CARAVEL(Group.SHIPS), CARRACK(Group.SHIPS),
+        /** An open building slip, roofed galley halls with water gates, and a hoist-fronted store. */
+        SLIPWAY(Group.DOCKYARDS), BOATHALL(Group.DOCKYARDS), WAREHOUSE(Group.DOCKYARDS),
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES);
+
+        /** Set out from the water's surface, not from a floor: see small.Harbour. */
+        public boolean harbour() {
+            return group == Group.DOCKS || group == Group.SHIPS || group == Group.DOCKYARDS;
+        }
 
         public boolean bridge() {
             return this == SUSPENSION_BRIDGE || this == GOTHIC_BRIDGE || this == STONE_VIADUCT || this == TIMBER_TRESTLE;
@@ -563,7 +647,7 @@ public final class Params {
         CHURCHES, ABBEYS, CATHEDRALS,
         /** Offered in compose mode; the generator's list leaves them out. */
         PARTS,
-        TOWERS, WALLS, GARRISON, BRIDGES, HOUSES
+        TOWERS, WALLS, GARRISON, BRIDGES, DOCKS, SHIPS, DOCKYARDS, HOUSES
     }
 
     public enum Belfry {

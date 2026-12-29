@@ -70,6 +70,7 @@ public final class BuildingGenerator {
     /** @param levels the floor level of each crossing of a grid (see {@link io.github.tjhgibbs.capella.core.small.Grid}); null when level */
     public static GeneratedBuilding generate(BuildingParams params, int turns, int[] levels) {
         if (params.get(Params.TYPE).group == Params.Group.PARTS) return generatePart(params, turns, levels);
+        if (params.get(Params.TYPE).harbour()) return generateHarbour(params, turns);
         if (params.get(Params.TYPE).group == Params.Group.HOUSES) {
             long start = System.nanoTime();
             Volume volume = Houses.build(params, turns);
@@ -136,6 +137,16 @@ public final class BuildingGenerator {
     private static GeneratedBuilding generateFortification(BuildingParams params, int turns) {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Fortification.build(params, turns);
+        Finish.apply(volume, params);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private static GeneratedBuilding generateHarbour(BuildingParams params, int turns) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Harbour.build(params, turns);
         Finish.apply(volume, params);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);

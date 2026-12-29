@@ -59,6 +59,24 @@ final class Mason {
         blocks.put(key(x, y, z), s);
     }
 
+    void put(int x, int y, int z, BlockState state) {
+        blocks.put(key(x, y, z), state);
+    }
+
+    /** {min x, y, z, max x, y, z}, or null when there is nothing. */
+    int[] bounds() {
+        if (blocks.isEmpty()) return null;
+        int[] b = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (long k : blocks.keySet()) {
+            int[] p = {(int) ((k >>> 42) & 0x1FFFFF) - OFF, (int) ((k >>> 21) & 0x1FFFFF) - OFF, (int) (k & 0x1FFFFF) - OFF};
+            for (int i = 0; i < 3; i++) {
+                b[i] = Math.min(b[i], p[i]);
+                b[i + 3] = Math.max(b[i + 3], p[i]);
+            }
+        }
+        return b;
+    }
+
     void setIfAir(int x, int y, int z, String name, String... props) {
         if (air(x, y, z)) set(x, y, z, name, props);
     }

@@ -466,7 +466,10 @@ public final class ComposeScreen extends Screen {
         boolean wall = piece.type().wall();
         Piece.Fit[] fits = Piece.drapes(piece.type()) ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
         row(right, cycle("fit", piece.fit, fits, w, v -> piece.fit = v), ROW);
-        row(right, new Slide(w, -32, 64, piece.lift, v -> tr("lift", (v > 0 ? "+" : "") + v), v -> piece.lift = v, tip("lift.tip")), ROW);
+        row(right, new Slide(w, -32, 64, piece.lift, v -> tr("lift", (v > 0 ? "+" : "") + v), v -> {
+            if (!piece.autoY) piece.y += v - piece.lift;
+            piece.lift = v;
+        }, tip("lift.tip")), ROW);
         if (piece.fit == Piece.Fit.TERRACE) {
             row(right, new Slide(w, 0, 16, piece.margin, v -> tr("margin", v), v -> piece.margin = v, tip("margin.tip")), ROW);
             row(right, cycle("edge", piece.edge, Piece.Edge.values(), w, v -> piece.edge = v), ROW);
@@ -807,9 +810,12 @@ public final class ComposeScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
         Vec3 eye = camera().position(), d = ray(mx, my), at = eye;
+        // What stands in water is put on its surface.
+        Piece moving = through != 0 ? ComposeClient.project.piece(through) : tool == Tool.ADD ? held : null;
+        boolean water = moving != null && moving.type().harbour();
         ComposeClient.PieceInfo skip = through == 0 ? null : ComposeClient.pieces.get(through);
         for (int i = 0; i < 400; i++) {
-            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, mc.player));
             if (r.getType() == HitResult.Type.MISS) return null;
             if (skip == null || !inside(skip.min(), skip.max(), r.getBlockPos(), 0)) return r.getBlockPos();
             at = r.getLocation().add(d.scale(1.01));

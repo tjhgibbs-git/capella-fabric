@@ -25,6 +25,7 @@ class BuildingGeneratorTest {
             var type = preset.params(3).get(Params.TYPE);
             int minimum = type.wall() || type.bridge() ? 100 : 1_000;
             if (type.compactTower() || type.group == Params.Group.HOUSES) minimum = 300;
+            if (type.harbour()) minimum = 60;
             assertTrue(a.blockCount() > minimum, preset.id());
             assertEquals(a.palette(), b.palette(), preset.id());
             assertArrayEquals(a.data(), b.data(), preset.id());
