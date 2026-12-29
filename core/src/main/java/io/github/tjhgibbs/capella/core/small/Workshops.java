@@ -235,7 +235,8 @@ final class Workshops extends Yard {
     /** The master's office: a snug boarded house with a desk in the window and a bed behind. */
     void foreman() {
         shed(EAVES, true);
-        int top = cover(EAVES), door = len - 3;
+        int door = len - 3;
+        cover(EAVES);
         for (int x = 1; x < len - 1; x++) for (int y = 0; y < EAVES - 1; y++) {
             boolean post = x == 1 || x == door - 1 || x == door + 1;
             if (post) log(x, y, 0, "y");

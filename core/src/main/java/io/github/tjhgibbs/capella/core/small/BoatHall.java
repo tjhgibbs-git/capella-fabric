@@ -379,7 +379,6 @@ final class BoatHall extends Yard {
         int zc = centre(i);
         for (int side : new int[]{-1, 1}) for (int o = hw - 1; o >= hw - 7 && o > 0; o--) {
             int surface = base + hw - 1 - o, z = zc + side * o;
-            String along = side < 0 ? "south" : "north";
             for (int dx = -2; dx <= 2; dx++) {
                 int cap = base + 5 - Math.abs(dx);
                 for (int y = base; y < cap; y++) {

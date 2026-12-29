@@ -307,7 +307,7 @@ final class Stocks {
             int first = (int) (n * (i % 2 == 0 ? 0.34 : 0.5));
             boolean up = i % 2 == 0;
             for (int turn = 0; turn < 2; turn++) {
-                int foot = turn == 0 ? first : n - 1 - first + (up ? 0 : 0), way = (turn == 0) == up ? 1 : -1;
+                int foot = turn == 0 ? first : n - 1 - first, way = (turn == 0) == up ? 1 : -1;
                 if (turn == 1 && n < 36) break;
                 int side = turn == 0 ? -1 : 1, top = foot + way * rise, width = lines.beam >= 11 ? 2 : 1;
                 int off = lines.beam >= 11 ? 2 : lines.beam >= 7 ? 1 : 0;
