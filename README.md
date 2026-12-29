@@ -77,11 +77,19 @@ Press **H** to open the generator.
 
 - **Presets** (left), in collections you can fold away by clicking their heading (a folded one
   shows how many presets it holds; the folds are remembered): *Churches* (wayside chapel, chapel,
-  village church, parish church), *Abbey churches* (Norman priory, collegiate church, abbey
+  village church, parish church, town church, round church, stave church), *Abbey churches* (Norman priory, collegiate church, abbey
   church), *Cathedrals* (Romanesque, cathedral, minster, flamboyant, desert basilica, great church,
   colossal), *Towers* (bell tower, great west tower, spire tower, belfry, square keep, round
   watchtower, Gothic turret) and *Walls* (curtain wall, high curtain wall, arcaded wall, low
   enclosure wall). Hover a preset for a description.
+- **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
+  has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
+  porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
+  and chancel roofs. The *round church* is a knights' church: a ring of piers under a drum and cone,
+  a gallery over the vaulted aisle, battlements to walk, and a chancel raised over a crypt. The
+  *stave church* is tarred timber in stacked roofs with dragon heads, an open gallery round the foot
+  and a second gallery among the staves; its Timber setting picks the wood. Every floor and roof walk
+  is reached by stairs; one ladder climbs to the stave church's bell.
 - **Castle towers and walls** (square keep, round watchtower, Gothic turret; curtain, arcaded and
   enclosure walls). Walls have independent Length (9–160), Width/thickness
   (5–11), Height (5–40) and Wall walk controls. Wall ends have no ladders or access

@@ -50,6 +50,13 @@ public final class Presets {
                 .set(Params.BELFRY, Belfry.TOWER).set(Params.TOWER_CAP, Cap.FLAT).set(Params.TRACERY, Tracery.BAR));
         add("parish", "Parish church", "A broach spire on the west tower, porch, chancel and a great east window.", p -> size(p, BuildingType.PARISH, 48, 15, 12)
                 .set(Params.BELFRY, Belfry.TOWER).set(Params.TOWER_CAP, Cap.SPIRE).set(Params.TRACERY, Tracery.BAR));
+        add("townchurch", "Town church", "A wool town's pride: arcades and aisles under a clerestory, a tall pinnacled tower, a two-storey porch and roofs to walk.",
+                p -> size(p, BuildingType.TOWN_CHURCH, 66, 29, 16).set(Params.STONE, Stone.SANDSTONE).set(Params.ROOFING, Params.Roofing.SLATE)
+                        .set(Params.TOWER_CAP, Cap.FLAT).set(Params.TRACERY, Tracery.BAR));
+        add("roundchurch", "Round church", "The knights' church: a round nave on stout piers under a lantern drum and cone, a gallery, a raised chancel and a crypt.",
+                p -> size(p, BuildingType.ROUND_CHURCH, 46, 27, 23).set(Params.STONE, Stone.CHALK).set(Params.ROOFING, Params.Roofing.TILE));
+        add("stavechurch", "Stave church", "Tarred timber in stacked, dragon-headed roofs, with a gallery round the foot and another among the staves inside.",
+                p -> size(p, BuildingType.STAVE_CHURCH, 34, 23, 17).set(Params.SHIP_TIMBER, Params.ShipTimber.DARK_OAK));
         // Abbey churches: the cathedral plan on a compact section (PlanParams.compact). Galleries,
         // wall passages and flyers at a size between the parish church and the cathedral.
         add("priory", "Norman priory", "Round arches on drum piers, a gallery and a wall passage over the aisles, flyers and a battlemented crossing tower.",

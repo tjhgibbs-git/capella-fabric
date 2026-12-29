@@ -40,6 +40,17 @@ public final class Style {
             }
         }
 
+        /** The same blend without some of its blocks: calmer walls for a building that draws its own detail. */
+        Mix without(String... blocks) {
+            List<Object> kept = new ArrayList<>();
+            for (int i = 0; i < suites.size(); i++) {
+                if (List.of(blocks).contains(suites.get(i).block().substring("minecraft:".length()))) continue;
+                kept.add(suites.get(i));
+                kept.add(cumulative[i] - (i == 0 ? 0 : cumulative[i - 1]));
+            }
+            return new Mix(key, kept.toArray());
+        }
+
         /** {@code bias} pushes the draw toward the dark end of the list (0 = none, 0.3 = strongly). */
         public Suite pick(double seed, int x, int y, int z, double bias) {
             if (suites.size() == 1) return suites.get(0);

@@ -83,6 +83,7 @@ public final class BuildingGenerator {
         if (params.get(Params.TYPE) == Params.BuildingType.COURTYARD) return generateCourtyard(params, turns);
         if (params.get(Params.TYPE).fortification()) return generateFortification(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.GREAT_TOWER) return generateGreatTower(params, turns);
+        if (params.get(Params.TYPE).detailedChurch()) return generateChurch(params, turns);
         if (!params.get(Params.TYPE).cathedralPlan()) return generateSmall(params, turns);
         long t0 = System.nanoTime();
         PlanParams plan = planOf(params);
@@ -185,6 +186,17 @@ public final class BuildingGenerator {
         long t2 = System.nanoTime();
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
                 new GeneratedBuilding.Timings((t1 - t0) / 1_000_000, (t2 - t1) / 1_000_000));
+    }
+
+    /** The town, round and stave churches: {@link io.github.tjhgibbs.capella.core.small.ChurchKit}. */
+    private static GeneratedBuilding generateChurch(BuildingParams params, int turns) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Churches.build(params, turns);
+        Finish.apply(volume, params);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
     }
 
     /** Chapels, parish churches and towers: {@link SmallChurch}, block by block. */
