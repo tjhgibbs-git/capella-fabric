@@ -195,7 +195,7 @@ final class RoundChurch extends ChurchKit {
 
     /** The ring of piers and the wall it carries: round arches below, paired lights to the gallery, windows in the drum. */
     private void arcade() {
-        double hs = half();
+        double hs = half(), hg = rp * bay / 2 - 0.9;
         int spring = gf - 2 - (int) Math.ceil(hs), lo = gf + 1, hi = gf + 2;
         ring(ri, ro, (x, z, r) -> {
             double s = off(x, z, rp), a = Math.abs(s);
@@ -206,19 +206,32 @@ final class RoundChurch extends ChurchKit {
                 else if (y >= spring) wall(x, y, z);
             }
             if (a < hs) flag(x, -1, z, true);
-            // The gallery's arches on to the nave: a breastwork, a slim shaft between two lights.
-            for (int y = gf - 1; y <= gf; y++) trim(x, y, z);
-            if (a < hs) {
-                int crown = a < hs - 0.9 ? hi + 1 : hi;
-                for (int y = gf + 1; y <= crown; y++) m.clear(x, y, z);
+            // The gallery's arches on to the nave, broader than those below so that only a slim pier parts them: the outer
+            // half of the wall is floor to stand on, the inner a low balustrade and two shafts.
+            boolean inner = r <= ri + 1;
+            trim(x, gf - 1, z);
+            if (a < hg) {
+                int crown = a < hg - 1 ? hi + 1 : hi;
+                for (int y = gf; y <= crown; y++) m.clear(x, y, z);
                 trim(x, crown + 1, z);
-                if (hs > 1.4 && a < 0.5) {
-                    trimWall(x, lo, z);
-                    trimWall(x, lo + 1, z);
-                    trim(x, crown, z);
-                    trim(x, gf, z);
-                }
-            }
+                if (inner) trimWall(x, gf, z);
+            } else trim(x, gf, z);
+        });
+        for (int i = 0; i < piers; i++) for (int k : new int[]{-1, 1}) {
+            double t = i * bay + k * hg / 3 / rp, at = ri + 0.5;
+            int x = c + (int) Math.round(at * Math.cos(t)), z = (int) Math.round(at * Math.sin(t));
+            for (int y = gf; y <= hi + 1; y++) if (m.air(x, y, z) || y == gf) trimWall(x, y, z);
+        }
+        // Over each arch a roll moulding stands out from the wall, and a shaft runs up from each pier to the cornice.
+        ring(ri - 1, ri, (x, z, r) -> {
+            double s = off(x, z, rp), a = Math.abs(s);
+            if (a < hs + 1) {
+                int y = spring + (int) Math.floor(Math.sqrt((hs + 1.1) * (hs + 1.1) - s * s));
+                boolean along = Math.abs(x - c) >= Math.abs(z);
+                // Only where the wall is there behind it.
+                boolean held = !m.air(along ? x + Integer.signum(x - c) : x, y, along ? z : z + Integer.signum(z));
+                if (y < gf - 1 && held) trimStairs(x, y, z, outward(x, z), true);
+            } else for (int y = spring; y < gf - 1; y++) trimWall(x, y, z);
         });
         // A cornice under the gallery's sill, on corbels, stepping out over the middle.
         ring(ri - 1, ri, (x, z, r) -> {
@@ -707,7 +720,7 @@ final class RoundChurch extends ChurchKit {
 
     private void lights() {
         // A great hoop in the middle, and a lantern in each bay of the aisle and the gallery.
-        int y = gf + 1;
+        int y = 6;
         for (int k = h - 1; k > y; k--) m.set(c, k, 0, "minecraft:iron_chain", "axis", "y");
         m.set(c, y, 0, st.timberFence);
         int w = ri >= 5 ? 2 : 1;
@@ -716,11 +729,18 @@ final class RoundChurch extends ChurchKit {
             m.set(c + d[0] * w, y - 1, d[1] * w, "minecraft:lantern", "hanging", "true");
         }
         double mid = (rw + ro) / 2;
-        for (int i = 0; i < 2 * piers; i += 2) {
+        for (int i = 0; i < 2 * piers; i++) {
             int x = c + (int) Math.round(mid * Math.cos(i * lights)), z = (int) Math.round(mid * Math.sin(i * lights));
             if (i != 0) hang(x, 3, z);
-            hang(x, gf + 3, z);
+            // The gallery's hang by the wall, under the walk outside; its ceiling is only roof further in.
+            double at = rw - 0.5;
+            hang(c + (int) Math.round(at * Math.cos(i * lights)), gf + 3, (int) Math.round(at * Math.sin(i * lights)));
         }
-        for (int x = xa - 2; x > xs + 4; x -= 5) hang(x, up + 3, 0);
+        // In the wide ones a lamp under every arch as well.
+        if (ri >= 7) for (int i = 0; i < piers; i++) hang(c + (int) Math.round(rp * Math.cos(i * bay)), 4, (int) Math.round(rp * Math.sin(i * bay)));
+        for (int x = xa - 2; x > xs + 4; x -= 5) for (int k = up + 5; k < he + 4; k++) if (!m.air(x, k, 0)) {
+            lamp(x, k - 1, up + 3, 0);
+            break;
+        }
     }
 }
