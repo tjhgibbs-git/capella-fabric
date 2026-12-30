@@ -225,7 +225,7 @@ final class GhostPlacement {
     }
 
     private static Direction turn(Direction from, int quarters) {
-        return Direction.from2DDataValue(from.get2DDataValue() + quarters);
+        return Direction.from2DDataValue(Math.floorMod(from.get2DDataValue() + quarters, 4)); // it takes -1 for 1
     }
 
     /** Arrows push the ghost away from, towards or across the way the player is facing. */

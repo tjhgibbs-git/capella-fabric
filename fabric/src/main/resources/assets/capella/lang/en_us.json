@@ -73,7 +73,7 @@
   "capella.button.ghost": "Place...",
   "capella.tooltip.ghost": "Position a ghost of it in the world: set it down, walk around it, turn and nudge it, then build it.",
   "capella.button.fit": "Fit",
-  "capella.tooltip.fit_on": "Foundations: on. Where the ground falls away under the building, its walls and floors go down to it (up to 24 blocks). Click to turn off.",
+  "capella.tooltip.fit_on": "Foundations: on. Where the ground falls away under the building, its walls and floors go down to it (up to 24 blocks), replacing logs, chests and the like on the way. Click to turn off.",
   "capella.tooltip.fit_off": "Foundations: off. The building is placed as if the ground were flat. Click to turn on.",
   "capella.tooltip.fit_never": "Foundations are not for bridges or anything that stands in water.",
   "capella.ghost.fit_on": "Foundations: on",

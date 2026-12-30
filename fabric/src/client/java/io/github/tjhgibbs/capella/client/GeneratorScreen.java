@@ -704,6 +704,8 @@ public final class GeneratorScreen extends Screen {
         gridMode = false;
         if (tile.building != null) {
             dirty = false;
+            generation++; // whatever is still generating must not replace it
+            pending = null;
             showBuilding(tile.building);
         } else {
             paramsChanged();
@@ -783,7 +785,8 @@ public final class GeneratorScreen extends Screen {
             picked.forEach(t -> items.add(new SaveScreen.Item(t.params, t.building)));
             name = MyPresets.fileName(presetId) + "_set";
         } else {
-            items.add(new SaveScreen.Item(params.copy(), building));
+            // While the next one is generating, the one on screen still has the old settings: Save then makes its own.
+            items.add(new SaveScreen.Item(params.copy(), building != null && building.params().equals(params) ? building : null));
             name = MyPresets.fileName(presetId) + "_" + params.seed();
         }
         minecraft.setScreenAndShow(new SaveScreen(this, items, name, msg -> {
