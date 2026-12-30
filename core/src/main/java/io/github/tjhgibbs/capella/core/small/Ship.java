@@ -6,6 +6,7 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +42,8 @@ final class Ship {
     final boolean furnish;
     /** Where the gangplank comes down, if there is one: a cell of its foot. */
     int footX, footZ;
+    /** Cells over a stair or its foot that nothing may be hung in. */
+    final Set<Long> head = new HashSet<>();
     private final Set<Long> kept = new HashSet<>();
 
     Ship(BuildingParams p) {
@@ -53,8 +56,7 @@ final class Ship {
         l = p.integer(Params.LENGTH);
         top = p.integer(Params.HEIGHT);
         boolean carrack = type == BuildingType.CARRACK, cog = type == BuildingType.COG;
-        // Nobody ever floated a ship half as broad as long.
-        b = (Math.min(p.integer(Params.WIDTH), l * 9 / 20) - 1) / 2;
+        b = halfBeam(p.integer(Params.WIDTH), l);
         d = Math.max(2, Math.min(9, (int) Math.round((2 * b + 1) * (carrack ? 0.31 : 0.29))));
         int[] below = switch (d) {
             case 2 -> new int[]{-1};
@@ -116,6 +118,16 @@ final class Ship {
         port = Math.max(aft[0] + storey + 1, Math.min(last, main.x + main.r + 3));
     }
 
+    /**
+     * Half the breadth of a hull asked to be so wide and so long. Nobody ever floated a ship much more than half as
+     * broad as long, so beyond nine parts in twenty she only fills out a third as fast as she is asked to.
+     */
+    static int halfBeam(int width, int length) {
+        double most = length * 0.45;
+        if (width <= most) return Math.max(1, (width - 1) / 2);
+        return Math.max((int) (most - 1) / 2, (int) Math.round((most + (width - most) * 0.36 - 1) / 2));
+    }
+
     private Mast mast(double at, int r, int foot, int top, double crow, int crowR) {
         return mast((int) Math.round(at * l), r, foot, top, (int) Math.round(crow * top), crowR);
     }
@@ -164,11 +176,11 @@ final class Ship {
 
     /** Keeps furniture off a cell, by the level a player stands at. */
     void keep(int x, int y, int z) {
-        kept.add((long) (x + 512) << 40 | (long) (y + 512) << 20 | (z + 512));
+        kept.add(key(x, y, z));
     }
 
     boolean kept(int x, int y, int z) {
-        return kept.contains((long) (x + 512) << 40 | (long) (y + 512) << 20 | (z + 512));
+        return kept.contains(key(x, y, z));
     }
 
     boolean full(int x, int y, int z) {
@@ -179,6 +191,40 @@ final class Ship {
     /** Floor underfoot and two clear above, and nothing said against using it. */
     boolean free(int x, int y, int z) {
         return m.air(x, y, z) && m.air(x, y + 1, z) && full(x, y - 1, z) && !kept(x, y, z);
+    }
+
+    /** Whether one can pass here: through doors and over carpets too, but not over anything one would have to climb. */
+    boolean pass(int x, int y, int z) {
+        return soft(x, y, z) && soft(x, y + 1, z) && full(x, y - 1, z);
+    }
+
+    private boolean soft(int x, int y, int z) {
+        BlockState s = m.get(x, y, z);
+        return s == null || s.name.endsWith("_door") || s.name.endsWith("_carpet") || s.name.endsWith(":ladder") || s.name.endsWith("air");
+    }
+
+    /** All that can be walked to on one level from (x, z) while the given cells are shut. */
+    Set<Long> reach(int x, int y, int z, Set<Long> shut) {
+        Set<Long> got = new HashSet<>();
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        if (!pass(x, y, z) || shut.contains(key(x, y, z))) return got;
+        q.add(new int[]{x, z});
+        got.add(key(x, y, z));
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int[] n : new int[][]{{c[0] + 1, c[1]}, {c[0] - 1, c[1]}, {c[0], c[1] + 1}, {c[0], c[1] - 1}}) {
+                long k = key(n[0], y, n[1]);
+                if (!got.contains(k) && !shut.contains(k) && pass(n[0], y, n[1])) {
+                    got.add(k);
+                    q.add(n);
+                }
+            }
+        }
+        return got;
+    }
+
+    static long key(int x, int y, int z) {
+        return (long) (x + 512) << 40 | (long) (y + 512) << 20 | (z + 512);
     }
 
     void log(int x, int y, int z, String name, String axis) {

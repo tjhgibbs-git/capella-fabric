@@ -2,6 +2,11 @@ package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -46,6 +51,7 @@ final class ShipRooms {
             waist();
             openDecks();
         }
+        if (s.furnish) nooks();
         lights();
     }
 
@@ -145,6 +151,34 @@ final class ShipRooms {
         return true;
     }
 
+    /** Corners that crates and bulkheads have shut off are stowed full, so that no deck hides an empty cell. */
+    private void nooks() {
+        Set<Integer> levels = new TreeSet<>();
+        for (int i = 0; i + 1 < s.decks.length; i++) levels.add(s.decks[i]);
+        for (int i = 0; i < Math.max(s.aft.length, s.fore.length); i++) levels.add(s.weather + i * s.storey);
+        for (int y : levels) {
+            List<Set<Long>> parts = new ArrayList<>();
+            Set<Long> done = new HashSet<>();
+            for (int x = castles.stern(s.aft.length - 1); x <= castles.stem(); x++) for (int z = -s.b; z <= s.b; z++) {
+                if (done.contains(Ship.key(x, y, z)) || !s.pass(x, y, z)) continue;
+                Set<Long> part = s.reach(x, y, z, Set.of());
+                done.addAll(part);
+                parts.add(part);
+            }
+            for (Set<Long> part : parts) {
+                if (part.size() > 12) continue;
+                List<int[]> cells = new ArrayList<>();
+                boolean bare = true;
+                for (long k : part) {
+                    int x = (int) (k >> 40) - 512, z = (int) (k & 0xfffff) - 512;
+                    bare &= m.air(x, y, z) && m.air(x, y + 1, z) && !s.head.contains(Ship.key(x, y, z)) && (y < s.weather || s.full(x, y + s.storey - 1, z));
+                    cells.add(new int[]{x, z});
+                }
+                if (bare) for (int[] c : cells) goods(c[0], y, c[1], 0.2 + 0.5 * s.hash("nook", c[0] / 3, y, c[1] / 3), 0);
+            }
+        }
+    }
+
     // ---- Castles ------------------------------------------------------------------------------
 
     private void cabins() {
@@ -230,7 +264,8 @@ final class ShipRooms {
             } else if (n == 3) m.set(x, y, z, sd > 0 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -sd));
         }
         int desk = x0 + 2;
-        if (s.b >= 6 && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
+        boolean past = m.air(desk, y, 2) && s.full(desk, y - 1, 2) || m.air(desk, y, -2) && s.full(desk, y - 1, -2);
+        if (s.b >= 6 && past && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
             for (int z = -1; z <= 1; z++) {
                 m.slab(desk, y, z, t.frameSlab(), true);
                 s.keep(desk, y, z);
@@ -432,7 +467,7 @@ final class ShipRooms {
 
     private void hang(int x, int ceiling, int z) {
         for (int dx = 0; dx < 3; dx++) for (int side = -1; side <= 1; side += 2) {
-            if (!s.full(x + dx, ceiling, side * z) || !m.air(x + dx, ceiling - 1, side * z) || !m.air(x + dx, ceiling - 2, side * z) || !m.air(x + dx, ceiling - 3, side * z)) continue;
+            if (s.head.contains(Ship.key(x + dx, ceiling - 1, side * z)) || !s.full(x + dx, ceiling, side * z) || !m.air(x + dx, ceiling - 1, side * z) || !m.air(x + dx, ceiling - 2, side * z) || !m.air(x + dx, ceiling - 3, side * z)) continue;
             m.set(x + dx, ceiling - 1, side * z, "minecraft:lantern", "hanging", "true");
             return;
         }
