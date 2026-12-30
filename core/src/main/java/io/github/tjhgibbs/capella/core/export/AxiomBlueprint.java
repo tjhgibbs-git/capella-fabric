@@ -84,10 +84,25 @@ public final class AxiomBlueprint implements SchematicFormat {
         return b.toByteArray();
     }
 
-    /** The church from three-quarters above, on a transparent background. */
+    /**
+     * The building from three-quarters above, on a transparent background. Axiom displays saved
+     * thumbnails with framebuffer-style (bottom-up) UVs. Our software renderer produces
+     * top-down rows, so reverse them here, at the format boundary. The in-game preview must
+     * keep its normal orientation; block coordinates are unrelated.
+     */
     static byte[] thumbnail(BlockVolume v) throws IOException {
         PreviewRenderer.View view = new PreviewRenderer.View(THUMBNAIL, THUMBNAIL, Math.toRadians(35), Math.toRadians(25), 1, 0, 0, false);
-        return Png.encode(PreviewRenderer.render(v, view, BlockColors::rgb), THUMBNAIL, THUMBNAIL);
+        int[] pixels = PreviewRenderer.render(v, view, BlockColors::rgb);
+        for (int y = 0; y < THUMBNAIL / 2; y++) {
+            int opposite = THUMBNAIL - 1 - y;
+            for (int x = 0; x < THUMBNAIL; x++) {
+                int a = y * THUMBNAIL + x, b = opposite * THUMBNAIL + x;
+                int pixel = pixels[a];
+                pixels[a] = pixels[b];
+                pixels[b] = pixel;
+            }
+        }
+        return Png.encode(pixels, THUMBNAIL, THUMBNAIL);
     }
 
     private static Map<String, Object> blockData(BlockVolume v, ExportMeta meta) throws IOException {
@@ -165,7 +180,7 @@ public final class AxiomBlueprint implements SchematicFormat {
      * 26.3's {@code BlockState.FULL_CODEC} shape. Always a compound (the codec would also take a bare
      * id string for a default state, but NBT lists cannot mix strings and compounds).
      */
-    private static Map<String, Object> paletteEntry(String state) {
+    static Map<String, Object> paletteEntry(String state) {
         BlockStateString s = BlockStateString.parse(state);
         Map<String, Object> entry = Nbt.compound();
         entry.put("id", s.name());
