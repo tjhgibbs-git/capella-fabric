@@ -47,6 +47,12 @@ final class Ghost {
         return f.isDone() && !f.isCompletedExceptionally() ? f.join() : null;
     }
 
+    /** Whether working it out went wrong, so that it will never come. */
+    static boolean failed(String params, int turns) {
+        CompletableFuture<Ghost> f = CACHE.get(turns + "|" + params);
+        return f != null && f.isCompletedExceptionally();
+    }
+
     private Ghost(Composer.Shape shape) {
         this.shape = shape;
         BlockVolume v = shape.volume();

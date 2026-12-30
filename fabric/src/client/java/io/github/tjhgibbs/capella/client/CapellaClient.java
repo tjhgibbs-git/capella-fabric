@@ -18,13 +18,16 @@ public final class CapellaClient implements ClientModInitializer {
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.capella.open", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, CATEGORY));
         composeKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.capella.compose", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, CATEGORY));
         ComposeClient.register();
+        GhostPlacement.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             // Key mappings only register clicks while no screen has the input, so this cannot
             // open the generator on top of another screen.
             while (openKey.consumeClick()) {
+                GhostPlacement.suspend(); // coming back shows the changed building in the same spot
                 mc.setScreenAndShow(new GeneratorScreen(null));
             }
             while (composeKey.consumeClick()) {
+                GhostPlacement.suspend();
                 mc.setScreenAndShow(new ComposeScreen(null));
             }
         });

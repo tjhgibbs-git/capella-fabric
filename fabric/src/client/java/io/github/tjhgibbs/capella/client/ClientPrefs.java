@@ -20,7 +20,8 @@ import java.util.stream.Collectors;
 
 /**
  * Save-dialog choices that outlive the game session ({@code config/capella-client.properties}):
- * the formats last saved with, the placement Y offset and the folded preset collections. Written when either changes.
+ * the formats last saved with, how "Build here" places and the folded preset collections. Written when any of them
+ * changes. The export folder is shared with the server side and lives in {@link io.github.tjhgibbs.capella.mod.ExportPaths}.
  */
 final class ClientPrefs {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("capella-client.properties");
@@ -32,6 +33,10 @@ final class ClientPrefs {
 
     static final int MAX_Y_OFFSET = 64;
     static int yOffset = 0;
+    /** Whether buildings get foundations down to uneven ground (see core.ground.Foundations). */
+    static boolean fitGround = true;
+    /** Session only: a remembered batch of 32 would be an unpleasant surprise next week. */
+    static int copies = 1;
 
     static {
         load();
@@ -48,6 +53,7 @@ final class ClientPrefs {
         try (Reader r = Files.newBufferedReader(FILE)) {
             p.load(r);
             yOffset = Math.clamp(Integer.parseInt(p.getProperty("place.y_offset", "0").trim()), -MAX_Y_OFFSET, MAX_Y_OFFSET);
+            fitGround = Boolean.parseBoolean(p.getProperty("place.fit_ground", "true").trim());
             String c = p.getProperty("presets.collapsed");
             if (c != null) {
                 collapsed.clear();
@@ -72,6 +78,7 @@ final class ClientPrefs {
     static void save() {
         Properties p = new Properties();
         p.setProperty("place.y_offset", Integer.toString(yOffset));
+        p.setProperty("place.fit_ground", Boolean.toString(fitGround));
         p.setProperty("presets.collapsed", collapsed.stream().map(g -> g.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(",")));
         p.setProperty("save.formats", formats.stream().collect(Collectors.joining(",")));
         try {
