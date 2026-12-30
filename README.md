@@ -149,7 +149,7 @@ layouts change the result when regenerating a small church.
 ![A harbour laid out with the docks, ships and dockyards](docs/images/pr-harbour/harbour.jpg)
 
 Three more collections, all set out from the **water's surface**. Aim at the water (or the bank beside it) and *Build here*
-floats the building at the right level whatever the depth; `/capella place carrack` does the same when you stand in or by water.
+floats the building at the right level whatever the depth; `/capella place carrack` does the same when you stand in the water or level with it.
 
 - **Docks**: `fishingjetty`, `jetty`, `berthedjetty` (timber on driven piles, with finger piers as berths), `quay`,
   `harbourmole` (a stone arm ending in a light tower to climb) and `grandquay`. Large quays are hollow: dry vaults, store rooms

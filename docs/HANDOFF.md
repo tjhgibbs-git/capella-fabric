@@ -66,6 +66,8 @@ Docks, ships and dockyards: nine building types in three groups, `BuildingType.h
 - **Water** (`small/Tide`): the last step floods from outside. Shaped blocks the sea reaches are waterlogged; empty space it cannot
   reach becomes `cave_air`, so rooms below the waterline are cleared and stay dry. A leak therefore shows up as a wet room in
   the tests, not only in the game.
+- **Loose ends** (`small/Loose`): ladders and hanging lanterns with nothing to hold them come down before the flood.
+  `Finish` clears lamps removed below the water, so *Lighting: None* does not let the sea in.
 - **Hulls** (`small/HullLines`) are one set of curves, used by the ships and by the hull on the stocks.
 - **Placing**: `CapellaMod.surface` lifts a harbour building from under the water to its surface; the screens aim at fluids for these
   types. Compose floats them at the waterline.
