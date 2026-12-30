@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.mod.compose;
 
 import io.github.tjhgibbs.capella.core.compose.Composer;
+import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Link;
 import io.github.tjhgibbs.capella.core.compose.Piece;
@@ -393,12 +394,14 @@ public final class ComposeServer {
         StringBuilder pieces = new StringBuilder("["), links = new StringBuilder("[");
         if (s.result != null) {
             for (Composer.PieceInfo i : s.result.pieces().values()) {
-                StringBuilder sockets = new StringBuilder("["), notes = new StringBuilder("[");
+                StringBuilder sockets = new StringBuilder("["), notes = new StringBuilder("["), doors = new StringBuilder("[");
                 for (Socket k : i.sockets()) sockets.append(sockets.length() > 1 ? "," : "").append(k.toJson());
                 for (String n : i.notes()) notes.append(notes.length() > 1 ? "," : "").append(JsonOut.quote(n));
+                for (Doors.Mark m : i.doors()) doors.append(doors.length() > 1 ? "," : "").append(m.toJson());
                 pieces.append(pieces.length() > 1 ? "," : "").append(new JsonOut().put("id", i.id()).put("y", i.y())
                         .raw("min", java.util.Arrays.toString(i.min())).raw("max", java.util.Arrays.toString(i.max()))
-                        .raw("sockets", sockets + "]").raw("notes", notes + "]"));
+                        .raw("sockets", sockets + "]").raw("notes", notes + "]").raw("doors", doors + "]")
+                        .raw("levels", java.util.Arrays.toString(i.levels())).raw("drape", java.util.Arrays.toString(i.drape())));
             }
             for (Composer.LinkInfo i : s.result.links().values()) {
                 links.append(links.length() > 1 ? "," : "").append(new JsonOut().put("id", i.id()).put("problem", i.problem())
