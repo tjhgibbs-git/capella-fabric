@@ -8,8 +8,11 @@ import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.function.IntBinaryOperator;
 
 /** Measures of a ruined building for the tests: what hangs in the air, and where a player on foot can get to. */
 final class RuinSurvey {
@@ -49,6 +52,24 @@ final class RuinSurvey {
         return out;
     }
 
+    /** Every place reached by climbing and jumping as well (see {@link Climber}), from the open ground all round. */
+    Set<Long> climb(int leap) {
+        List<int[]> round = new ArrayList<>();
+        for (int x = -v.originX - 1; x <= v.width - v.originX; x++) for (int z : new int[]{-v.originZ - 1, v.length - v.originZ}) round.add(new int[]{x, ground, z});
+        return climb(round, leap);
+    }
+
+    Set<Long> climb(List<int[]> starts, int leap) {
+        return Climber.climb(this::at, starts, leap, new int[]{-v.originX - 1, v.width - v.originX, ground, -v.originZ - 1, v.length - v.originZ});
+    }
+
+    /** The highest feet level in a set of places. */
+    static int top(Set<Long> places) {
+        int top = Integer.MIN_VALUE;
+        for (long k : places) top = Math.max(top, (int) (k >> 20 & 0xFFFFF) - 512);
+        return top;
+    }
+
     /** Share of {@code of} that is also in {@code reached}. */
     static double share(Set<Long> of, Set<Long> reached) {
         if (of.isEmpty()) return 1;
@@ -59,10 +80,16 @@ final class RuinSurvey {
 
     /** Blocks above the ground with no chain of blocks leading down to it, by any side. */
     int floating() {
+        return floating((x, z) -> ground - 1);
+    }
+
+    /** The same for a building on a slope: {@code feet} is the highest level at a place that still stands on the ground. */
+    int floating(IntBinaryOperator feet) {
         boolean[] seen = new boolean[v.width * v.height * v.length];
         ArrayDeque<int[]> q = new ArrayDeque<>();
         int base = Math.min(v.height, Math.max(1, ground + v.originY));
-        for (int y = 0; y < base; y++) for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) if (solid(x, y, z)) {
+        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++)
+            for (int y = 0; y < v.height && y < Math.max(base, feet.applyAsInt(x - v.originX, z - v.originZ) + 1 + v.originY); y++) if (solid(x, y, z)) {
             seen[v.index(x, y, z)] = true;
             q.add(new int[]{x, y, z});
         }

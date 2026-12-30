@@ -22,7 +22,7 @@ public final class Walker {
         return b < 0 ? s : s.substring(0, b);
     }
 
-    static boolean clear(String s) {
+    public static boolean clear(String s) {
         String n = name(s);
         return s.isEmpty() || n.endsWith("air") || n.endsWith(":light") || n.endsWith("carpet") || n.endsWith("torch") || n.endsWith("button") || n.endsWith("_door")
                 || n.endsWith("ladder") || n.endsWith("tulip") || n.endsWith("allium") || n.endsWith("bluet") || n.endsWith("daisy") || n.endsWith("fern") || n.endsWith("cornflower");

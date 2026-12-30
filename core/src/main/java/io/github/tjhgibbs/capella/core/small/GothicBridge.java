@@ -80,6 +80,11 @@ final class GothicBridge {
         return b.tiers.stream().filter(t -> t.gallery).mapToInt(t -> t.top).toArray();
     }
 
+    /** The top of each arcade (bridge frame, before the grade), lowest first; the last is the deck. */
+    static int[] tierTops(BuildingParams p) {
+        return new GothicBridge(p).tiers.stream().mapToInt(t -> t.top).toArray();
+    }
+
     // ---- Grade (shared with Bridge) ------------------------------------------------------------
 
     int halfRise(int x) {

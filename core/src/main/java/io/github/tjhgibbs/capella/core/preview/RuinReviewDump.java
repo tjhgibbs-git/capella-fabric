@@ -45,6 +45,8 @@ public final class RuinReviewDump {
             g.setColor(Color.WHITE);
             for (int c = 0; c < states.size(); c++) {
                 ChurchReviewDump camera = new ChurchReviewDump(states.get(c));
+                // A bridge is measured from its deck, and stands on ground far below that.
+                if (p.get(Params.TYPE).bridge()) camera.ground = 1;
                 g.drawString(Params.Ruination.values()[c] + "  " + states.get(c).blockCount() + " blocks", c * w + 6, 13);
                 for (int r = 0; r < views.size(); r++) g.drawImage(camera.picture(views.get(r).substring(views.get(r).indexOf(':') + 1), w, h), c * w, 18 + r * h, null);
             }

@@ -31,9 +31,12 @@ public final class ChurchReviewDump {
     private final int[] colours;
     private final boolean[] clear;
     private final double[] glow;
+    /** Where the grass lies, counted from the volume's bottom. */
+    int ground;
 
     ChurchReviewDump(BlockVolume v) {
         this.v = v;
+        ground = v.originY;
         int n = v.palette().size();
         shapes = new double[n][][];
         colours = new int[n];
@@ -182,7 +185,7 @@ public final class ChurchReviewDump {
 
     private int colour(double[] e, double[] d, List<Cut> cuts) {
         Hit h = cast(e, d, cuts, 400, true);
-        double ground = v.originY - 0.001;
+        double ground = this.ground - 0.001;
         double tg = d[1] < 0 && cuts.isEmpty() ? (ground - e[1]) / d[1] : -1;
         double[] rgb;
         if (tg > 0 && tg < h.t) {
