@@ -34,10 +34,21 @@ public final class RuinProfile {
     public int rubbleHeight;
     /** Share of stone near a break that is cracked, mossy or worn to a slab. */
     public double wear;
+    /** The state of decay itself, for passes that do something different in each. */
+    public Ruination state = Ruination.INTACT;
+    /**
+     * Whether the building falls as one composition (see {@link Composition}), and then the share of its height a wall keeps at
+     * the end that stands best and at the end that has fallen, and of a gable left at the fallen end (0 for none).
+     */
+    public boolean composed;
+    public double keepBest = 1, keepWorst = 1, gable;
+    /** Broken spans of fewer blocks than this, and bare broken shafts taller than {@link #shaft}, are cleared away; 0 leaves them. */
+    public int scrap, shaft;
 
     /** The common course of decay, before any building has its say. */
     public static RuinProfile base(Ruination state) {
         RuinProfile r = new RuinProfile();
+        r.state = state;
         switch (state) {
             case INTACT -> {
             }
