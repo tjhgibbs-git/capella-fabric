@@ -45,7 +45,8 @@ final class StaveChurch extends ChurchKit {
         ridge = nave(0);
         stairSide = roll("stair") < 0.5 ? -1 : 1;
         rowX = row(x0, x1);
-        rowZ = row(-ni, ni);
+        int q = ni < 4 ? ni : ni < 7 ? 2 : 3;
+        rowZ = q == ni ? new int[]{-ni, ni} : new int[]{-ni, -q, q, ni};
         String wood = "minecraft:" + p.get(Params.SHIP_TIMBER).name().toLowerCase(java.util.Locale.ROOT);
         // Tarred: dark shingles over walls a shade browner. The other timbers keep to one wood under a darker roof.
         String walls = p.get(Params.SHIP_TIMBER) == Params.ShipTimber.DARK_OAK ? "minecraft:spruce" : wood;
@@ -61,9 +62,9 @@ final class StaveChurch extends ChurchKit {
         ownRoof = p.get(Params.ROOFING) == Params.Roofing.MATCH;
     }
 
-    /** Places about three apart from {@code a} to {@code b}, both ends in. */
+    /** Places about four apart from {@code a} to {@code b}, both ends in. */
     private static int[] row(int a, int b) {
-        int n = Math.max(1, (int) Math.round((b - a) / 3.0));
+        int n = Math.max(1, (int) Math.round((b - a) / 4.0));
         int[] at = new int[n + 1];
         for (int i = 0; i <= n; i++) at[i] = a + Math.round(i * (b - a) / (float) n);
         return at;
@@ -181,7 +182,7 @@ final class StaveChurch extends ChurchKit {
         }
     }
 
-    /** Whether a wall cell carries a stave: every third along, and at every corner. */
+    /** Whether a wall cell carries a stave: every fourth along, and at every corner. */
     private boolean stave(int x, int z) {
         int free = 0;
         for (int[] d : SIDES) if (out(x + d[0], z + d[1]) == 1) free++;
@@ -322,11 +323,21 @@ final class StaveChurch extends ChurchKit {
         for (int x = x0; x <= x1; x++) for (int z = -ni; z <= ni; z++) {
             if (rect(x, z, x0, x1, ni) != 0) continue;
             boolean stave = Math.abs(z) == ni ? in(rowX, x) : in(rowZ, z) && Math.abs(z) > 1;
-            for (int y = low - 2; y < h; y++) {
+            for (int y = UP + 4; y < h; y++) {
                 if (stave) log(x, y, z);
                 else plank(x, y, z);
             }
-            if (stave) for (int y = 0; y < low - 2; y++) log(x, y, z);
+            // Below, a stave is a slim shaft on a block, with a capital under the gallery beam; the corners stay whole.
+            if (stave) {
+                boolean corner = Math.abs(z) == ni && (x == x0 || x == x1);
+                for (int y = 0; y < UP + 4; y++) {
+                    if (!corner && y > 0 && y < UP - 2) m.set(x, y, z, fence);
+                    else log(x, y, z);
+                }
+            } else {
+                rail(x, UP - 1, z, Math.abs(z) == ni);
+                rail(x, UP + 3, z, Math.abs(z) == ni);
+            }
             if (!stave) rail(x, h - 1, z, Math.abs(z) == ni);
             // A tall wall is girt halfway.
             if (!stave && h - low > 6) rail(x, (h + low) / 2, z, Math.abs(z) == ni);
@@ -359,11 +370,10 @@ final class StaveChurch extends ChurchKit {
         }
         dragon(x0 - 1, ridge, 0, -1, 0, true);
         dragon(x1 + 1, ridge, 0, 1, 0, true);
-        // Braces under the wall plate, from stave to stave make round-headed bays to the gallery.
+        // Arched braces under the gallery and St Andrew's crosses over it, from stave to stave.
         for (int s : new int[]{-1, 1}) {
-            for (int i = 0; i + 1 < rowX.length; i++) bay(rowX[i], rowX[i + 1], s * ni, true, low - 3);
-            int px = s < 0 ? x0 : x1;
-            for (int i = 0; i + 1 < rowZ.length; i++) if (rowZ[i] >= 1 || rowZ[i + 1] <= -1) bay(rowZ[i], rowZ[i + 1], px, false, low - 3);
+            for (int i = 0; i + 1 < rowX.length; i++) bay(rowX[i], rowX[i + 1], s * ni, true);
+            for (int i = 0; i + 1 < rowZ.length; i++) bay(rowZ[i], rowZ[i + 1], s < 0 ? x0 : x1, false);
         }
         for (int s : new int[]{-1, 1}) for (int x : rowX) {
             // Hammer braces to the roof.
@@ -372,15 +382,27 @@ final class StaveChurch extends ChurchKit {
         }
     }
 
-    /** What fills the space between two staves under the raised wall: arched braces top and bottom. */
-    private void bay(int a, int b, int at, boolean alongX, int top) {
-        for (int i : new int[]{a + 1, b - 1}) {
-            if (b - a < 2) return;
-            String to = alongX ? (i == a + 1 ? "west" : "east") : i == a + 1 ? "north" : "south";
+    /**
+     * What fills the space between two staves: braces arching up to the gallery beam, and over it a St Andrew's cross, its
+     * arms four carved knees and its middle a boss on a short post. The bays on the axis have only a rail, to keep the view to the altar.
+     */
+    private void bay(int a, int b, int at, boolean alongX) {
+        boolean middle = !alongX && a < 0 && b > 0;
+        for (int i = a + 1; i < b; i++) {
             int x = alongX ? i : at, z = alongX ? at : i;
-            if (b - a == 2) continue;
-            m.stairs(x, top, z, tileStairs, to, true);
-            m.stairs(x, UP - 2, z, tileStairs, to, true);
+            boolean first = i == a + 1, end = first || i == b - 1;
+            String to = alongX ? (first ? "west" : "east") : first ? "north" : "south";
+            if (end && b - a > 2) {
+                m.stairs(x, UP - 2, z, tileStairs, to, true);
+                m.stairs(x, UP + 2, z, tileStairs, to, true);
+            }
+            if (middle) m.set(x, UP, z, fence);
+            else if (end && b - a > 2) m.stairs(x, UP, z, tileStairs, to, false);
+            else if (b - a > 2 && !end) {
+                m.set(x, UP, z, fence);
+                if (b - a > 5 && i > a + 2 && i < b - 2) continue;
+                rail(x, UP + 1, z, !alongX);
+            } else m.set(x, UP, z, fence);
         }
     }
 
@@ -475,14 +497,7 @@ final class StaveChurch extends ChurchKit {
         for (int x = xw + 1; x < xn; x++) for (int z = -w + 1; z < w; z++) {
             int d = rect(x, z, x0, x1, ni);
             if (d < 0) continue;
-            if (d == 0) {
-                rail(x, UP - 1, z, Math.abs(z) == ni && x > x0 && x < x1);
-                if (Math.abs(z) == ni ? in(rowX, x) : in(rowZ, z) && Math.abs(z) > 1) log(x, UP - 1, z);
-                else {
-                    m.set(x, UP, z, fence);
-                    if (Math.abs(z) <= 1) m.clear(x, UP + 1, z);
-                }
-            } else m.set(x, UP - 1, z, plank);
+            if (d > 0) m.set(x, UP - 1, z, plank);
         }
         // The flight rises east along the wall, its lane open above.
         int z = stairSide * (w - 1), foot = Math.max(xw + 2, cx - 4);
@@ -492,7 +507,8 @@ final class StaveChurch extends ChurchKit {
             for (int y = 0; y < k; y++) if (y == k - 1 || k == UP - 1) m.set(x, y, z, plank);
             for (int y = k + 1; y < UP + 3; y++) if (y <= k + 3 || y >= UP - 1) if (y < aisle(2) - 1) m.clear(x, y, z);
         }
-        for (int k = 1; k < 3; k++) m.set(foot + k, UP - 1, z, plank);
+        // Boarded over only where a head still clears it on the way up.
+        for (int k = 0; k < 2; k++) m.set(foot + k, UP - 1, z, plank);
     }
 
     /** Doors to the west and to one side, under gabled porches, and a priest's door in the chancel. */
@@ -548,13 +564,9 @@ final class StaveChurch extends ChurchKit {
         for (int x : rowX) if (x > x0 && x < x1) for (int z = -ni + 1; z < ni; z++) if (m.air(x, h, z)) rail(x, h, z, false);
         for (int x = x0 + 1; x < x1; x++) for (int z = -1; z <= 1; z++) m.set(x, h, z, plank);
         for (int x = x0 + 1; x < x1; x++) for (int z : new int[]{-1, 1}) if (nave(1) - 3 > h + 2) m.set(x, h + 1, z, fence);
-        // The ladder, on the stave nearest the middle of the west side.
-        int zs = 0;
-        for (int z : rowZ) if (z > 1 && (zs == 0 || z < zs)) zs = z;
-        int s = roll("ladder") < 0.5 ? -1 : 1, lx = x0 + 1;
-        for (int y = UP; y <= h; y++) {
-            log(x0, y, s * zs);
-        }
+        // The ladder, on a western corner stave.
+        int zs = ni, s = roll("ladder") < 0.5 ? -1 : 1, lx = x0 + 1;
+        for (int y = 0; y <= h; y++) log(x0, y, s * zs);
         for (int y = 0; y <= h; y++) m.set(lx, y, s * zs, "minecraft:ladder", "facing", "east");
         for (int z = 2; z < zs; z++) m.set(lx, h, s * z, plank);
         m.clear(lx, h + 1, s);
@@ -586,14 +598,20 @@ final class StaveChurch extends ChurchKit {
     }
 
     private void lights() {
-        int y = UP + 2;
-        corona(cx, h - 1, y, 0);
-        for (int s : new int[]{-1, 1}) for (int x : new int[]{xw + 2, cx, xn - 2}) {
-            if (s != stairSide || x != cx) hang(x, 3, s * (ni + 1));
+        // Hoops down the middle, low enough to light the floor, and lamps along both levels of the aisles.
+        int hoops = Math.max(1, (int) Math.round((x1 - x0) / 8.0));
+        for (int i = 0; i < hoops; i++) corona(x0 + Math.round((2 * i + 1) * (x1 - x0) / (2f * hoops)), h - 1, UP, 0);
+        int lamps = Math.max(2, (int) Math.round((xn - xw - 4) / 6.0));
+        for (int s : new int[]{-1, 1}) for (int i = 0; i <= lamps; i++) {
+            int x = xw + 2 + Math.round(i * (xn - xw - 4) / (float) lamps);
+            hang(x, 3, s * (ni + 1));
             hang(x, UP + 2, s * (ni + 1));
             hang(x, 3, s * (w + 1));
         }
-        for (int x = xn + 3; x <= xc; x += 3) hang(x, 5, 0);
+        hang(xw + 1, 3, 0);
+        hang(xn - 1, UP + 2, 0);
+        hang(xw + 1, UP + 2, 0);
+        for (int x = xn + 3; x <= xc; x += 4) lamp(x, chancel(0) - 2, 4, 0);
         hang(xw - 1, 3, 3);
         hang(xe + 1, 3, 0);
     }
