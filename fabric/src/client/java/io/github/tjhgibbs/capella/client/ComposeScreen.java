@@ -101,6 +101,8 @@ public final class ComposeScreen extends Screen {
     private BuildingParams params;
     private long touchedAt;
     private boolean rebuild;
+    /** Whether the widgets there now are the ones for an open project. */
+    private boolean built;
 
     private Component toast = Component.empty();
     private int toastColour;
@@ -254,7 +256,15 @@ public final class ComposeScreen extends Screen {
     public void tick() {
         super.tick();
         if (touchedAt != 0 && System.currentTimeMillis() - touchedAt > SETTLE_MS && !isDragging()) flush();
-        if (rebuild && !isDragging() && !dragging) rebuildWidgets();
+        if (stale()) rebuildWidgets();
+    }
+
+    /**
+     * Widgets stay while the mouse is down, or a slider would be gone from under it. Not when a project was opened or closed:
+     * the answer to "New project" comes while its button is still held, and without a rebuild there is no undo button to draw.
+     */
+    private boolean stale() {
+        return built != (ComposeClient.project != null) || rebuild && !isDragging() && !dragging;
     }
 
     // ---- Layout ----------------------------------------------------------------------------------
@@ -278,6 +288,7 @@ public final class ComposeScreen extends Screen {
     @Override
     protected void init() {
         rebuild = false;
+        built = ComposeClient.project != null;
         left.clear();
         right.clear();
         if (ComposeClient.ready && ComposeClient.project == null) {
@@ -1117,7 +1128,7 @@ public final class ComposeScreen extends Screen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
-        if (rebuild && !isDragging() && !dragging) rebuildWidgets();
+        if (stale()) rebuildWidgets();
         double mx = mouseX(), my = mouseY();
         hover = looking || dragging ? Hover.NONE : hoverAt(mx, my);
         if (held != null && !dragging && overWorld(mx, my)) aim(held, mx, my);
