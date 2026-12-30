@@ -408,7 +408,7 @@ public final class GeneratorScreen extends Screen {
         int y = height - FOOTER - PAD;
         int x = PAD;
         boolean compact = width < 500;
-        int doneW = compact ? 38 : 46, buildW = compact ? 56 : 68, ghostW = compact ? 46 : 56, saveW = compact ? 60 : 72;
+        int doneW = compact ? 38 : 46, buildW = compact ? 56 : 68, ghostW = compact ? 46 : 56, saveW = compact ? 57 : 72;
         addRenderableWidget(Button.builder(Component.translatable("capella.button.reseed"), b -> reseed()).bounds(x, y, compact ? 56 : 66, FOOTER)
                 .tooltip(Tooltip.create(Component.translatable("capella.tooltip.reseed"))).build());
         x += compact ? 58 : 68;
@@ -536,6 +536,10 @@ public final class GeneratorScreen extends Screen {
     /** Swaps every setting at once. The type and sizes come with them: that is not a type change, which would reset the sizes. */
     private void use(String preset, BuildingParams all) {
         HISTORY.commit(state()); // a change still waiting to be generated is a step of its own
+        show(preset, all);
+    }
+
+    private void show(String preset, BuildingParams all) {
         presetId = preset;
         lastPreset = preset;
         params = all;
@@ -555,7 +559,7 @@ public final class GeneratorScreen extends Screen {
         openGroup();
         revealSelected = true;
         gridMode = false;
-        use(s.preset(), s.params().copy());
+        show(s.preset(), s.params().copy());
     }
 
     /** Asks for a name and saves the current settings as a preset. */
@@ -1028,9 +1032,10 @@ public final class GeneratorScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent event) {
         if (event.hasControlDownWithQuirk()) {
+            // The letter on the key, which is not where InputConstants says: Z and Y trade places on some keyboards.
             int key = event.shortcutKey();
-            if (key == InputConstants.KEY_Z || key == InputConstants.KEY_Y) {
-                stepHistory(key == InputConstants.KEY_Z && !event.hasShiftDown());
+            if (key == 'z' || key == 'y') {
+                stepHistory(key == 'z' && !event.hasShiftDown());
                 return true;
             }
         }
