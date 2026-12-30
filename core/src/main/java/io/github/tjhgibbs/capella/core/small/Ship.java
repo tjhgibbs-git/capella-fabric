@@ -46,6 +46,10 @@ final class Ship {
     final List<int[]> goals = new ArrayList<>();
     /** Where one stands on the open stairs of the castles. */
     final List<int[]> climbs = new ArrayList<>();
+    /** The feet and heads of the stairs, and the doors, below decks: there is a light near most of them. */
+    final List<int[]> dark = new ArrayList<>();
+    /** Where one steps on to the castle stairs and the gangplank: no well or rail may take these. */
+    final Set<Long> feet = new HashSet<>();
     /** Cells over a stair or its foot that nothing may be hung in. */
     final Set<Long> head = new HashSet<>();
     private final Set<Long> kept = new HashSet<>();

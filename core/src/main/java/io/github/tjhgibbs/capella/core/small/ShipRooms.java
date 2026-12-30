@@ -101,6 +101,7 @@ final class ShipRooms {
                 else if (!door && (a == lane1 + 1 || lane0 > 0 && a == lane0 - 1)) s.log(x, q, z, t.wale(), "y");
                 else m.set(x, q, z, t.planks());
             }
+            s.dark.add(new int[]{x + 2, y, lane1});
             return;
         }
     }
@@ -192,7 +193,7 @@ final class ShipRooms {
             }
             for (Set<Long> part : parts) {
                 boolean shelf = y < s.weather && !floors.contains(y);
-                if (!shelf && part.size() > (y < s.weather ? 20 : 12)) {
+                if (!shelf && part.size() > (y < s.weather ? 30 : 12)) {
                     open.addAll(part);
                     continue;
                 }
@@ -329,12 +330,74 @@ final class ShipRooms {
     /** Cover on the open deck: barrels and coils by the bulwark, clear of the stairs. */
     private void waist() {
         if (s.l >= 90 && s.b >= 9) skiff(s.port + s.portWide + 2, s.weather);
+        if (s.l >= 70 && s.b >= 9) midships(s.weather);
         for (int side = -1; side <= 1; side += 2) for (int x = s.aft[0] + 2; x < (s.fore.length > 0 ? s.fore[0] : s.l - 6); x++) {
             if (s.b < 4 || s.hash("deck", x / 3, side, 0) > 0.34) continue;
             int z = wall(x, s.weather, side);
             if (z == 0 || !m.air(x, s.weather + 2, z)) continue;
             goods(x, s.weather, z, 0.17 + 0.5 * s.hash("lash", x / 3, side, 0), 0);
         }
+    }
+
+    /** Down the middle of a big waist, between the crossings: gratings, a capstan and spare spars, each with a lane round it. */
+    private void midships(int y) {
+        int turn = 0;
+        for (int x = s.aft[0] + s.storey + 5; x < s.fore[0] - s.storey - 4; x++) {
+            int kind = turn % 3, half = kind == 2 ? 3 : 2;
+            if (!bare(x, 0, y, half + 1, 2)) continue;
+            turn++;
+            if (kind == 0) capstan(x, y);
+            else if (kind == 1) grating(y, x);
+            else spars(x, 0, y, half);
+            x += 2 * half + 1;
+        }
+        // Lots of cargo lashed down between the lanes and the bulwarks.
+        for (int side = -1; side <= 1; side += 2) for (int x = s.aft[0] + s.storey + 4; x < s.fore[0] - s.storey - 4; x++) {
+            int z = side * ((lane1 + s.b) / 2);
+            if (s.b < 12 || s.hash("lot", x, side, y) < 0.7 || !bare(x, z, y, 3, 2)) continue;
+            double kind = s.hash("bale", x, side, y);
+            if (kind < 0.35) spars(x, z, y, 2);
+            else for (int dx = -1; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) {
+                goods(x + dx, y, z + side * dz, 0.17 + 0.5 * kind, 0);
+                if (dx < 1 && dz == 0) goods(x + dx, y + 1, z, 0.17 + 0.5 * kind, 1);
+            }
+            x += 8;
+        }
+        // Ropes coiled down by the bulwarks.
+        for (int side = -1; side <= 1; side += 2) for (int x = s.aft[0] + s.storey + 3; x < s.fore[0] - s.storey - 3; x += 7) {
+            int z = wall(x, y, side);
+            if (z == 0 || s.hash("coil", x, side, 0) < 0.4 || !s.free(x + 1, y, z) || !m.air(x, y + 2, z) || !m.air(x + 1, y + 2, z)) continue;
+            m.slab(x, y, z, "minecraft:brown_wool_slab", false);
+            m.slab(x + 1, y, z, "minecraft:brown_wool_slab", false);
+        }
+    }
+
+    /** A clear piece of open deck round (x, z) that no one needs to step on to a stair. */
+    private boolean bare(int x, int z, int y, int half, int across) {
+        for (int dx = -half; dx <= half; dx++) for (int dz = -across; dz <= across; dz++) {
+            if (!m.air(x + dx, y, z + dz) || !m.air(x + dx, y + 1, z + dz) || !m.air(x + dx, y + 2, z + dz) || !s.full(x + dx, y - 1, z + dz) || s.feet.contains(Ship.key(x + dx, y, z + dz))) return false;
+            if (z != 0 && s.kept(x + dx, y, z + dz)) return false;
+        }
+        return true;
+    }
+
+    /** Spare yards, stacked three and one. */
+    private void spars(int x, int z, int y, int half) {
+        for (int dx = -half; dx <= half; dx++) for (int dz = -1; dz <= 1; dz++) {
+            s.log(x + dx, y, z + dz, t.spar, "x");
+            if (dz == 0 && Math.abs(dx) < half) s.log(x + dx, y + 1, z, t.spar, "x");
+        }
+    }
+
+    /** The drum that raises the yards, with its bars shipped. */
+    private void capstan(int x, int y) {
+        for (int dx = -1; dx <= 1; dx++) for (int z = -1; z <= 1; z++) if (dx != 0 || z != 0) m.slab(x + dx, y, z, t.frameSlab(), false);
+        for (int q = y; q < y + 2; q++) s.log(x, q, 0, t.wale(), "y");
+        for (int k = 1; k <= 2; k++) for (int side = -1; side <= 1; side += 2) {
+            m.set(x + side * k, y + 1, 0, t.trimFence());
+            m.set(x, y + 1, side * k, t.trimFence());
+        }
+        m.slab(x, y + 2, 0, t.frameSlab(), false);
     }
 
     // ---- Open decks of the castles ------------------------------------------------------------
@@ -483,11 +546,12 @@ final class ShipRooms {
     // ---- Lights -------------------------------------------------------------------------------
 
     private void lights() {
-        int step = s.l >= 80 ? 14 : 10;
-        for (int i = 0; i + 1 < s.decks.length; i++) for (int x = s.l / 6; x < s.l * 0.9; x += step) {
-            // Not everywhere: the holds are meant to have dark corners.
-            if (s.hash("lamp", x, i, 0) < 0.25) continue;
-            hang(x, s.decks[i + 1] - 1, lane1);
+        for (int[] c : s.dark) for (int i = 0; i + 1 < s.decks.length; i++) if (s.decks[i] == c[1]) near(c[0], s.decks[i + 1] - 1, c[2]);
+        for (int i = 0; i + 1 < s.decks.length; i++) {
+            // People live on the deck under the weather deck; the holds are meant to have dark corners.
+            boolean berths = i == s.decks.length - 2 && i > 0;
+            int step = berths ? 9 : s.l >= 80 ? 14 : 10, n = 0;
+            for (int x = s.l / 6; x < s.l * 0.9; x += step) if (berths || s.hash("lamp", x, i, 0) > 0.25) hang(x, s.decks[i + 1] - 1, n++ % 2 == 0 ? lane1 : -lane1);
         }
         for (int i = 0; i < s.aft.length; i++) for (int x = castles.stern(i) + 3; x < s.aft[i] - 1; x += 8) hang(x, s.weather + (i + 1) * s.storey - 1, lane0);
         for (int i = 0; i < s.fore.length; i++) hang(s.fore[i] + 3, s.weather + (i + 1) * s.storey - 1, lane0);
@@ -499,11 +563,23 @@ final class ShipRooms {
         m.set(x, y + 2, 0, "minecraft:lantern", "hanging", "false");
     }
 
+    /** Hangs a lantern at the given side if it can, else at the other. */
     private void hang(int x, int ceiling, int z) {
-        for (int dx = 0; dx < 3; dx++) for (int side = -1; side <= 1; side += 2) {
-            if (s.head.contains(Ship.key(x + dx, ceiling - 1, side * z)) || !s.full(x + dx, ceiling, side * z) || !m.air(x + dx, ceiling - 1, side * z) || !m.air(x + dx, ceiling - 2, side * z) || !m.air(x + dx, ceiling - 3, side * z)) continue;
-            m.set(x + dx, ceiling - 1, side * z, "minecraft:lantern", "hanging", "true");
-            return;
+        for (int dx = 0; dx < 3; dx++) for (int side = 1; side >= -1; side -= 2) if (lantern(x + dx, ceiling, side * z)) return;
+    }
+
+    /** One lantern as near as may be to a stair or a door, unless there is light there already. */
+    private void near(int x, int ceiling, int z) {
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) if (m.is(x + dx, ceiling - 1, z + dz, "minecraft:lantern")) return;
+        for (int r = 0; r <= 3; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) == r && lantern(x + dx, ceiling, z + dz)) return;
         }
+    }
+
+    private boolean lantern(int x, int ceiling, int z) {
+        if (s.head.contains(Ship.key(x, ceiling - 1, z)) || !s.full(x, ceiling, z)) return false;
+        for (int k = 1; k <= 3; k++) if (!m.air(x, ceiling - k, z)) return false;
+        m.set(x, ceiling - 1, z, "minecraft:lantern", "hanging", "true");
+        return true;
     }
 }

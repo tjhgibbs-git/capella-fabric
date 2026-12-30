@@ -84,7 +84,7 @@ class ShipTest {
                     all++;
                     if (seen.contains(Walker.key(x, y, q))) got++;
                 }
-                if (y < s.weather && got == 0 && s.b < 5 && laddered(m, s, y)) continue;
+                if (y < s.weather && got == 0 && (s.b < 5 || s.l < 27) && laddered(m, s, y)) continue;
                 if (all > 5 && got < all * 0.7) wrong.add("deck " + y + " half " + half + ": " + got + " of " + all + " at " + s.l + "x" + (2 * s.b + 1) + "x" + s.top + " " + s.type);
             }
         }
@@ -152,6 +152,40 @@ class ShipTest {
             }
             // Some are too broad for so short a mast.
             if (s.top - s.weather > 7 * s.b / 2) assertTrue(webs > 0, "no shrouds: " + p.encode());
+        }
+    }
+
+    /** Every hold, cabin and open deck by itself, for every length and width there is, and no corner walled up. */
+    @Test
+    void noRoomIsShutOff() {
+        List<String> wrong = new ArrayList<>();
+        for (BuildingType t : DECKED) {
+            int[] l = Params.range(Params.LENGTH, t), w = Params.range(Params.WIDTH, t), h = Params.range(Params.HEIGHT, t);
+            int step = t == BuildingType.CARRACK ? 4 : 1;
+            for (int i = l[0]; i <= l[1]; i += step) for (int j = w[0] + i / step % step; j <= w[1]; j += 2 * step) {
+                BuildingParams p = ship(t, i, j + (i + j) / 2 % 2, h[0] + (i * 7 + j * 13) % (h[1] - h[0] + 1)).seed(1 + (i + j) % 5);
+                if (p.integer(Params.WIDTH) > w[1]) p.set(Params.WIDTH, w[1]);
+                p.set(Params.MOORING, i % 2 == 0 ? Mooring.PORT : Mooring.STARBOARD).set(Params.QUAY_HEIGHT, 1 + (i * 3 + j) % 9);
+                for (String shut : new ShipSurvey(p).shut()) wrong.add(shut + " in " + p.encode());
+            }
+        }
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+    }
+
+    /** Asking for a broader ship gives one, as far as a hull of that length can be broad. */
+    @Test
+    void widthAlwaysTells() {
+        for (BuildingType t : DECKED) {
+            int[] l = Params.range(Params.LENGTH, t), w = Params.range(Params.WIDTH, t);
+            for (int i = l[0]; i <= l[1]; i++) {
+                int before = 0;
+                for (int j = w[0]; j <= w[1]; j++) {
+                    int b = Ship.halfBeam(j, i);
+                    assertTrue(b >= before, t + " " + i + "x" + j);
+                    before = b;
+                }
+                assertTrue(before - Ship.halfBeam(w[0], i) >= 2, t + " " + i + ": " + before);
+            }
         }
     }
 
@@ -224,6 +258,7 @@ class ShipTest {
     void nothingFloats() {
         List<BuildingParams> all = fleet();
         for (int l = 9; l <= 19; l += 2) all.add(ship(BuildingType.SAILBOAT, l, 3 + l % 5, 8 + l % 7 * 2));
+        for (int l : new int[]{114, 117, 120}) for (int w = 21; w <= 31; w += 2) all.add(ship(BuildingType.CARRACK, l, w, 60));
         int turn = 0;
         List<String> wrong = new ArrayList<>();
         for (BuildingParams p : all) {

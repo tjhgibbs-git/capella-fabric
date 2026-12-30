@@ -81,6 +81,8 @@ final class Canvas {
                 double u = z / Math.max(1.0, hw);
                 if (high >= 9 && v > 1 - 0.14 * (1 - Math.pow(Math.min(1, Math.abs(u) / 0.8), 2)) + 1e-6) continue;
                 double full = Math.sin(Math.PI * Math.pow(v, 0.8) * 0.80) * (1 - Math.pow(Math.abs(u), 2.6) * 0.72);
+                // So small a cloth has no room to round off at the sides as well: it would be a box. It curves from head to foot only.
+                if (hw <= 5) full = Math.sin(Math.PI * Math.pow((j - 1) / (high - 1.0), 0.85) * 0.86);
                 at[z + mid][j] = (int) Math.round(belly * Math.max(0, full));
             }
         }

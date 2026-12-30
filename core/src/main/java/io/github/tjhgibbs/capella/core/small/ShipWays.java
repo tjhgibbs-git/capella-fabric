@@ -43,12 +43,13 @@ final class ShipWays {
      */
     private boolean flight(int lo, int hi, int want, int side) {
         int n = hi - lo;
-        // Railed if there is a way past the rails, else an open well.
-        for (int rails = 1; rails >= 0; rails--) for (int wide = s.b >= 10 ? 3 : s.b >= 5 ? 2 : 1; wide >= 1; wide--) {
+        // Railed if there is a way past the rails, else an open well; on ground
+        // kept for something else if there is no other; and rather a corner of the hold cut off than no stair.
+        for (int strict = 2; strict >= 0; strict--) for (int rails = 1; rails >= 0; rails--) for (int wide = s.b >= 10 ? 3 : s.b >= 5 ? 2 : 1; wide >= 1; wide--) {
             for (int off = 0; off < s.l / 3; off++) for (int sign = -1; sign <= 1; sign += 2) for (int turn = 0; turn < 2; turn++) for (int up = -1; up <= 1; up += 2) {
                 int x = want + sign * off, sd = turn == 0 ? side : -side;
                 for (int z0 = s.b; z0 >= (s.b >= 5 ? 1 + wide : 0); z0--) {
-                    if (!fits(lo, hi, n, x, up, sd, z0, wide) || !roundabout(lo, hi, n, x, up, sd, z0, wide, rails > 0)) continue;
+                    if (!fits(lo, hi, n, x, up, sd, z0, wide, strict == 1) || !roundabout(lo, hi, n, x, up, sd, z0, wide, rails > 0, strict > 0)) continue;
                     cut(lo, hi, n, x, up, sd, z0, wide, rails > 0);
                     return true;
                 }
@@ -58,34 +59,39 @@ final class ShipWays {
     }
 
     /** Whether both decks can still be walked from end to end with the stair and its rails in place. */
-    private boolean roundabout(int lo, int hi, int n, int x, int up, int side, int z0, int wide, boolean rails) {
+    private boolean roundabout(int lo, int hi, int n, int x, int up, int side, int z0, int wide, boolean rails, boolean strict) {
         Set<Long> below = new HashSet<>(), above = new HashSet<>();
         for (int k = -1; k <= wide; k++) for (int i = n - 5; i < n; i++) {
             boolean rail = k < 0 || k == wide || i == n - 5;
             if (rail ? rails && i >= -2 : i >= -1 && i < n - 1) above.add(Ship.key(x + up * i, hi, side * (z0 - k)));
         }
         for (int k = 0; k < wide; k++) for (int i = 0; i < n; i++) below.add(Ship.key(x + up * i, lo, side * (z0 - k)));
-        return whole(x - up, lo, side * z0, below) && whole(x + up * n, hi, side * z0, above);
+        for (long k : above) if (s.feet.contains(k)) return false;
+        return whole(x - up, lo, side * z0, below, strict ? 0 : 0.3) && whole(x + up * n, hi, side * z0, above, strict ? 0 : 0.08);
     }
 
-    private boolean whole(int x, int y, int z, Set<Long> shut) {
+    private boolean whole(int x, int y, int z, Set<Long> shut, double loss) {
         Set<Long> all = s.reach(x, y, z, Set.of());
         int lost = 0;
         for (long k : shut) if (all.contains(k)) lost++;
-        return s.reach(x, y, z, shut).size() >= all.size() - lost - 2;
+        return s.reach(x, y, z, shut).size() >= (all.size() - lost) * (1 - loss) - 2;
     }
 
-    private boolean fits(int lo, int hi, int n, int x, int up, int side, int z0, int wide) {
+    private boolean fits(int lo, int hi, int n, int x, int up, int side, int z0, int wide, boolean kept) {
         for (int k = 0; k < wide; k++) {
             int z = side * (z0 - k);
             for (int i = -2; i <= n + 1; i++) {
                 int at = x + up * i;
-                if (i < n && !s.free(at, lo, z)) return false;
-                if (i >= -1 && !s.free(at, hi, z)) return false;
+                if (i < n && !free(at, lo, z, kept)) return false;
+                if (i >= -1 && !free(at, hi, z, kept)) return false;
                 for (int q = Math.max(lo, lo + i); i >= 0 && i < n && q < hi - 1; q++) if (!m.air(at, q, z) && !beam(at, q, z, hi)) return false;
             }
         }
         return true;
+    }
+
+    private boolean free(int x, int y, int z, boolean kept) {
+        return kept ? m.air(x, y, z) && m.air(x, y + 1, z) && s.full(x, y - 1, z) : s.free(x, y, z);
     }
 
     /** Deck beams give way to a stair. */
@@ -119,6 +125,8 @@ final class ShipWays {
         }
         s.goals.add(new int[]{x - up, lo, side * z0});
         s.goals.add(new int[]{x + up * n, hi, side * z0});
+        s.dark.add(new int[]{x - 2 * up, lo, side * z0});
+        if (hi < s.weather) s.dark.add(new int[]{x + up * (n + 1), hi, side * z0});
         for (int k = 0; k < wide; k++) for (int i : new int[]{-2, n + 1}) s.keep(x + up * i, i < 0 ? lo : hi, side * (z0 - k));
         int end = Math.max(-1, n - 4) - 1;
         if (rails) for (int k = -1; k <= wide; k++) {
@@ -141,6 +149,7 @@ final class ShipWays {
                 m.set(x + 1, y, 0, "minecraft:ladder", "facing", "east");
             }
             m.set(x + 1, hi - 1, 0, "minecraft:ladder", "facing", "east");
+            s.dark.add(new int[]{x + 2, lo, 0});
             s.goals.add(new int[]{x + 2, lo, 0});
             s.goals.add(new int[]{x + 2, hi, 0});
             for (int i = -1; i <= 2; i++) for (int z = -1; z <= 1; z++) {
@@ -196,6 +205,8 @@ final class ShipWays {
                 for (int k = 0; k < 4; k++) m.clear(x, y + k, side * z);
                 if (z > s.side(x)) m.set(x, y - 1, side * z, t.deck());
                 s.keep(x, y, side * z);
+                s.feet.add(Ship.key(x, y, side * z));
+                s.feet.add(Ship.key(x, y, side * (z - 1)));
             }
             if (!post) for (int z = 0; z < s.side(x); z++) s.keep(x, y, side * z);
         }
