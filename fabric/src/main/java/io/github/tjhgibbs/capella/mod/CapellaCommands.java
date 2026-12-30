@@ -17,6 +17,7 @@ import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.nio.file.Path;
@@ -27,7 +28,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * {@code /capella place <preset> [seed]}, {@code /capella build <encoded params>},
  * {@code /capella undo}, {@code /capella export <preset> <format> [seed]},
  * {@code /capella presets}. The GUI covers all of this; commands are for scripting and tests.
- * Placing builds at the player's feet with the nave running the way the player faces.
+ * Placing builds where the command runs, with the nave running the way it faces: at the player's
+ * feet, or wherever {@code /execute positioned} puts it. Commands build exactly what they always
+ * did, without foundations down to uneven ground.
  */
 final class CapellaCommands {
     private CapellaCommands() {
@@ -47,8 +50,7 @@ final class CapellaCommands {
                                         .executes(ctx -> place(ctx, LongArgument.getLong(ctx, "seed"))))))
                 .then(Commands.literal("build")
                         .then(Commands.argument("params", StringArgument.greedyString()).executes(ctx -> {
-                            ServerPlayer p = ctx.getSource().getPlayerOrException();
-                            CapellaMod.place(p, StringArgument.getString(ctx, "params"), standing(p, StringArgument.getString(ctx, "params")), p.getDirection().get2DDataValue());
+                            build(ctx.getSource(), StringArgument.getString(ctx, "params"), "");
                             return 1;
                         })))
                 .then(Commands.literal("undo").executes(ctx -> {
@@ -84,13 +86,12 @@ final class CapellaCommands {
     }
 
     private static int place(CommandContext<CommandSourceStack> ctx, long seed) throws CommandSyntaxException {
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
         BuildingParams p = params(ctx, seed);
         if (p == null) {
             ctx.getSource().sendFailure(Component.translatable("capella.msg.unknown_preset"));
             return 0;
         }
-        CapellaMod.place(player, p.encode(), standing(player, p.encode()), player.getDirection().get2DDataValue());
+        build(ctx.getSource(), p.encode(), StringArgument.getString(ctx, "preset"));
         return 1;
     }
 
@@ -120,13 +121,19 @@ final class CapellaCommands {
         return 1;
     }
 
-    /** Where the player stands; for harbour buildings, the top of the water they stand in. */
-    private static BlockPos standing(ServerPlayer player, String encoded) {
+    private static void build(CommandSourceStack src, String encoded, String label) throws CommandSyntaxException {
+        CapellaMod.place(src.getPlayerOrException(), src.getLevel(), encoded, target(src, encoded),
+                Direction.fromYRot(src.getRotation().y).get2DDataValue(), label, false);
+    }
+
+    /** Where the command runs; for harbour buildings, the top of the water there. */
+    static BlockPos target(CommandSourceStack src, String encoded) {
+        BlockPos at = BlockPos.containing(src.getPosition());
         try {
-            if (BuildingParams.decode(encoded).get(Params.TYPE).harbour()) return CapellaMod.surface(player.level(), player.blockPosition());
+            if (BuildingParams.decode(encoded).get(Params.TYPE).harbour()) return CapellaMod.surface(src.getLevel(), at);
         } catch (IllegalArgumentException e) {
             // CapellaMod.place reports it.
         }
-        return player.blockPosition();
+        return at;
     }
 }

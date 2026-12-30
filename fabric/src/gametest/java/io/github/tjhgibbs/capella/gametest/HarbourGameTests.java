@@ -57,7 +57,7 @@ public class HarbourGameTests {
             boolean wall = y == 0 || x == 0 || z == 0 || x == 62 || z == 62;
             level.setBlock(corner.offset(x, y, z), wall ? Blocks.STONE.defaultBlockState() : Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
-        BuildingPlacer.enqueue(level, v, base, UUID.randomUUID(), placed -> {
+        BuildingPlacer.enqueue(level, v, base, false, UUID.randomUUID(), placed -> {
             v.forEachBlock((x, y, z, s) -> {
                 BlockPos p = base.offset(x - v.originX, y - v.originY, z - v.originZ);
                 level.updateNeighborsAt(p, level.getBlockState(p).getBlock());

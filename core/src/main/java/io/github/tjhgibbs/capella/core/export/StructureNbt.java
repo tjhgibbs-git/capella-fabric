@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * Vanilla structure template ({@code .nbt}) as saved by structure blocks; load with
  * {@code /place template} (no size limit) or a structure block (48^3 limit). Air is left out,
- * so placing a tree never clears the blocks around it.
+ * so placing a building never clears the blocks around it.
  */
 public final class StructureNbt implements SchematicFormat {
     @Override
@@ -29,15 +29,8 @@ public final class StructureNbt implements SchematicFormat {
     public void write(BlockVolume v, ExportMeta meta, OutputStream out) throws IOException {
         List<Object> palette = new ArrayList<>();
         for (String state : v.palette()) {
-            BlockStateString s = BlockStateString.parse(state);
-            Map<String, Object> entry = Nbt.compound();
-            entry.put("Name", s.name());
-            if (!s.properties().isEmpty()) {
-                Map<String, Object> props = Nbt.compound();
-                props.putAll(s.properties());
-                entry.put("Properties", props);
-            }
-            palette.add(entry);
+            // 26.4 reads {id, properties}, and takes anything else (such as the old Name) for air.
+            palette.add(AxiomBlueprint.paletteEntry(state));
         }
         List<Object> blocks = new ArrayList<>(v.blockCount());
         v.forEachBlock((x, y, z, state) -> {

@@ -7,22 +7,41 @@ import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import io.github.tjhgibbs.capella.mod.BuildingPlacer;
+import io.github.tjhgibbs.capella.mod.CapellaMod;
 import io.github.tjhgibbs.capella.mod.McBlocks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
 
 import io.github.tjhgibbs.capella.core.export.AxiomBlueprint;
 import io.github.tjhgibbs.capella.core.export.ExportMeta;
+import io.github.tjhgibbs.capella.core.export.StructureNbt;
+import io.github.tjhgibbs.capella.core.ground.Foundations;
 import com.mojang.serialization.Codec;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.chunk.Strategy;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
 import java.io.*;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -80,7 +99,7 @@ public class PlacementGameTests {
         BlockVolume v = BuildingGenerator.generate(Presets.get("wayside").params(3).set(Params.RUINATION, Params.Ruination.RUINED)).volume();
         BlockPos base = h.absolutePos(new BlockPos(8, 6, 32));
         UUID owner = UUID.randomUUID();
-        BuildingPlacer.enqueue(h.getLevel(), v, base, owner, placed -> {
+        BuildingPlacer.enqueue(h.getLevel(), v, base, false, owner, placed -> {
             String[] wrong = {null};
             int[] solid = {0};
             v.forEachBlock((x, y, z, state) -> {
@@ -196,7 +215,7 @@ public class PlacementGameTests {
         BlockVolume v = building.volume();
         BlockPos base = h.absolutePos(new BlockPos(4, 1, 32));
         UUID owner = UUID.randomUUID();
-        BuildingPlacer.enqueue(h.getLevel(), v, base, owner, placed -> {
+        BuildingPlacer.enqueue(h.getLevel(), v, base, false, owner, placed -> {
             for (int y = 0; y < v.height; y++) {
                 for (int z = 0; z < v.length; z++) {
                     for (int x = 0; x < v.width; x++) {
@@ -236,7 +255,7 @@ public class PlacementGameTests {
         if (excavation[0] == null) { h.fail("seed must include a sunken room"); return; }
         h.getLevel().setBlockAndUpdate(excavation[0], Blocks.STONE.defaultBlockState());
         UUID owner = UUID.randomUUID();
-        BuildingPlacer.enqueue(h.getLevel(),v,base,owner,placed -> {
+        BuildingPlacer.enqueue(h.getLevel(),v,base,false,owner,placed -> {
             if (!h.getLevel().getBlockState(excavation[0]).isAir()) { h.fail("room was not excavated"); return; }
             BuildingPlacer.undo(owner,undone -> {
                 if (!h.getLevel().getBlockState(excavation[0]).is(Blocks.STONE)) { h.fail("undo did not restore ground"); return; }
@@ -298,5 +317,151 @@ public class PlacementGameTests {
             return;
         }
         h.succeed();
+    }
+
+    /** An exported .nbt must come back out of the game's own reader block for block, not as air. */
+    @GameTest(structure = EMPTY_64, maxTicks = 100)
+    public void structureExportLoadsWithTheGamesOwnTemplate(GameTestHelper h) {
+        BlockVolume v = BuildingGenerator.generate(Presets.get("wayside").params(9)).volume();
+        StructureTemplate template;
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            new StructureNbt().write(v, new ExportMeta("t", "a", McBlocks.dataVersion(), "", 0), out);
+            CompoundTag saved = NbtIo.readCompressed(new ByteArrayInputStream(out.toByteArray()), NbtAccounter.unlimitedHeap());
+            template = StructureTemplate.load(BuiltInRegistries.BLOCK, saved);
+        } catch (IOException e) {
+            h.fail(e.toString());
+            return;
+        }
+        BlockPos corner = h.absolutePos(new BlockPos(4, 1, 4));
+        // Known shape: the pieces stay as saved, as structure blocks place them.
+        template.placeInWorld(h.getLevel(), corner, corner, new StructurePlaceSettings().setKnownShape(true), h.getLevel().getRandom(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        int[] solid = {0};
+        String[] wrong = {null};
+        v.forEachBlock((x, y, z, state) -> {
+            BlockState got = h.getLevel().getBlockState(corner.offset(x, y, z));
+            if (state.equals(STRUCTURE_VOID)) return;
+            if (!got.equals(McBlocks.parse(state))) wrong[0] = "expected " + state + " at " + x + "," + y + "," + z + ", got " + got;
+            else if (!got.isAir()) solid[0]++;
+        });
+        if (wrong[0] != null || solid[0] < 1000) h.fail(wrong[0] != null ? wrong[0] : "only " + solid[0] + " blocks");
+        else h.succeed();
+    }
+
+    /** What a chest held comes back with it when the building over it is undone. */
+    @GameTest(structure = EMPTY_64, maxTicks = 400)
+    public void undoRestoresWhatAChestHeld(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockVolume v = BuildingGenerator.generate(Presets.get("wayside").params(3)).volume();
+        BlockPos base = h.absolutePos(new BlockPos(8, 6, 32)), chest = base.offset(3, 1, 0);
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.WEST));
+        ((ChestBlockEntity) level.getBlockEntity(chest)).setItem(5, new ItemStack(Items.DIAMOND, 7));
+        UUID owner = UUID.randomUUID();
+        BuildingPlacer.enqueue(level, v, base, false, owner, placed -> {
+            if (level.getBlockEntity(chest) instanceof ChestBlockEntity) {
+                h.fail("the building was expected to clear the chest");
+                return;
+            }
+            BuildingPlacer.undo(owner, undone -> {
+                if (!level.getBlockState(chest).equals(Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.WEST))) {
+                    h.fail("no chest, but " + level.getBlockState(chest));
+                } else if (!(level.getBlockEntity(chest) instanceof ChestBlockEntity back) || !back.getItem(5).is(Items.DIAMOND) || back.getItem(5).getCount() != 7) {
+                    h.fail("the chest came back without its diamonds");
+                } else {
+                    h.succeed();
+                }
+            });
+        });
+    }
+
+    /**
+     * On a slope with logs and a ditch of water on it, every column that stood on the ground reaches it, nothing
+     * else changes, and undo leaves the slope as it was. Without the option the building is only itself.
+     */
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void foundationsReachASlopeAndUndoRestoresIt(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockVolume v = BuildingGenerator.generate(Presets.get("chapel").params(7)).volume();
+        BlockPos corner = h.absolutePos(new BlockPos(0, 1, 0)), base = h.absolutePos(new BlockPos(8, 21, 32));
+        // Level with the threshold at the door, then a block down for every two along.
+        for (int x = 0; x < 50; x++) for (int z = 12; z < 52; z++) {
+            int top = 18 - Math.max(0, x - 10) / 2;
+            for (int y = 0; y <= top; y++) level.setBlock(corner.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (x > 30) level.setBlock(corner.offset(x, top + 1, z), Blocks.OAK_LOG.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if ((x == 36 || x == 37) && z > 12 && z < 51) {
+                // A ditch, deep enough that its water stays put.
+                level.setBlock(corner.offset(x, top + 1, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(corner.offset(x, top, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(corner.offset(x, top - 1, z), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        Map<BlockPos, BlockState> before = new HashMap<>();
+        for (BlockPos p : BlockPos.betweenClosed(corner, corner.offset(60, 50, 62))) before.put(p.immutable(), level.getBlockState(p));
+        UUID owner = UUID.randomUUID();
+        Set<BlockPos> own = new HashSet<>();
+        v.forEachBlock((x, y, z, s) -> own.add(base.offset(x - v.originX, y - v.originY, z - v.originZ)));
+        BuildingPlacer.enqueue(level, v, base, true, owner, placed -> {
+            int deepest = 0;
+            for (Foundations.Footing f : Foundations.of(v)) {
+                BlockPos foot = base.offset(f.x(), f.y(), f.z());
+                int d = 1;
+                while (!before.get(foot.below(d)).is(Blocks.STONE)) {
+                    BlockState got = level.getBlockState(foot.below(d));
+                    if (!got.equals(McBlocks.parse(f.block()))) {
+                        h.fail("gap in the foundation at " + foot.below(d) + ": " + got);
+                        return;
+                    }
+                    own.add(foot.below(d++));
+                }
+                deepest = Math.max(deepest, d - 1);
+            }
+            if (deepest < 8) {
+                h.fail("the slope was not tested: deepest foundation " + deepest);
+                return;
+            }
+            for (Map.Entry<BlockPos, BlockState> e : before.entrySet()) {
+                if (e.getKey().getY() < base.getY() && !own.contains(e.getKey()) && level.getBlockState(e.getKey()) != e.getValue()) {
+                    h.fail("changed " + e.getValue() + " at " + e.getKey());
+                    return;
+                }
+            }
+            BuildingPlacer.undo(owner, undone -> {
+                if (undone != placed.intValue()) {
+                    h.fail("placed " + placed + ", undid " + undone);
+                    return;
+                }
+                for (Map.Entry<BlockPos, BlockState> e : before.entrySet()) {
+                    if (level.getBlockState(e.getKey()) != e.getValue()) {
+                        h.fail("undo left " + level.getBlockState(e.getKey()) + " at " + e.getKey() + ", was " + e.getValue());
+                        return;
+                    }
+                }
+                BuildingPlacer.enqueue(level, v, base, false, owner, again -> {
+                    if (again >= placed) h.fail("foundations without asking: " + again + " blocks");
+                    else h.succeed();
+                });
+            });
+        });
+    }
+
+    /** Commands build where they run, which {@code /execute positioned} moves; ships still go on the water there. */
+    @GameTest(structure = EMPTY_64, maxTicks = 400)
+    public void placeCommandFollowsExecutePositioned(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.CREATIVE);
+        player.snapTo(h.absoluteVec(new Vec3(2, 1, 2)), 0, 0);
+        BlockPos target = h.absolutePos(new BlockPos(30, 5, 20)), water = h.absolutePos(new BlockPos(10, 1, 10));
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withEntity(player).withLevel(level).withPosition(player.position()),
+                "execute positioned " + target.getX() + " " + target.getY() + " " + target.getZ() + " rotated -90 0 run capella place chapel 7");
+        BlockVolume v = BuildingGenerator.generate(Presets.get("chapel").params(7)).volume();
+        BlockPos floor = target.below();
+        BlockState expected = McBlocks.parse(v.get(v.originX, v.originY - 1, v.originZ));
+        for (int y = 0; y < 3; y++) level.setBlock(water.above(y), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+        if (!CapellaMod.surface(level, water).equals(water.above(3))) {
+            h.fail("the surface was not found");
+            return;
+        }
+        h.succeedWhen(() -> h.assertTrue(level.getBlockState(floor).equals(expected), Component.literal("no threshold at " + floor + ": " + level.getBlockState(floor))));
     }
 }

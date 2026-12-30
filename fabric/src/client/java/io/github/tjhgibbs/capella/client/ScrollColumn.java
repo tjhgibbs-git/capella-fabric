@@ -20,7 +20,7 @@ final class ScrollColumn {
         int height();
     }
 
-    private record WidgetEntry(AbstractWidget widget, int height) implements Entry {
+    private record WidgetEntry(AbstractWidget widget, AbstractWidget beside, int height) implements Entry {
     }
 
     private record HeaderEntry(Component text, int height) implements Entry {
@@ -51,7 +51,12 @@ final class ScrollColumn {
     }
 
     void add(AbstractWidget widget, int rowHeight) {
-        entries.add(new WidgetEntry(widget, rowHeight));
+        add(widget, null, rowHeight);
+    }
+
+    /** A row with a second widget right after the first, or null for none. */
+    void add(AbstractWidget widget, AbstractWidget beside, int rowHeight) {
+        entries.add(new WidgetEntry(widget, beside, rowHeight));
     }
 
     void header(Component text) {
@@ -64,6 +69,22 @@ final class ScrollColumn {
 
     void scroll(int value) {
         scroll = Math.max(0, Math.min(value, maxScroll()));
+    }
+
+    /** Scrolls just far enough to show {@code widget}, for example a row further down than the box reaches. */
+    void reveal(AbstractWidget widget) {
+        int at = 0;
+        for (Entry e : entries) {
+            if (e instanceof WidgetEntry we && we.widget() == widget) {
+                if (at < scroll) {
+                    scroll(at);
+                } else if (at + e.height() > scroll + h) {
+                    scroll(at + e.height() - h);
+                }
+                return;
+            }
+            at += e.height();
+        }
     }
 
     private int contentHeight() {
@@ -99,7 +120,12 @@ final class ScrollColumn {
             if (e instanceof WidgetEntry we) {
                 we.widget().setX(x);
                 we.widget().setY(cy);
-                we.widget().setVisible(cy >= y && cy + we.widget().getHeight() <= y + h);
+                boolean inside = cy >= y && cy + we.widget().getHeight() <= y + h;
+                we.widget().setVisible(inside);
+                if (we.beside() != null) {
+                    we.beside().setPosition(x + we.widget().getWidth() + 1, cy);
+                    we.beside().setVisible(inside);
+                }
             }
             cy += e.height();
         }

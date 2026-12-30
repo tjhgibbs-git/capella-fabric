@@ -5,6 +5,7 @@ import io.github.tjhgibbs.capella.core.params.Param.Category;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -565,6 +566,11 @@ public final class Params {
         /** An open building slip, roofed galley halls with water gates, and a hoist-fronted store. */
         SLIPWAY(Group.DOCKYARDS), BOATHALL(Group.DOCKYARDS), WAREHOUSE(Group.DOCKYARDS),
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES);
+
+        /** As written in settings, saved presets and lang keys. */
+        public String id() {
+            return name().toLowerCase(Locale.ROOT);
+        }
 
         /** Set out from the water's surface, not from a floor: see small.Harbour. */
         public boolean harbour() {
