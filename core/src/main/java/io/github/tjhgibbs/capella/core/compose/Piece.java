@@ -77,7 +77,7 @@ public final class Piece {
     /** 0 walls and bridges, 1 buildings, 2 towers: see {@link Layer}. */
     static int rank(Params.BuildingType t) {
         return switch (t.group) {
-            case WALLS, BRIDGES -> 0;
+            case WALLS, BRIDGES, DOCKS -> 0;
             case TOWERS -> 2;
             default -> 1;
         };
@@ -106,6 +106,13 @@ public final class Piece {
                 margin = 1;
             }
             case BRIDGES -> fit = Fit.FLOAT;
+            // The level comes from the water they were put on, not from the sea bed under it.
+            case DOCKS, SHIPS, DOCKYARDS -> {
+                fit = Fit.FLOAT;
+                autoY = false;
+                steps = false;
+                margin = 0;
+            }
             case HOUSES -> {
                 margin = 2;
                 base = Base.PLAIN;

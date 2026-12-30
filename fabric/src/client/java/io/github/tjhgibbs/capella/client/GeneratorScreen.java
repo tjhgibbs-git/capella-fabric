@@ -560,19 +560,24 @@ public final class GeneratorScreen extends Screen {
             return;
         }
         sound(SoundEvents.DEEPSLATE_BRICKS.placeSound().orElseThrow(), 0.7f, 1.0f);
-        ClientPlayNetworking.send(new PlaceBuildingPayload(params.encode(), buildTarget(mc), mc.player.getDirection().get2DDataValue()));
+        ClientPlayNetworking.send(new PlaceBuildingPayload(params.encode(), buildTarget(mc, params.get(Params.TYPE).harbour()), mc.player.getDirection().get2DDataValue()));
         onClose();
     }
 
     /**
      * The block the crosshair is on (the west door's threshold goes on the face you look at),
-     * else the player's feet. The church is built facing away from the player.
+     * else the player's feet. Docks, ships and yards go on the water instead of the bed below it. The church is built facing away from the player.
      */
-    private static BlockPos buildTarget(Minecraft mc) {
-        if (mc.player.pick(128, 0, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            return hit.getBlockPos().relative(hit.getDirection()).above(ClientPrefs.yOffset);
+    private static BlockPos buildTarget(Minecraft mc, boolean water) {
+        if (mc.player.pick(128, 0, water) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            return lifted(mc, hit.getBlockPos().relative(hit.getDirection()), water);
         }
-        return mc.player.blockPosition().above(ClientPrefs.yOffset);
+        return lifted(mc, mc.player.blockPosition(), water);
+    }
+
+    /** The surface first, then the player's own offset, so that a ship can be sunk or raised on purpose. */
+    private static BlockPos lifted(Minecraft mc, BlockPos p, boolean water) {
+        return (water ? io.github.tjhgibbs.capella.mod.CapellaMod.surface(mc.level, p) : p).above(ClientPrefs.yOffset);
     }
 
     private void openSave() {

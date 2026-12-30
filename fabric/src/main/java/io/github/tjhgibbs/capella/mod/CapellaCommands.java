@@ -8,6 +8,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.tjhgibbs.capella.core.export.ExportMeta;
 import io.github.tjhgibbs.capella.core.export.Exporter;
 import io.github.tjhgibbs.capella.core.export.SchematicFormat;
+import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import net.minecraft.commands.CommandSourceStack;
@@ -15,6 +16,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.nio.file.Path;
@@ -46,7 +48,7 @@ final class CapellaCommands {
                 .then(Commands.literal("build")
                         .then(Commands.argument("params", StringArgument.greedyString()).executes(ctx -> {
                             ServerPlayer p = ctx.getSource().getPlayerOrException();
-                            CapellaMod.place(p, StringArgument.getString(ctx, "params"), p.blockPosition(), p.getDirection().get2DDataValue());
+                            CapellaMod.place(p, StringArgument.getString(ctx, "params"), standing(p, StringArgument.getString(ctx, "params")), p.getDirection().get2DDataValue());
                             return 1;
                         })))
                 .then(Commands.literal("undo").executes(ctx -> {
@@ -88,7 +90,7 @@ final class CapellaCommands {
             ctx.getSource().sendFailure(Component.translatable("capella.msg.unknown_preset"));
             return 0;
         }
-        CapellaMod.place(player, p.encode(), player.blockPosition(), player.getDirection().get2DDataValue());
+        CapellaMod.place(player, p.encode(), standing(player, p.encode()), player.getDirection().get2DDataValue());
         return 1;
     }
 
@@ -116,5 +118,15 @@ final class CapellaCommands {
             }
         });
         return 1;
+    }
+
+    /** Where the player stands; for harbour buildings, the top of the water they stand in. */
+    private static BlockPos standing(ServerPlayer player, String encoded) {
+        try {
+            if (BuildingParams.decode(encoded).get(Params.TYPE).harbour()) return CapellaMod.surface(player.level(), player.blockPosition());
+        } catch (IllegalArgumentException e) {
+            // CapellaMod.place reports it.
+        }
+        return player.blockPosition();
     }
 }

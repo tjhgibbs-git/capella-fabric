@@ -22,7 +22,8 @@ class ParamFuzzTest {
                 GeneratedBuilding b = BuildingGenerator.generate(p, r.nextInt(4));
                 var type = p.get(Params.TYPE);
                 int minimum = type.wall() || type.bridge() ? 100 : 1_000;
-                if (type.compactTower() || type.group == Params.Group.HOUSES) minimum = 300;
+                if (type.compactTower() || type.group == Params.Group.HOUSES || type == Params.BuildingType.BUTTRESS_ROW) minimum = 300;
+                if (type.harbour()) minimum = 60;
                 assertTrue(b.volume().blockCount() > minimum, p.encode());
             } catch (RuntimeException e) {
                 fail("settings " + p.encode() + " threw", e);

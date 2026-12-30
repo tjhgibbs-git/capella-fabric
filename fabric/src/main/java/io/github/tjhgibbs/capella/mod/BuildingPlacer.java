@@ -4,6 +4,10 @@ import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -12,8 +16,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -54,6 +60,13 @@ public final class BuildingPlacer {
 
     private static final Deque<Job> QUEUE = new ArrayDeque<>();
     private static final Map<UUID, Deque<Job>> HISTORY = new HashMap<>();
+
+    /** Finished chunks waiting for their light to settle, and the tick each is due. */
+    private record Resend(ServerLevel level, ChunkPos chunk, long due) {
+    }
+
+    private static final Deque<Resend> RESEND = new ArrayDeque<>();
+    private static final int SETTLE_TICKS = 20, RESENDS_PER_TICK = 4;
 
     private BuildingPlacer() {
     }
@@ -132,6 +145,7 @@ public final class BuildingPlacer {
 
     /** Called at the end of every server tick. */
     public static void tick(MinecraftServer server) {
+        for (int i = 0; i < RESENDS_PER_TICK && !RESEND.isEmpty() && RESEND.peek().due <= server.getTickCount(); i++) resend(RESEND.poll());
         int budget = BLOCKS_PER_TICK;
         while (budget > 0 && !QUEUE.isEmpty()) {
             Job job = QUEUE.peek();
@@ -147,6 +161,12 @@ public final class BuildingPlacer {
             job.next = end;
             if (job.next >= job.edits.size()) {
                 QUEUE.poll();
+                Set<Long> chunks = new LinkedHashSet<>();
+                for (Edit e : job.edits) {
+                    if (chunks.add((long) (e.pos.getX() >> 4) << 32 | (e.pos.getZ() >> 4) & 0xFFFFFFFFL)) {
+                        RESEND.add(new Resend(job.level, new ChunkPos(e.pos.getX() >> 4, e.pos.getZ() >> 4), server.getTickCount() + SETTLE_TICKS));
+                    }
+                }
                 if (!job.isUndo) {
                     Deque<Job> h = HISTORY.computeIfAbsent(job.owner, k -> new ArrayDeque<>());
                     h.push(job);
@@ -161,9 +181,22 @@ public final class BuildingPlacer {
         }
     }
 
+    /**
+     * Sends a whole chunk again. A client that first hears of a section through single block changes can keep it
+     * unlit, or miss it: the tops of tall buildings then show black, or not at all, until the player rejoins.
+     */
+    private static void resend(Resend r) {
+        LevelChunk chunk = r.level.getChunkSource().getChunkNow(r.chunk.x(), r.chunk.z());
+        if (chunk == null) return;
+        for (ServerPlayer p : r.level.getChunkSource().chunkMap.getPlayers(r.chunk, false)) {
+            p.connection.send(new ClientboundLevelChunkWithLightPacket(chunk, r.level.getLightEngine(), null, null));
+        }
+    }
+
     /** Drops queued work and history (server stopping). */
     public static void clear() {
         QUEUE.clear();
+        RESEND.clear();
         HISTORY.clear();
     }
 }

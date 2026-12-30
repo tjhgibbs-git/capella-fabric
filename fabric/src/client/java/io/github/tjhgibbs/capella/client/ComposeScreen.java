@@ -466,7 +466,10 @@ public final class ComposeScreen extends Screen {
         boolean wall = piece.type().wall();
         Piece.Fit[] fits = Piece.drapes(piece.type()) ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
         row(right, cycle("fit", piece.fit, fits, w, v -> piece.fit = v), ROW);
-        row(right, new Slide(w, -32, 64, piece.lift, v -> tr("lift", (v > 0 ? "+" : "") + v), v -> piece.lift = v, tip("lift.tip")), ROW);
+        row(right, new Slide(w, -32, 64, piece.lift, v -> tr("lift", (v > 0 ? "+" : "") + v), v -> {
+            if (!piece.autoY) piece.y += v - piece.lift;
+            piece.lift = v;
+        }, tip("lift.tip")), ROW);
         if (piece.fit == Piece.Fit.TERRACE) {
             row(right, new Slide(w, 0, 16, piece.margin, v -> tr("margin", v), v -> piece.margin = v, tip("margin.tip")), ROW);
             row(right, cycle("edge", piece.edge, Piece.Edge.values(), w, v -> piece.edge = v), ROW);
@@ -807,9 +810,18 @@ public final class ComposeScreen extends Screen {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
         Vec3 eye = camera().position(), d = ray(mx, my), at = eye;
+        // What stands in water is put on its surface.
+        Piece moving = through != 0 ? ComposeClient.project.piece(through) : tool == Tool.ADD ? held : null;
+        boolean water = moving != null && moving.type().harbour();
         ComposeClient.PieceInfo skip = through == 0 ? null : ComposeClient.pieces.get(through);
+        if (water && skip != null && d.y < 0) {
+            // Within its own berth the ship hides the surface: use the level it floats at.
+            double t = (moving.y - moving.lift - eye.y) / d.y;
+            BlockPos p = BlockPos.containing(eye.x + d.x * t, moving.y - moving.lift - 0.5, eye.z + d.z * t);
+            if (t > 0 && t < REACH && inside(skip.min(), skip.max(), p, 0)) return p;
+        }
         for (int i = 0; i < 400; i++) {
-            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, mc.player));
             if (r.getType() == HitResult.Type.MISS) return null;
             if (skip == null || !inside(skip.min(), skip.max(), r.getBlockPos(), 0)) return r.getBlockPos();
             at = r.getLocation().add(d.scale(1.01));
@@ -880,6 +892,8 @@ public final class ComposeScreen extends Screen {
     /** Puts a building's middle under the mouse, and works out the level it would take. */
     private void aim(Piece p, double mx, double my) {
         BlockPos at = hit(mx, my, p.id);
+        // Aimed from under the water, or through it: up to the surface.
+        if (at != null && p.type().harbour()) at = io.github.tjhgibbs.capella.mod.CapellaMod.surface(Minecraft.getInstance().level, at.above()).below();
         Ghost g = Ghost.of(p.params, p.turns);
         landed = at != null;
         if (at == null || g == null) return;
@@ -922,8 +936,11 @@ public final class ComposeScreen extends Screen {
                     pressed = piece;
                     pressX = e.x();
                     pressY = e.y();
-                    grabX = h.ground.getX() - piece.x;
-                    grabZ = h.ground.getZ() - piece.z;
+                    // A ship is dragged by the water under the mouse, not by the masthead it is over.
+                    BlockPos held = piece.type().harbour() ? hit(e.x(), e.y(), piece.id) : null;
+                    if (held == null) held = h.ground;
+                    grabX = held.getX() - piece.x;
+                    grabZ = held.getZ() - piece.z;
                 }
             }
             case ADD -> {

@@ -50,6 +50,13 @@ public final class Presets {
                 .set(Params.BELFRY, Belfry.TOWER).set(Params.TOWER_CAP, Cap.FLAT).set(Params.TRACERY, Tracery.BAR));
         add("parish", "Parish church", "A broach spire on the west tower, porch, chancel and a great east window.", p -> size(p, BuildingType.PARISH, 48, 15, 12)
                 .set(Params.BELFRY, Belfry.TOWER).set(Params.TOWER_CAP, Cap.SPIRE).set(Params.TRACERY, Tracery.BAR));
+        add("townchurch", "Town church", "A wool town's pride: arcades and aisles under a clerestory, a tall pinnacled tower, a two-storey porch and roofs to walk.",
+                p -> size(p, BuildingType.TOWN_CHURCH, 66, 29, 16).set(Params.STONE, Stone.SANDSTONE).set(Params.ROOFING, Params.Roofing.SLATE)
+                        .set(Params.TOWER_CAP, Cap.FLAT).set(Params.TRACERY, Tracery.BAR));
+        add("roundchurch", "Round church", "The knights' church: a round nave on stout piers under a lantern drum and cone, a gallery, a raised chancel and a crypt.",
+                p -> size(p, BuildingType.ROUND_CHURCH, 46, 27, 23).set(Params.STONE, Stone.CHALK).set(Params.ROOFING, Params.Roofing.TILE));
+        add("stavechurch", "Stave church", "Tarred timber in stacked, dragon-headed roofs, with a gallery round the foot and another among the staves inside.",
+                p -> size(p, BuildingType.STAVE_CHURCH, 34, 23, 17).set(Params.SHIP_TIMBER, Params.ShipTimber.DARK_OAK));
         // Abbey churches: the cathedral plan on a compact section (PlanParams.compact). Galleries,
         // wall passages and flyers at a size between the parish church and the cathedral.
         add("priory", "Norman priory", "Round arches on drum piers, a gallery and a wall passage over the aisles, flyers and a battlemented crossing tower.",
@@ -198,6 +205,41 @@ public final class Presets {
                 p -> size(p, BuildingType.BARRACKS, 29, 13, 10));
         add("stables", "Stables", "A timber stable range under a gambrel roof and cupola: loose boxes with their own yard doors, tack room, feed store and a hayloft with a hoist door. Height adds lofts.",
                 p -> size(p, BuildingType.STABLES, 29, 13, 9));
+        // Harbour. Everything here is set out from the water's surface: aim at the water to place it.
+        add("fishingjetty", "Fishing jetty", "A narrow plank jetty on driven piles, with net racks and steps down to the boats.",
+                p -> size(p, BuildingType.JETTY, 21, 3, 6).set(Params.CRANE, false));
+        add("jetty", "Timber jetty", "A braced timber jetty opening into a T-shaped head with a crane and a store.",
+                p -> size(p, BuildingType.JETTY, 41, 5, 8).set(Params.DOCK_HEAD, Params.DockHead.TEE));
+        add("berthedjetty", "Berthed jetty", "A long jetty with finger piers down both sides, room for a small fleet.",
+                p -> size(p, BuildingType.JETTY, 81, 7, 10).set(Params.QUAY_HEIGHT, 3).set(Params.DOCK_BERTHS, 3).set(Params.BERTH_LENGTH, 25).set(Params.DOCK_HEAD, Params.DockHead.TEE));
+        add("quay", "Stone quay", "A dressed stone quay with water stairs, a treadwheel crane, sheds behind a battlemented sea wall and dry cellars under the water.",
+                p -> size(p, BuildingType.QUAY, 65, 17, 8).set(Params.QUAY_HEIGHT, 3));
+        add("harbourmole", "Harbour mole", "A long stone arm guarded by a light tower, over vaults that open on the water.",
+                p -> size(p, BuildingType.QUAY, 105, 17, 12).set(Params.QUAY_HEIGHT, 7).set(Params.DOCK_HEAD, Params.DockHead.BEACON));
+        add("grandquay", "Grand quay", "A broad quay with sheds and cranes over a smugglers' maze of vaults.",
+                p -> size(p, BuildingType.QUAY, 129, 33, 14).set(Params.QUAY_HEIGHT, 7).set(Params.DOCK_HEAD, Params.DockHead.TEE));
+        add("fishingboat", "Fishing boat", "An open clinker boat with one sail and a net locker.",
+                p -> size(p, BuildingType.SAILBOAT, 13, 5, 13).set(Params.SAILCLOTH, Params.Sailcloth.TANNED));
+        add("cog", "Cog", "A round-bellied trader: one mast, one great square sail, a castle at the stern and a hold to search.",
+                p -> size(p, BuildingType.COG, 31, 11, 31).set(Params.SAILCLOTH, Params.Sailcloth.STRIPED));
+        add("caravel", "Caravel", "A lean lateen-rigged explorer with a raised stern cabin and a hold below.",
+                p -> size(p, BuildingType.CARAVEL, 43, 11, 35).set(Params.SHIP_TIMBER, Params.ShipTimber.SPRUCE));
+        add("carrack", "Carrack", "A three-masted ship with towering castles, a great cabin, a berth deck and a hold.",
+                p -> size(p, BuildingType.CARRACK, 73, 19, 60).set(Params.SAILCLOTH, Params.Sailcloth.CROSS));
+        add("greatship", "Great ship", "A royal carrack big enough to be a level of its own: several decks, castles fore and aft, and tops to climb to.",
+                p -> size(p, BuildingType.CARRACK, 113, 29, 92).set(Params.SHIP_TIMBER, Params.ShipTimber.DARK_OAK).set(Params.SAILCLOTH, Params.Sailcloth.STRIPED));
+        add("slipway", "Building slip", "A ship in frame on an open slip, with staging to climb, a crane and workshops down the sides.",
+                p -> size(p, BuildingType.SLIPWAY, 65, 31, 12));
+        add("greatslip", "Great building slip", "A slip for the largest ships: a planked hull among galleries of staging.",
+                p -> size(p, BuildingType.SLIPWAY, 113, 51, 20).set(Params.HULL_STAGE, Params.HullStage.PLANKED));
+        add("boathall", "Boat hall", "Two gabled halls over the water, each with a pointed water gate, a wet berth and a gallery.",
+                p -> size(p, BuildingType.BOATHALL, 45, 17, 14));
+        add("arsenal", "Arsenal", "A row of great galley halls behind one gabled front, joined by arches and a high walk.",
+                p -> size(p, BuildingType.BOATHALL, 73, 23, 22).set(Params.HALL_BAYS, 4).set(Params.QUAY_HEIGHT, 3).set(Params.STONE, Stone.SANDSTONE));
+        add("warehouse", "Harbour warehouse", "Storeys of goods behind a gabled front, with a hoist, a loading door on every floor and arches to the quay.",
+                p -> size(p, BuildingType.WAREHOUSE, 33, 17, 15));
+        add("granary", "Great granary", "A towering harbour store: six floors of bins and gangways round a hoist well.",
+                p -> size(p, BuildingType.WAREHOUSE, 57, 25, 30));
         add("townhouse", "Medieval townhouse", "A jettied timber merchant house with a street shop and private chambers upstairs.",
                 p -> {
                     Params.changeType(p, BuildingType.TOWNHOUSE);

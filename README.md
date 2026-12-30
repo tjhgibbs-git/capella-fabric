@@ -77,11 +77,19 @@ Press **H** to open the generator.
 
 - **Presets** (left), in collections you can fold away by clicking their heading (a folded one
   shows how many presets it holds; the folds are remembered): *Churches* (wayside chapel, chapel,
-  village church, parish church), *Abbey churches* (Norman priory, collegiate church, abbey
+  village church, parish church, town church, round church, stave church), *Abbey churches* (Norman priory, collegiate church, abbey
   church), *Cathedrals* (Romanesque, cathedral, minster, flamboyant, desert basilica, great church,
   colossal), *Towers* (bell tower, great west tower, spire tower, belfry, square keep, round
   watchtower, Gothic turret) and *Walls* (curtain wall, high curtain wall, arcaded wall, low
   enclosure wall). Hover a preset for a description.
+- **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
+  has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
+  porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
+  and chancel roofs. The *round church* is a knights' church: a ring of piers under a drum and cone,
+  a gallery over the vaulted aisle, battlements to walk, and a chancel raised over a crypt. The
+  *stave church* is tarred timber in stacked roofs with dragon heads, an open gallery round the foot
+  and a second gallery among the staves; its Timber setting picks the wood. Every floor and roof walk
+  is reached by stairs; one ladder climbs to the stave church's bell.
 - **Castle towers and walls** (square keep, round watchtower, Gothic turret; curtain, arcaded and
   enclosure walls). Walls have independent Length (9–160), Width/thickness
   (5–11), Height (5–40) and Wall walk controls. Wall ends have no ladders or access
@@ -135,6 +143,28 @@ extend below the west-door datum and include explicit excavation air in exports,
 are cleared when pasted into terrain. Smaller buildings omit balconies or sunken areas when
 there is insufficient room. Existing saved parameter strings remain readable; the new seeded
 layouts change the result when regenerating a small church.
+
+## Harbours: docks, ships and dockyards
+
+![A harbour laid out with the docks, ships and dockyards](docs/images/pr-harbour/harbour.jpg)
+
+Three more collections, all set out from the **water's surface**. Aim at the water (or the bank beside it) and *Build here*
+floats the building at the right level whatever the depth; `/capella place carrack` does the same when you stand in the water or level with it.
+
+- **Docks**: `fishingjetty`, `jetty`, `berthedjetty` (timber on driven piles, with finger piers as berths), `quay`,
+  `harbourmole` (a stone arm ending in a light tower to climb) and `grandquay`. Large quays are hollow: dry vaults, store rooms
+  and a wet canal run under the deck.
+- **Ships**: `fishingboat`, `cog`, `caravel`, `carrack` and `greatship`, 13 to 113 blocks long. Decks, castles, cabins, holds
+  and fighting tops are all reached on foot or by ladder, and holds below the waterline stay dry. **Sails** are set, furled or
+  bare; **Sailcloth** is plain, striped, crossed or tanned; **Timber** picks the planking; **Gangplank** goes out to port or
+  starboard and comes down at the *Quay height*.
+- **Dockyards**: `slipway` and `greatslip` (a hull on the stocks among climbable staging), `boathall` and `arsenal` (1 to 6
+  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well). **Ship on the stocks** runs from
+  an empty slip through keel and frames to a planked hull.
+
+Give neighbours the same **Quay height** (blocks from the water to the deck, 1 to 9) and their decks and gangplanks meet. Docks and yards grow from the shore
+out to sea; stand on the bank and face the water. Everything works in Compose mode too, floating at the waterline.
+`./gradlew :core:reviewHarbour -PcoreOnly` renders offline sheets to `core/build/harbour-review`.
 
 ## Compose mode: many buildings, one site
 

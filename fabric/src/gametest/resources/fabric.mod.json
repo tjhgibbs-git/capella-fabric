@@ -5,7 +5,8 @@
   "name": "Capella GameTests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["io.github.tjhgibbs.capella.gametest.PlacementGameTests", "io.github.tjhgibbs.capella.mod.compose.ComposeGameTests"]
+    "fabric-gametest": ["io.github.tjhgibbs.capella.gametest.PlacementGameTests",
+      "io.github.tjhgibbs.capella.gametest.HarbourGameTests", "io.github.tjhgibbs.capella.mod.compose.ComposeGameTests"]
   },
   "depends": {
     "fabric-gametest-api-v1": "*"

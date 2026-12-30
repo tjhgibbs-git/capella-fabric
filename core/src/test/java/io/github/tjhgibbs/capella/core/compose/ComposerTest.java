@@ -230,6 +230,8 @@ class ComposerTest {
                 assertTrue(s.isEmpty(), preset.id());
                 continue;
             }
+            // Nor has an open boat: it is stepped into over the side, and a bridge would sit on its gunwale.
+            if (q.type() == io.github.tjhgibbs.capella.core.params.Params.BuildingType.SAILBOAT) continue;
             assertFalse(s.isEmpty(), preset.id());
             assertEquals(s.size(), s.stream().map(Socket::id).distinct().count(), preset.id() + " ids are unique");
         }

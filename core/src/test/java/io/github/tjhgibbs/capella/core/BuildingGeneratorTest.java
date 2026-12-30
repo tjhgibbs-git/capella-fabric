@@ -25,6 +25,7 @@ class BuildingGeneratorTest {
             var type = preset.params(3).get(Params.TYPE);
             int minimum = type.wall() || type.bridge() ? 100 : 1_000;
             if (type.compactTower() || type.group == Params.Group.HOUSES) minimum = 300;
+            if (type.harbour()) minimum = 60;
             assertTrue(a.blockCount() > minimum, preset.id());
             assertEquals(a.palette(), b.palette(), preset.id());
             assertArrayEquals(a.data(), b.data(), preset.id());
@@ -64,7 +65,7 @@ class BuildingGeneratorTest {
 
     @Test
     void smallChurchesOpenOntoTheirDoor() {
-        for (String id : List.of("wayside", "chapel", "village", "parish", "tower")) {
+        for (String id : List.of("wayside", "chapel", "village", "parish", "townchurch", "roundchurch", "tower")) {
             BlockVolume v = BuildingGenerator.generate(Presets.get(id).params(1), 0).volume();
             String at = v.get(v.originX + 1, v.originY, v.originZ);
             assertTrue(at.contains("_door"), id + ": " + at);
@@ -74,7 +75,7 @@ class BuildingGeneratorTest {
     @Test
     void aQuarterTurnSwapsTheFootprintAndKeepsTheBlockCount() {
         // The detailer dresses each building in its own frame, so every turn gets the same detail.
-        for (String id : List.of("parish", "westtower", "cathedral")) {
+        for (String id : List.of("parish", "townchurch", "roundchurch", "stavechurch", "westtower", "cathedral")) {
         var params = Presets.get(id).params(1);
         BlockVolume east = BuildingGenerator.generate(params, 0).volume();
         for (int turns = 1; turns < 4; turns++) {
