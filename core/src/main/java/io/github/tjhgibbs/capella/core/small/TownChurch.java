@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.Cap;
@@ -382,6 +383,11 @@ final class TownChurch extends ChurchKit {
         int gap = ch - sy;
         for (int y = Math.min(sy, ch); y <= ch + 3; y++) m.clear(up, y, s * co);
         for (int y = sy; y < ch; y++) wall(up, y, s * co);
+        // Room at its foot, where a buttress of the chancel may come through the lead.
+        if (up + gap < end) for (int a = co + 1; a <= co + 2; a++) {
+            int y0 = (int) Math.floor(aisleRoof(a)), from0 = aisleRoof(a) - y0 > 0.25 ? y0 + 1 : y0;
+            for (int y = from0; y <= y0 + 3; y++) m.clear(up + gap, y, s * a);
+        }
         // A little flight up the lead against the chancel wall.
         for (int i = 0; i < gap; i++) {
             int x = up + (gap - 1 - i), y = sy + i;
@@ -509,6 +515,9 @@ final class TownChurch extends ChurchKit {
             trim(x, clock + 2, 0);
             trim(x, clock - 1, 0);
         }
+        // The lead outside may stand half a block higher: the outer lintel is set up to let a head through.
+        m.clear(tx, clock + 2, 0);
+        trim(tx, clock + 3, 0);
         door(tx - 1, clock, 0, "west");
         // The bells: a frame of heavy timber with three hung in it.
         int by = belfry + 5;
@@ -652,6 +661,9 @@ final class TownChurch extends ChurchKit {
             if (stop.side() == EAST) {
                 passage(cx + 2, cz, 1, 0, 3, stop.level(), 2);
                 door(tx, stop.level(), cz, "west");
+                // Out on to a level slab first, so the half step up is taken under the sky.
+                m.clear(tx + 1, stop.level(), cz);
+                lead(tx + 1, cz, stop.level(), 1);
             } else {
                 passage(cx, s * (th + 1), 0, -s, stop.level() == ht ? 2 : 3, stop.level(), 2);
                 if (stop.level() < ht) door(cx, stop.level(), s * (th - 1), side(s, 1));
@@ -909,13 +921,17 @@ final class TownChurch extends ChurchKit {
     }
 
     private void lights() {
-        for (int i = 1; i < bays; i++) if (i % 2 == 1 || bays < 5) corona(pier(i), h - 2, ah + 1, 0);
+        for (int i = 1; i < bays; i++) corona(pier(i), h - 2, 6, 0);
         for (int i = 1; i < bays; i++) for (int s : new int[]{-1, 1}) {
             int z = s * ((arc + 2 + hv - 2) / 2);
             if (hv - arc >= 6) m.set(pier(i), ah - 2, z, "minecraft:lantern", "hanging", "true");
         }
-        for (int x = xe + 5; x < east - 2; x += 5) lamp(x, ch - 2, ch - 4, 0);
-        hang(th, ringing - 5, 0);
+        for (int x = xe + 5; x < east - 2; x += 5) lamp(x, ch - 2, 5, 0);
+        // Lamps in the tower arch and over the font, on chains low enough to light the floor.
+        for (int x : new int[]{4, tx - 2}) for (int y = 6; y < ringing; y++) if (!m.air(x, y, 0)) {
+            if (Blockstates.isFullCube(m.get(x, y, 0))) lamp(x, y - 1, 5, 0);
+            break;
+        }
         hang(th, clock - 4, -2);
         for (int z = -th + 2; z <= th - 2; z++) beam(th, belfry - 2, z, false);
         lamp(th, belfry - 3, belfry - 4, 0);
