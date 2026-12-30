@@ -1,0 +1,172 @@
+package io.github.tjhgibbs.capella.core.ruin;
+
+import io.github.tjhgibbs.capella.core.blockstate.BlockState;
+import io.github.tjhgibbs.capella.core.hash.Hash;
+import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.params.Params.Ruination;
+import io.github.tjhgibbs.capella.core.raster.Volume;
+
+import java.util.ArrayDeque;
+
+/**
+ * Brings a finished building down by as much as {@link Params#RUINATION} asks. It works on the placed blocks, so every
+ * generator gets it, and reads the structure back out of them: what carries, what spans, where masses meet.
+ *
+ * <ol>
+ *   <li>{@link Scars}: walls lose their tops in bites from the joins; roofs, vaults and floors open in the middle of their spans.</li>
+ *   <li>{@link Breaches}: ways in through the outer wall.</li>
+ *   <li>Glass, lamps and furniture go, first of all near the scars.</li>
+ *   <li>{@link #settle}: whatever has lost its support falls, and stray crumbs with it. Nothing is left floating.</li>
+ *   <li>{@link Rubble}: a little of what fell lies on the floor, low enough to walk over. The rest is gone.</li>
+ *   <li>{@link Wear}: the broken edges are cracked and worn.</li>
+ * </ol>
+ *
+ * <p>The same settings and seed always fall the same way, whichever way the building faces. Run before the volume is
+ * normalised: stairs, walls and panes along a break need their shapes worked out again.
+ */
+public final class Ruin {
+    private Ruin() {
+    }
+
+    /**
+     * @param ground feet level of the ground floor; nothing below it is touched
+     * @return whether any block changed
+     */
+    public static boolean apply(Volume v, BuildingParams p, int turns, int ground) {
+        if (p.get(Params.RUINATION) == Ruination.INTACT) return false;
+        RuinProfile r = RuinProfile.of(p, ground);
+        RuinGrid g = new RuinGrid(v, turns, r.ground);
+        Scars scars = new Scars(g, r, p.seed());
+        scars.walls();
+        scars.spans();
+        Breaches.open(g, r, scars, p.seed());
+        contents(g, r, scars, p.seed());
+        settle(g, r);
+        g.commit();
+        Rubble.lay(g, r, scars, p.seed());
+        Wear.apply(g, r, p.seed());
+        return true;
+    }
+
+    /** Takes out glass, fittings and furniture, in clusters and by preference near a scar. */
+    private static void contents(RuinGrid g, RuinProfile r, Scars scars, double seed) {
+        for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
+            byte k = g.now(x, y, z);
+            if (k == RuinGrid.AIR || k == RuinGrid.STONE || k == RuinGrid.WATER) continue;
+            double near = 0.35 * scars.scar[z * g.sx + x];
+            double luck = 0.5 + 0.5 * Scars.spread(Hash.noise3(seed, "ruin-things", x, y, z, 4));
+            if (k == RuinGrid.GLASS) {
+                if (luck < r.glassLoss + near) g.clear(x, y, z);
+            } else if (k == RuinGrid.FITTING) {
+                boolean upper = "upper".equals(g.state(x, y, z).prop("half")) && g.state(x, y, z).name.endsWith("_door");
+                double door = Hash.hash(seed, "ruin-door", x, upper ? y - 1 : y, z);
+                if ((g.state(x, y, z).name.endsWith("_door") ? door : luck) < r.fittingLoss + near) g.clear(x, y, z);
+            } else if (furniture(g, x, y, z) && luck < r.furnitureLoss + near) g.clear(x, y, z);
+        }
+    }
+
+    /** Low timber standing on a floor with nothing on it: pews, tables, crates. */
+    private static boolean furniture(RuinGrid g, int x, int y, int z) {
+        int top = y, low = y;
+        while (g.before(x, top + 1, z) == RuinGrid.TIMBER) top++;
+        while (low > 0 && g.before(x, low - 1, z) == RuinGrid.TIMBER) low--;
+        return top - low < 2 && low > 0 && g.before(x, low - 1, z) == RuinGrid.STONE && g.hang[g.at(x, low, z)] == 0
+                && !RuinGrid.blocks(g.before(x, top + 1, z)) && !RuinGrid.blocks(g.before(x, top + 2, z));
+    }
+
+    /** Drops what nothing holds, until nothing more falls. */
+    static void settle(RuinGrid g, RuinProfile r) {
+        crumbs(g);
+        while (true) {
+            // One look is enough for the masonry: anything that leaned on a fallen block hangs further still, and falls with it.
+            short[] now = g.hang(g.is, false), braced = g.hang(g.is, true);
+            for (int i = g.ground * g.sx * g.sz; i < now.length; i++)
+                if (RuinGrid.solid(g.is[i]) && (now[i] == RuinGrid.FAR || now[i] > g.hang[i] + r.slack
+                        || g.braced[i] != RuinGrid.FAR && braced[i] > g.braced[i] + r.slack)) g.is[i] = RuinGrid.AIR;
+            if (loose(g) + adrift(g) == 0) return;
+        }
+    }
+
+    /** Single blocks left sticking out of a break, which read as noise, and pinholes in what is left. */
+    private static void crumbs(RuinGrid g) {
+        for (int round = 0; round < 3; round++) {
+            byte[] was = g.is.clone();
+            for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
+                int i = g.at(x, y, z), held = 0, before = 0;
+                if (!RuinGrid.solid(g.was[i])) continue;
+                for (int[] s : RuinGrid.SIDES) {
+                    int nx = x + s[0], ny = y + s[1], nz = z + s[2];
+                    if (!g.in(nx, ny, nz)) continue;
+                    if (RuinGrid.solid(was[g.at(nx, ny, nz)])) held++;
+                    if (RuinGrid.solid(g.before(nx, ny, nz))) before++;
+                }
+                if (RuinGrid.solid(was[i])) {
+                    if (held <= 1 && before >= 3) g.is[i] = RuinGrid.AIR;
+                } else if (held >= 5) g.is[i] = g.was[i];
+            }
+        }
+    }
+
+    /** Glass and fittings that have lost what they were fixed to. */
+    private static int loose(RuinGrid g) {
+        int n = 0;
+        for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
+            byte k = g.now(x, y, z);
+            if (k != RuinGrid.GLASS && k != RuinGrid.FITTING) continue;
+            if (k == RuinGrid.GLASS ? !framed(g, x, y, z) : !fixed(g, x, y, z)) {
+                g.clear(x, y, z);
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Panes and fittings that hold on to nothing but each other. */
+    private static int adrift(RuinGrid g) {
+        boolean[] held = new boolean[g.is.length];
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        for (int y = 0; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) if (g.stands(x, y, z)) q.add(new int[]{x, y, z});
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int[] s : RuinGrid.SIDES) {
+                int x = c[0] + s[0], y = c[1] + s[1], z = c[2] + s[2];
+                byte k = g.now(x, y, z);
+                if (k != RuinGrid.GLASS && k != RuinGrid.FITTING || held[g.at(x, y, z)]) continue;
+                held[g.at(x, y, z)] = true;
+                q.add(new int[]{x, y, z});
+            }
+        }
+        int n = 0;
+        for (int i = g.ground * g.sx * g.sz; i < held.length; i++) if (!held[i] && (g.is[i] == RuinGrid.GLASS || g.is[i] == RuinGrid.FITTING)) {
+            g.is[i] = RuinGrid.AIR;
+            n++;
+        }
+        return n;
+    }
+
+    /** A pane needs something left on two sides, or it is a shard in the air. */
+    private static boolean framed(RuinGrid g, int x, int y, int z) {
+        int n = 0;
+        for (int[] s : RuinGrid.SIDES) if (RuinGrid.blocks(g.now(x + s[0], y + s[1], z + s[2]))) n++;
+        return n >= 2;
+    }
+
+    private static boolean fixed(RuinGrid g, int x, int y, int z) {
+        BlockState s = g.state(x, y, z);
+        String n = s.name;
+        boolean below = y == 0 || g.now(x, y - 1, z) != RuinGrid.AIR, above = g.now(x, y + 1, z) != RuinGrid.AIR;
+        if (n.endsWith("lantern")) return "true".equals(s.prop("hanging")) ? above : below;
+        if (n.endsWith("chain")) return above && (g.now(x, y + 1, z) != RuinGrid.FITTING || g.state(x, y + 1, z).name.endsWith("chain")) || sides(g, x, y, z) >= 1 && !"y".equals(s.prop("axis"));
+        if (n.endsWith("ladder") || n.contains("wall_") || n.endsWith("_button") || n.endsWith("lever") || n.endsWith("tripwire_hook")) return sides(g, x, y, z) >= 1;
+        if (n.endsWith("_door")) return "upper".equals(s.prop("half")) ? g.now(x, y - 1, z) == RuinGrid.FITTING : below && g.now(x, y + 1, z) == RuinGrid.FITTING;
+        if (n.endsWith("trapdoor") || n.endsWith("_leaves") || n.endsWith("_shelf") || n.endsWith("_rod")) return below || above || sides(g, x, y, z) >= 1;
+        return below;
+    }
+
+    private static int sides(RuinGrid g, int x, int y, int z) {
+        int n = 0;
+        for (int i = 0; i < 4; i++) if (g.stands(x + RuinGrid.SIDES[i][0], y, z + RuinGrid.SIDES[i][2])) n++;
+        return n;
+    }
+}

@@ -24,6 +24,7 @@ import io.github.tjhgibbs.capella.core.raster.Normalize;
 import io.github.tjhgibbs.capella.core.raster.Rasterizer;
 import io.github.tjhgibbs.capella.core.raster.ToBlockVolume;
 import io.github.tjhgibbs.capella.core.raster.Volume;
+import io.github.tjhgibbs.capella.core.ruin.Ruin;
 import io.github.tjhgibbs.capella.core.small.GreatTower;
 import io.github.tjhgibbs.capella.core.small.Houses;
 import io.github.tjhgibbs.capella.core.small.SmallChurch;
@@ -44,7 +45,7 @@ import java.util.Locale;
  * </pre>
  *
  * This is Capella's {@code generate} cut to one pristine cathedral on no ground: no footing,
- * no tail (ruin, greenery, clutter), no water.
+ * no greenery, clutter or water. Ruin is worked on the finished blocks instead: see {@link Ruin}.
  */
 public final class BuildingGenerator {
     /** The scene is this big and the church stands in the middle, so nothing is clipped. */
@@ -75,6 +76,7 @@ public final class BuildingGenerator {
             long start = System.nanoTime();
             Volume volume = Houses.build(params, turns);
             Finish.decorative(volume, params);
+            Ruin.apply(volume, params, turns, 0);
             Normalize.normalizeVolume(volume);
             var out = ToBlockVolume.convert(volume, 0, 0, 0);
             return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -104,8 +106,9 @@ public final class BuildingGenerator {
                 params.bool(Params.GALLERY_STAIRS), params.bool(Params.VAULT_BOSSES),
                 params.bool(Params.TOWER_ROOMS), params.get(Params.FLOOR_TIERS) == Params.FloorTiers.TIERED), params.seed());
         Finish.apply(volume, params);
-        Normalize.normalizeVolume(volume);
         Portal door = westDoor(StructureLayout.placeLayout(CathedralPlan.structureLayoutOf(layout), layout.frame));
+        Ruin.apply(volume, params, turns, (int) door.threshold);
+        Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, (int) Math.floor(door.position.x()), (int) door.threshold,
                 (int) Math.floor(door.position.z()));
         long t2 = System.nanoTime();
@@ -139,6 +142,7 @@ public final class BuildingGenerator {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Fortification.build(params, turns);
         Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -149,6 +153,7 @@ public final class BuildingGenerator {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Harbour.build(params, turns);
         Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, params.integer(Params.QUAY_HEIGHT));
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -159,6 +164,7 @@ public final class BuildingGenerator {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Masses.build(params, turns, levels);
         Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -169,6 +175,7 @@ public final class BuildingGenerator {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Courtyard.build(params, turns);
         Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -180,7 +187,7 @@ public final class BuildingGenerator {
         long t0 = System.nanoTime();
         Volume volume = GreatTower.build(new GreatTower.Spec(params.integer(Params.WIDTH), params.integer(Params.HEIGHT),
                 cap(params.get(Params.TOWER_CAP)), params.get(Params.STONE), params.seed()), turns);
-        if (Finish.apply(volume, params)) Normalize.normalizeVolume(volume);
+        if (Finish.apply(volume, params) | Ruin.apply(volume, params, turns, 0)) Normalize.normalizeVolume(volume);
         long t1 = System.nanoTime();
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         long t2 = System.nanoTime();
@@ -193,6 +200,7 @@ public final class BuildingGenerator {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Churches.build(params, turns);
         Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
         Normalize.normalizeVolume(volume);
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
@@ -212,7 +220,7 @@ public final class BuildingGenerator {
                 params.integer(Params.HEIGHT), belfry, cap(params.get(Params.TOWER_CAP)),
                 params.get(Params.TRACERY) != Params.Tracery.LANCET, params.bool(Params.PORCH), params.get(Params.STONE), params.seed());
         Volume volume = SmallChurch.build(spec, turns);
-        if (Finish.apply(volume, params)) Normalize.normalizeVolume(volume);
+        if (Finish.apply(volume, params) | Ruin.apply(volume, params, turns, 0)) Normalize.normalizeVolume(volume);
         long t1 = System.nanoTime();
         var out = ToBlockVolume.convert(volume, 0, 0, 0);
         long t2 = System.nanoTime();

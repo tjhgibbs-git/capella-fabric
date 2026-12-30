@@ -189,3 +189,17 @@ tasks.register('reviewHarbour', JavaExec) {
             project.findProperty('preset') ?: 'fishingjetty,jetty,berthedjetty,quay,harbourmole,grandquay,fishingboat,cog,caravel,carrack,greatship,slipway,greatslip,boathall,arsenal,warehouse,granary',
             project.findProperty('seed') ?: '1']
 }
+
+// Every state of decay side by side, from the same places.
+//   ./gradlew :core:reviewRuins -PcoreOnly [-Ppreset=parish,squarekeep] [-Pseed=1] [-PreviewDir=dir]
+tasks.register('reviewRuins', JavaExec) {
+    group = 'verification'
+    description = 'Renders buildings in every state of decay, side by side.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'io.github.tjhgibbs.capella.core.preview.RuinReviewDump'
+    systemProperty 'java.awt.headless', 'true'
+    maxHeapSize = '2g'
+    args = [project.findProperty('reviewDir') ?: layout.buildDirectory.dir('ruin-review').get().asFile.absolutePath,
+            project.findProperty('preset') ?: 'parish,townchurch,squarekeep,curtainwall,gothicbridge,farmhouse,warehouse,carrack',
+            project.findProperty('seed') ?: '1']
+}
