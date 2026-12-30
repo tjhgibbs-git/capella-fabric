@@ -19,7 +19,7 @@ final class Boat {
         t = ShipTimbers.of(p.get(Params.SHIP_TIMBER));
         l = p.integer(Params.LENGTH);
         top = p.integer(Params.HEIGHT);
-        b = Math.max(1, (Math.min(p.integer(Params.WIDTH), l * 9 / 20) - 1) / 2);
+        b = Ship.halfBeam(p.integer(Params.WIDTH), l);
         d = b > 1 ? 2 : 1;
         lines = new HullLines(l, 2 * b + 1, d, 1, HullLines.Form.BOAT);
         canvas = new Canvas(m, b > 2 ? t.wale() : t.frameFence(), t.frameFence(), p.get(Params.SAILS), p.get(Params.SAILCLOTH));

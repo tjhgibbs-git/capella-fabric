@@ -129,7 +129,7 @@ final class ShipHull {
                 if (Math.abs(z) >= 3) s.log(x, y, z, t.wale(), "y");
                 if (y == hi - 1 && hi - lo >= 4) for (int q = z; q != 0; q -= side) if (m.air(x, y, q)) s.log(x, y, q, t.wale(), "z");
             }
-            if (hi - lo >= 4 && m.air(x, hi - 1, 0)) s.log(x, hi - 1, 0, t.wale(), "z");
+            if (hi - lo >= 4 && s.within(x, hi - 1, 0) && m.air(x, hi - 1, 0)) s.log(x, hi - 1, 0, t.wale(), "z");
         }
     }
 }
