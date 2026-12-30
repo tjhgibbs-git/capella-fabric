@@ -222,6 +222,8 @@ public final class Params {
 
     // ---- Materials -----------------------------------------------------------------------------
     public static final Param.Choice<Stone> STONE = reg(new Param.Choice<>("stone", "Stone", Category.MATERIALS, Stone.class, Stone.LIMESTONE));
+    /** How far a building has fallen down: see ruin.Ruin. The seed decides where. */
+    public static final Param.Choice<Ruination> RUINATION = reg(new Param.Choice<>("ruination", "Ruination", Category.MATERIALS, Ruination.class, Ruination.INTACT));
 
     private Params() {
     }
@@ -336,6 +338,7 @@ public final class Params {
 
     /** Whether a setting means anything for this type (the GUI hides the rest). */
     public static boolean applies(Param<?> p, BuildingType type) {
+        if (p == RUINATION) return true;
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.harbour()) return harbour(p, type);
         if (p == SHIP_TIMBER && type == BuildingType.STAVE_CHURCH) return true;
@@ -448,6 +451,12 @@ public final class Params {
 
     /** The handful of settings the GUI shows before "All settings", by type. */
     public static List<Param<?>> basic(BuildingType type) {
+        List<Param<?>> out = new java.util.ArrayList<>(ownBasics(type));
+        out.add(RUINATION);
+        return List.copyOf(out);
+    }
+
+    private static List<Param<?>> ownBasics(BuildingType type) {
         return switch (type) {
             case JETTY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, DOCK_HEAD, DOCK_BERTHS, BERTH_LENGTH, DOCK_SHEDS, CRANE, STONE);
             case QUAY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, DOCK_HEAD, DOCK_VAULTS, DOCK_SHEDS, CRANE, STONE);
@@ -639,6 +648,19 @@ public final class Params {
         NONE, BRIGHT,
         /** Soul lanterns, soul fire and fewer candles per cluster. */
         DIM
+    }
+
+    /** States of decay, in the order the button goes through them. */
+    public enum Ruination {
+        INTACT,
+        /** Slipped roofs, broken panes, a crown or two of masonry gone. Every route still works. */
+        WEATHERED,
+        /** Holes in the roof and floors, corners down, ways in through the walls. */
+        BREACHED,
+        /** Open to the sky: broken walls, a few floors and tall fragments. */
+        RUINED,
+        /** Stumps of wall, a pinnacle or two, and the plan on the ground. */
+        REMNANTS
     }
 
     /** Older encodings of a setting, read as today's. */

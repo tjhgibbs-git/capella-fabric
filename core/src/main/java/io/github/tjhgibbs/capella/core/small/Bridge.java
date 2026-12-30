@@ -36,6 +36,18 @@ public final class Bridge {
         return GothicBridge.galleryLevels(q);
     }
 
+    /** The top of each arcade a bridge stands on, bridge frame before the grade, lowest first; the last is the deck's at 0. */
+    public static int[] tierTops(BuildingParams p) {
+        BuildingParams q=p.copy(); Params.clampSizes(q);
+        return p.get(Params.TYPE)==Params.BuildingType.GOTHIC_BRIDGE ? GothicBridge.tierTops(q) : new int[]{0};
+    }
+
+    /** How far the grade lifts the deck, in whole blocks, at a place along the bridge. */
+    public static int lift(BuildingParams p,int x) {
+        BuildingParams q=p.copy(); Params.clampSizes(q);
+        return Math.floorDiv((int)Math.round(2.0*Math.clamp(x,0,q.integer(Params.LENGTH)-1)*q.integer(Params.BRIDGE_SLOPE)/100.0),2);
+    }
+
     /** Half-block terraces keep steps at or below the player's normal step height.
      * The 25% limit spaces terraces far enough apart even after diagonal inverse sampling.
      * Aprons are level with their respective landing, including descending bridges.

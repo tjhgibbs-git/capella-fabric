@@ -31,9 +31,12 @@ public final class ChurchReviewDump {
     private final int[] colours;
     private final boolean[] clear;
     private final double[] glow;
+    /** Where the grass lies, counted from the volume's bottom. */
+    int ground;
 
-    private ChurchReviewDump(BlockVolume v) {
+    ChurchReviewDump(BlockVolume v) {
         this.v = v;
+        ground = v.originY;
         int n = v.palette().size();
         shapes = new double[n][][];
         colours = new int[n];
@@ -65,7 +68,7 @@ public final class ChurchReviewDump {
         }
     }
 
-    private static List<String> standard(BlockVolume v) {
+    static List<String> standard(BlockVolume v) {
         double x0 = -v.originX, x1 = x0 + v.width, h = v.height - v.originY, w = v.length / 2.0, cx = (x0 + x1) / 2, r = Math.max(v.width, Math.max(h, v.length));
         String at = ">" + cx + "," + h * 0.36 + ",0/50";
         return List.of(
@@ -149,6 +152,11 @@ public final class ChurchReviewDump {
     }
 
     private void shoot(Path file, String spec) throws IOException {
+        ImageIO.write(picture(spec, W, H), "png", file.toFile());
+    }
+
+    /** One shot, without the name, at any size. */
+    BufferedImage picture(String spec, int w, int h) {
         String[] parts = spec.split("/"), ends = parts[0].split(">");
         double[] eye = numbers(ends[0]), at = numbers(ends[1]);
         double fov = Math.toRadians(parts.length > 1 ? Double.parseDouble(parts[1]) : 70);
@@ -161,23 +169,23 @@ public final class ChurchReviewDump {
         }
         double[] f = unit(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]);
         double[] right = unit(-f[2], 0, f[0]), up = {right[1] * f[2] - right[2] * f[1], right[2] * f[0] - right[0] * f[2], right[0] * f[1] - right[1] * f[0]};
-        double k = Math.tan(fov / 2) / (W / 2.0);
-        BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
-        IntStream.range(0, H).parallel().forEach(py -> {
-            for (int px = 0; px < W; px++) {
-                double a = (px + 0.5 - W / 2.0) * k, b = (H / 2.0 - py - 0.5) * k;
+        double k = Math.tan(fov / 2) / (w / 2.0);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+        IntStream.range(0, h).parallel().forEach(py -> {
+            for (int px = 0; px < w; px++) {
+                double a = (px + 0.5 - w / 2.0) * k, b = (h / 2.0 - py - 0.5) * k;
                 double[] d = unit(f[0] + right[0] * a + up[0] * b, f[1] + right[1] * a + up[1] * b, f[2] + right[2] * a + up[2] * b);
                 img.setRGB(px, py, colour(eye, d, cuts));
             }
         });
-        ImageIO.write(img, "png", file.toFile());
+        return img;
     }
 
     private static final double[][] N = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     private int colour(double[] e, double[] d, List<Cut> cuts) {
         Hit h = cast(e, d, cuts, 400, true);
-        double ground = v.originY - 0.001;
+        double ground = this.ground - 0.001;
         double tg = d[1] < 0 && cuts.isEmpty() ? (ground - e[1]) / d[1] : -1;
         double[] rgb;
         if (tg > 0 && tg < h.t) {

@@ -71,6 +71,14 @@ corbel tables, capped merlons and stone coping.
 
 ![Tower interiors with the exterior removed](docs/images/tower-interiors.jpg)
 
+**Ruination** lets any building fall into decay, in four seeded states after *Intact*: *Weathered*, *Breached*,
+*Ruined* and *Remnants*. Roofs open first, walls break down from their joins in stepped scars, ways in are broken
+through at the ground, and what has lost its hold falls. Most of it is simply gone; a little lies as rubble you can
+walk over. The same seed always falls the same way, and another seed falls differently. From *Ruined* on, upper floors
+may be out of reach and bridges may have gaps too wide to jump: bring blocks.
+
+![The nave of a ruined cathedral](docs/images/pr-ruination/cathedral-nave.jpg)
+
 ## Using it
 
 Press **H** to open the generator.
@@ -138,7 +146,7 @@ Commands:
 - `/capella undo`
 - `/capella presets`
 
-Buildings are pristine and include no surrounding terrain, ruin or greenery. Sunken interiors
+Buildings include no surrounding terrain or greenery, and stand whole unless you choose a state of *Ruination*. Sunken interiors
 extend below the west-door datum and include explicit excavation air in exports, so those rooms
 are cleared when pasted into terrain. Smaller buildings omit balconies or sunken areas when
 there is insufficient room. Existing saved parameter strings remain readable; the new seeded

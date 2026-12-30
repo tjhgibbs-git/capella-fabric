@@ -33,6 +33,16 @@ final class Boat {
         return o.m;
     }
 
+    static ShipPlan plan(BuildingParams p) {
+        Boat o = new Boat(p);
+        return new ShipPlan(o.l, o.b, 0, new int[]{0}, java.util.List.of(new ShipPlan.Mast(o.mast(), 0, 0, o.top, 0)), x -> 0, o.lines::half);
+    }
+
+    /** Where a man can only just stand between the sides the mast goes right forward, out of his way. */
+    private int mast() {
+        return b > 1 ? (int) Math.round(l * 0.56) : (int) Math.round(l * 0.74);
+    }
+
     private boolean in(int x, int y, int z) {
         return Math.abs(z) <= lines.half(x, y);
     }
@@ -92,8 +102,7 @@ final class Boat {
     }
 
     private void rig() {
-        // Where a man can only just stand between the sides the mast goes right forward, out of his way.
-        int x = b > 1 ? (int) Math.round(l * 0.56) : (int) Math.round(l * 0.74);
+        int x = mast();
         for (int y = 0; y < top; y++) {
             if (b > 2) m.set(x, y, 0, t.spar, "axis", "y");
             else m.set(x, y, 0, t.trimFence());

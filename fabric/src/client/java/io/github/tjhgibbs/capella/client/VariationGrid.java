@@ -17,8 +17,8 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * A handful of variants of the current building, each generated and rendered in the background.
  * A pristine church barely changes with its seed, so a variant changes the plan: {@link Variety}
- * says how far. The stone is never changed; it is the player's choice, not a variation. The
- * screen lets the player adopt one or pick several to save.
+ * says how far. The stone and the state of decay are never changed; they are the player's choice, not a variation, but
+ * with a new seed each a ruin falls down differently in every tile. The screen lets the player adopt one or pick several to save.
  */
 final class VariationGrid implements AutoCloseable {
     enum Variety {
@@ -92,8 +92,8 @@ final class VariationGrid implements AutoCloseable {
     static BuildingParams vary(BuildingParams base, Variety variety, Random rng) {
         BuildingParams p = base.copy().seed(rng.nextLong(1, 1L << 40));
         for (Param<?> param : Params.all()) {
-            // Keep the kind of building and its stone; vary only what means something for it.
-            if (param == Params.STONE || param == Params.TYPE || !Params.applies(param, base.get(Params.TYPE))) {
+            // Keep the kind of building, its stone and how far it has fallen; vary only what means something for it.
+            if (param == Params.STONE || param == Params.RUINATION || param == Params.TYPE || !Params.applies(param, base.get(Params.TYPE))) {
                 continue;
             }
             switch (param) {
