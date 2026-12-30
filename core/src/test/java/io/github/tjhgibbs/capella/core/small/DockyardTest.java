@@ -59,12 +59,16 @@ class DockyardTest {
 
     /** Boarded floors under cover, above the water, that the walk never came to. */
     private static List<String> cutOff(Mason m, Set<Long> seen) {
+        return cutOff(m, seen, 0, m.bounds()[4], "_planks", PATCH);
+    }
+
+    private static List<String> cutOff(Mason m, Set<Long> seen, int y0, int y1, String floor, int least) {
         Walker.World world = world(m);
         int[] b = m.bounds();
         Set<Long> done = new HashSet<>();
         List<String> out = new ArrayList<>();
-        for (int y = 0; y <= b[4]; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
-            if (!open(world, seen, done, x, y, z)) continue;
+        for (int y = y0; y <= y1; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+            if (!open(world, seen, done, x, y, z, floor)) continue;
             int cells = 0, covered = 0;
             ArrayDeque<int[]> queue = new ArrayDeque<>(List.of(new int[]{x, z}));
             while (!queue.isEmpty()) {
@@ -74,16 +78,18 @@ class DockyardTest {
                     covered++;
                     break;
                 }
-                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (open(world, seen, done, c[0] + d[0], y, c[1] + d[1])) queue.add(new int[]{c[0] + d[0], c[1] + d[1]});
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) if (open(world, seen, done, c[0] + d[0], y, c[1] + d[1], floor)) queue.add(new int[]{c[0] + d[0], c[1] + d[1]});
             }
-            if (cells >= PATCH && covered * 2 > cells) out.add(cells + " at " + x + " " + y + " " + z);
+            // The kerb between the buttresses of a front is one step wide and leads nowhere.
+            if (x == 0 && floor.isEmpty()) continue;
+            if (cells >= least && covered * 2 > cells) out.add(cells + " at " + x + " " + y + " " + z);
         }
         return out;
     }
 
-    private static boolean open(Walker.World world, Set<Long> seen, Set<Long> done, int x, int y, int z) {
+    private static boolean open(Walker.World world, Set<Long> seen, Set<Long> done, int x, int y, int z, String floor) {
         long k = Walker.key(x, y, z);
-        if (seen.contains(k) || done.contains(k) || !world.at(x, y - 1, z).contains("_planks") || Double.isNaN(Walker.stand(world, x, y, z))) return false;
+        if (seen.contains(k) || done.contains(k) || !world.at(x, y - 1, z).contains(floor) || Double.isNaN(Walker.stand(world, x, y, z))) return false;
         return done.add(k);
     }
 
@@ -93,7 +99,27 @@ class DockyardTest {
         Set<Long> seen = walk(p, m);
         assertTrue(reachedAt(seen, m, p.integer(Params.QUAY_HEIGHT)) > 60, "no way up to the quay: " + p.encode());
         assertEquals(List.of(), cutOff(m, seen), p.encode());
+        // On the quay any floor counts, and a closet as much as a hall.
+        int q = p.integer(Params.QUAY_HEIGHT);
+        assertEquals(List.of(), cutOff(m, seen, q, q, "", 8), p.encode());
+        if (p.get(Params.TYPE) == BuildingType.WAREHOUSE) assertStairsClear(p, m, seen);
         return seen;
+    }
+
+    /** The strongroom is come at, and nothing stands in the stairs of a store, up to the second loft. */
+    private static void assertStairsClear(BuildingParams p, Mason m, Set<Long> seen) {
+        Warehouse store = new Warehouse(p);
+        if (store.office) assertTrue(reachedAt(seen, m, store.q - 6) >= 12, "strongroom shut: " + p.encode());
+        for (int x = store.a + 1; x < store.b; x++) for (int z = 1 - store.hw; z < store.hw; z++) for (int y = store.q; y < store.loft + 6; y++) {
+            boolean stair = y < store.loft && store.stairwell(x, z);
+            if (y >= store.loft && store.cockLoft()) for (int[] f : store.cockStairs()) stair |= x == f[0] + f[1] * (y - store.loft) && (z == f[2] || z == f[2] + 1);
+            BlockState s = m.get(x, y, z);
+            if (!stair || s == null || !s.name.endsWith("_stairs") || !"bottom".equals(s.prop("half"))) continue;
+            for (int v = y + 1; v <= y + 2; v++) {
+                BlockState over = m.get(x, v, z);
+                assertTrue(over == null || over.name.contains("lantern"), "in the stair at " + x + " " + v + " " + z + ": " + over + " " + p.encode());
+            }
+        }
     }
 
     @Test
@@ -226,7 +252,6 @@ class DockyardTest {
         String name = s.name;
         if (name.endsWith("_slab") && !"double".equals(s.prop("type"))) return s.prop("type").equals(above ? "bottom" : "top");
         if (name.endsWith("_stairs")) return s.prop("half").equals(above ? "bottom" : "top");
-        if (name.endsWith("_chain")) return "y".equals(s.prop("axis"));
         return !name.matches(".*(_trapdoor|_door|_pane|_bars|_carpet|_button|_bed|lantern|ladder|water|candle|lectern)");
     }
 
@@ -236,7 +261,10 @@ class DockyardTest {
         for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
             if (!m.is(x, y, z, "minecraft:lantern")) continue;
             boolean hangs = "true".equals(m.get(x, y, z).prop("hanging"));
-            BlockState by = m.get(x, y + (hangs ? 1 : -1), z);
+            int at = y + (hangs ? 1 : -1);
+            // A chain holds nothing unless it hangs from something itself.
+            while (hangs && m.get(x, at, z) != null && m.get(x, at, z).name.endsWith("chain") && "y".equals(m.get(x, at, z).prop("axis"))) at++;
+            BlockState by = m.get(x, at, z);
             assertTrue(holds(by, hangs), "lantern at " + x + " " + y + " " + z + " by " + (by == null ? "air" : by.key()) + ": " + p.encode());
         }
     }
@@ -246,6 +274,32 @@ class DockyardTest {
         for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) for (int seed : new int[]{1, 7}) assertLanternsHeld(Presets.get(id).params(seed));
         Random r = new Random(11);
         for (int i = 0; i < 30; i++) assertLanternsHeld(random(r, i));
+    }
+
+    @Test
+    void noStairBeginsUnderALowCeiling() {
+        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) assertFeetOpen(preset(id));
+        Random r = new Random(23);
+        for (int i = 0; i < 18; i++) assertFeetOpen(random(r, i));
+    }
+
+    /** Sizes at which something once stood in the way: long slips, short broad ones, small halls with a planked hull. */
+    @Test
+    void everyFloorIsReachedOnAGridOfSizes() {
+        HullStage[] stages = HullStage.values();
+        int k = 0;
+        for (int l : new int[]{41, 65, 73, 89, 111}) for (int w : new int[]{25, 29, 41}) sweep(sized(BuildingType.SLIPWAY, l, w, k % 2 == 0 ? 12 : 16).set(Params.HULL_STAGE, stages[k++ % 2 + 2]));
+        for (int w = 33; w <= 57; w += 8) sweep(sized(BuildingType.SLIPWAY, 41, w, 12));
+        for (int l : new int[]{33, 45, 57}) for (int w : new int[]{21, 29, 41}) sweep(sized(BuildingType.BOATHALL, l, w, 8 + 5 * (k++ % 3)).set(Params.HULL_STAGE, HullStage.PLANKED));
+        for (int l : new int[]{17, 25, 29, 33, 45, 65}) for (int w : new int[]{11, 15, 19, 25, 33}) sweep(sized(BuildingType.WAREHOUSE, l, w, new int[]{5, 10, 15, 22}[k++ % 4]));
+        sweep(sized(BuildingType.WAREHOUSE, 29, 15, 15));
+        sweep(BuildingParams.decode("seed=6886;type=slipway;length=114;width=31;height=16;quay_height=2;hull_stage=frames"));
+    }
+
+    private static void sweep(BuildingParams p) {
+        assertAllReached(p);
+        assertFeetOpen(p);
+        assertLanternsHeld(p);
     }
 
     /** The crane's stair is free at the foot, and nothing has been built through its floor. */
@@ -263,6 +317,30 @@ class DockyardTest {
             climbed++;
         }
         assertEquals(40, climbed);
+    }
+
+    /** No flight begins under a ceiling so low that the head strikes it on the first step. */
+    private static void assertFeetOpen(BuildingParams p) {
+        Mason m = Harbour.blocks(p);
+        Walker.World world = world(m);
+        Set<Long> seen = walk(p, m);
+        int[] b = m.bounds();
+        for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
+            BlockState s = m.get(x, y, z);
+            if (s == null || !s.name.endsWith("_stairs") || !"bottom".equals(s.prop("half")) || !seen.contains(Walker.key(x, y + 1, z))) continue;
+            String f = s.prop("facing");
+            int dx = f.equals("east") ? 1 : f.equals("west") ? -1 : 0, dz = f.equals("south") ? 1 : f.equals("north") ? -1 : 0;
+            // Three in a row make a flight; two may be the flare of a hull.
+            boolean flight = true;
+            for (int i = 1; i <= 2; i++) {
+                BlockState next = m.get(x + dx * i, y + i, z + dz * i);
+                flight &= next != null && next.name.equals(s.name) && f.equals(next.prop("facing")) && "bottom".equals(next.prop("half"));
+            }
+            if (!flight) continue;
+            if (Walker.stand(world, x - dx, y, z - dz) != y) continue;
+            BlockState over = m.get(x - dx, y + 2, z - dz);
+            assertTrue(over == null || over.name.matches(".*(water|air|lantern|chain|_door)"), "low over the foot at " + x + " " + y + " " + z + ": " + over + " " + p.encode());
+        }
     }
 
     /** Lanterns, ladders and torches all have something to hang on or stand against. */

@@ -6,6 +6,9 @@ import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * What the buildings of a dockyard have in common: the quay they stand on, flights of steps, pointed openings,
  * buttresses, roofs. Frame as in {@link Harbour}: x runs out to sea from the landward entrance, z = 0 is the centreline,
@@ -207,6 +210,18 @@ abstract class Yard {
 
     // ---- Stairs -------------------------------------------------------------------------------
 
+    /** The places over the treads and feet of all flights. */
+    private final List<int[]> overStairs = new ArrayList<>();
+
+    /** Clears them. Call it again after anything that lays boards or beams once the stairs are in. */
+    void headroom() {
+        for (int[] f : overStairs) {
+            BlockState b = m.get(f[0], f[1], f[2]);
+            if (b == null || b.name.matches(".*(lantern|chain|_door)") || b.name.endsWith("_stairs") && "bottom".equals(b.prop("half"))) continue;
+            m.clear(f[0], f[1], f[2]);
+        }
+    }
+
     /**
      * A straight flight that climbs {@code rise} from standing level y, its first step at (x, z), over {@code width}
      * cells towards +x or +z. Clears its own headroom through whatever floor is over it.
@@ -215,34 +230,42 @@ abstract class Yard {
         int dx = dx(dir), dz = dz(dir);
         for (int i = 0; i < rise; i++) for (int k = 0; k < width; k++) {
             int cx = x + dx * i + (dz != 0 ? k : 0), cz = z + dz * i + (dx != 0 ? k : 0);
-            for (int c = 1; c <= 3; c++) m.clear(cx, y + i + c, cz);
+            for (int c = 1; c <= 3; c++) {
+                m.clear(cx, y + i + c, cz);
+                overStairs.add(new int[]{cx, y + i + c, cz});
+            }
             m.stairs(cx, y + i, cz, stairs, dir, false);
             if (i > 0) m.stairs(cx, y + i - 1, cz, stairs, back(dir), true);
         }
+        // The head of whoever takes the first step needs room too: a low floor above, or a brace, would be in its way.
+        for (int k = 0; k < width; k++) {
+            overStairs.add(new int[]{x - dx + (dz != 0 ? k : 0), y + 2, z - dz + (dx != 0 ? k : 0)});
+        }
+        headroom();
     }
 
     /**
      * A dog-leg stair five blocks long that climbs {@code STOREY} blocks and ends over where it began, so that storeys of
      * it stack. The foot is at x0, the half landing at x0 + 4 dir; the flights are {@code width} wide either side of a
-     * spine at z0 + width. Expects the space clear.
+     * spine, the first from z0 and the second further to the side {@code turn}. Expects the space clear.
      */
-    void dogleg(int x0, int dir, int y, int z0, int width, String stairs, String block) {
+    void dogleg(int x0, int dir, int y, int z0, int turn, int width, String stairs, String block) {
         String up = dir > 0 ? "east" : "west";
         for (int k = 0; k < width; k++) {
             for (int i = 0; i < 3; i++) {
                 int x = x0 + dir * (1 + i);
-                m.stairs(x, y + i, z0 + k, stairs, up, false);
-                if (i > 0) m.stairs(x, y + i - 1, z0 + k, stairs, back(up), true);
+                m.stairs(x, y + i, z0 + turn * k, stairs, up, false);
+                if (i > 0) m.stairs(x, y + i - 1, z0 + turn * k, stairs, back(up), true);
             }
-            int zb = z0 + width + 1 + k;
+            int zb = z0 + turn * (width + 1 + k);
             for (int i = 0; i < 2; i++) {
                 int x = x0 + dir * (3 - i);
                 m.stairs(x, y + 3 + i, zb, stairs, back(up), false);
                 m.stairs(x, y + 2 + i, zb, stairs, up, true);
             }
         }
-        for (int z = z0; z <= z0 + 2 * width; z++) m.set(x0 + dir * 4, y + 2, z, block);
-        for (int i = 1; i <= 3; i++) for (int c = 0; c < 5; c++) m.set(x0 + dir * i, y + c, z0 + width, block);
+        for (int k = 0; k <= 2 * width; k++) m.set(x0 + dir * 4, y + 2, z0 + turn * k, block);
+        for (int i = 1; i <= 3; i++) for (int c = 0; c < 5; c++) m.set(x0 + dir * i, y + c, z0 + turn * width, block);
     }
 
     // ---- Openings -----------------------------------------------------------------------------

@@ -220,13 +220,19 @@ final class Warehouse extends Yard {
         return false;
     }
 
+    /** Whether the cheeks of a dormer here would stand in a stair that comes up to the loft under it. */
+    private boolean overStair(int x, int side) {
+        for (int dx = -1; dx <= 1; dx++) for (int o = hw - 4; o < hw; o++) if (stairwell(x + dx, side * o)) return true;
+        return false;
+    }
+
     private void dormers() {
         if (hw < 6) return;
         for (int k = 1; k + 2 < bays.length; k += 2) {
             int x = (bays[k] + bays[k + 1]) / 2;
             // Their cheeks come down to the floor, and in a narrow loft would close the way past the well.
             if (hw < 10 && byWell(x)) continue;
-            for (int side : new int[]{-1, 1}) if (!(turret && side < 0 && x < a + 10)) dormer(x, side, -hw, hw, eaves);
+            for (int side : new int[]{-1, 1}) if (!(turret && side < 0 && x < a + 10) && !overStair(x, side)) dormer(x, side, -hw, hw, eaves);
         }
         // A steep roof has a second row of lights, over the upper loft.
         if (hw >= 11) for (int k = 2; k + 2 < bays.length; k += 2) for (int side : new int[]{-1, 1}) {
@@ -475,34 +481,36 @@ final class Warehouse extends Yard {
 
     private void stairs() {
         for (int i = 0; i < n; i++) {
-            if (!turret) enclosed(a + 1, 1, level(i), -hw + 1, false);
-            if (twoStairs) enclosed(seaStair(), -1, level(i), hw - 2 * stairWidth - 1, true);
+            if (!turret) enclosed(a + 1, 1, level(i), -hw + 1, 1);
+            if (twoStairs) enclosed(seaStair(), -1, level(i), hw - 1, -1);
         }
         if (!turret) head(a + 1, 1, -hw + 1, 1);
-        if (twoStairs) head(seaStair(), -1, hw - 2 * stairWidth - 1, -1);
+        if (twoStairs) head(seaStair(), -1, hw - 1, -1);
     }
 
-    /** A stair behind a boarded partition, open at its foot. */
-    private void enclosed(int x0, int dir, int y, int z0, boolean south) {
-        dogleg(x0, dir, y, z0, stairWidth, s.timberStairs, s.timber);
-        int zp = south ? z0 - 1 : z0 + 2 * stairWidth + 1;
+    /**
+     * A stair behind a boarded partition, open at its foot. The first flight is against the wall, at z0, and the second
+     * further in, so that nobody comes up into the loft under the eaves.
+     */
+    private void enclosed(int x0, int dir, int y, int z0, int in) {
+        dogleg(x0, dir, y, z0, in, stairWidth, s.timberStairs, s.timber);
+        int zp = z0 + in * (2 * stairWidth + 1);
         for (int k = 1; k <= 4; k++) for (int v = 0; v < STOREY; v++) {
             if (k == 1 || k == 4) log(x0 + dir * k, y + v, zp, "y");
             else m.set(x0 + dir * k, y + v, zp, s.lining);
         }
         // Landing over the foot, on every storey this stair reaches.
-        for (int z = z0; z <= z0 + 2 * stairWidth; z++) plank(x0, y + STOREY - 1, z);
-        plank(x0, y + STOREY - 1, zp);
-        for (int z = z0 + stairWidth; z <= z0 + 2 * stairWidth; z++) plank(x0 + dir, y + STOREY - 1, z);
+        for (int k = 0; k <= 2 * stairWidth + 1; k++) plank(x0, y + STOREY - 1, z0 + in * k);
+        for (int k = stairWidth; k <= 2 * stairWidth; k++) plank(x0 + dir, y + STOREY - 1, z0 + in * k);
     }
 
     /** Boards and a rail round the last flight's opening in the loft. */
-    private void head(int x0, int dir, int z0, int inward) {
-        for (int z = z0; z < z0 + stairWidth; z++) {
-            plank(x0 + dir, loft - 1, z);
-            fence(x0 + dir, loft, z);
+    private void head(int x0, int dir, int z0, int in) {
+        for (int k = 0; k < stairWidth; k++) {
+            plank(x0 + dir, loft - 1, z0 + in * k);
+            fence(x0 + dir, loft, z0 + in * k);
         }
-        int zp = inward > 0 ? z0 + 2 * stairWidth + 1 : z0 - 1;
+        int zp = z0 + in * (2 * stairWidth + 1);
         for (int k = 1; k <= 4; k++) {
             plank(x0 + dir * k, loft - 1, zp);
             fence(x0 + dir * k, loft, zp);
@@ -524,7 +532,7 @@ final class Warehouse extends Yard {
         // The stair goes on past the loft for two more turns, to a lookout over the roofs.
         int look = loft + 2 * STOREY;
         for (int y = q; y < look; y += STOREY) {
-            dogleg(a + 1, 1, y, z0 + 1, 2, s.trim.stairs(seed, a, y, z0, 0), s.trim.block(seed, a, y, z0, 0));
+            dogleg(a + 1, 1, y, z0 + 1, 1, 2, s.trim.stairs(seed, a, y, z0, 0), s.trim.block(seed, a, y, z0, 0));
             for (int z = z0 + 1; z < z1; z++) trim(a + 1, y + STOREY - 1, z);
             for (int z = z0 + 3; z < z1; z++) trim(a + 2, y + STOREY - 1, z);
             if (y > loft) continue;
@@ -558,6 +566,8 @@ final class Warehouse extends Yard {
             f.trim(c, look + 3, 0);
         }
         spire(a, x1, z0, z1, top, true);
+        // A tie across the foot of the spire, and the lantern on it.
+        for (int x = a + 1; x < x1; x++) log(x, top, z0 + 3, "x");
         if (furnish) hang(a + 3, top, z0 + 3, 1);
     }
 
@@ -576,12 +586,12 @@ final class Warehouse extends Yard {
     }
 
     /** Whether there is a second loft: the roof must be broad enough for a lane past the well, and a stair must find room beside the well. */
-    private boolean cockLoft() {
+    boolean cockLoft() {
         return cockHalf() >= wellHalf + 3 && cockEnd() - cockStart() >= 12 && !cockStairs().isEmpty();
     }
 
     /** Foot, direction and near side of each stair to the second loft: by the middle, or outside the well's rails. */
-    private List<int[]> cockStairs() {
+    List<int[]> cockStairs() {
         int x0 = cockStart(), x1 = cockEnd();
         List<int[]> out = new ArrayList<>();
         for (int side : new int[]{1, -1}) {

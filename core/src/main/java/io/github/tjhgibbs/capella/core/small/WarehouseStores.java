@@ -179,8 +179,10 @@ final class WarehouseStores {
         for (int z = z0; z <= z1; z++) for (int v = 0; v < 4; v++) wood(x1, y + v, z, z == z0 || z == z1);
         // The clerk sees who comes in, and the door is round the corner from the cart way.
         for (int x : new int[]{x0 + 1, x0 + 2}) m.set(x, y + 1, z0, "minecraft:iron_bars");
-        m.set(x1, y, z0 + 1, s.door, "facing", "west", "half", "lower", "hinge", "left", "open", "false");
-        m.set(x1, y + 1, z0 + 1, s.door, "facing", "west", "half", "upper", "hinge", "left", "open", "false");
+        // Not where a post of the ground floor stands in the way.
+        int door = b.row == z0 + 1 && (b.isBay(x1 - 1) || b.isBay(x1) || b.isBay(x1 + 1)) ? z0 + 2 : z0 + 1;
+        m.set(x1, y, door, s.door, "facing", "west", "half", "lower", "hinge", "left", "open", "false");
+        m.set(x1, y + 1, door, s.door, "facing", "west", "half", "upper", "hinge", "left", "open", "false");
         for (int x = x0 + 1; x < x1; x++) for (int v = 0; v < 4; v++) {
             if (b.furnish && v < 3) m.set(x, y + v, z1 - 1, "minecraft:bookshelf");
             else m.set(x, y + v, z1 - 1, s.lining);

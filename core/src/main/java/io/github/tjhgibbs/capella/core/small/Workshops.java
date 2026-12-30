@@ -245,7 +245,7 @@ final class Workshops extends Yard {
         }
         m.set(door, 0, 0, s.door, "facing", "north", "half", "lower", "hinge", "left", "open", "false");
         m.set(door, 1, 0, s.door, "facing", "north", "half", "upper", "hinge", "left", "open", "false");
-        for (int x = 1; x <= 5; x++) m.set(x, 0, 1, s.timberTrapdoor, "facing", "south", "open", "true", "half", "bottom");
+        for (int x = 1; x <= 5 && x < door; x++) m.set(x, 0, 1, s.timberTrapdoor, "facing", "south", "open", "true", "half", "bottom");
         if (!furnish) return;
         int b = 2 - dep;
         for (int x = 2; x <= 4; x++) m.slab(x, 0, -1, s.timberSlab, true);
