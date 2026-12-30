@@ -64,12 +64,14 @@ final class Rubble {
     private static int landing(RuinGrid g, int x, int z) {
         for (int y = g.sy - 1; y >= Math.max(1, g.ground); y--) {
             if (g.now(x, y, z) != RuinGrid.AIR) return -1;
-            if (g.stands(x, y - 1, z)) return full(g.state(x, y - 1, z)) ? y : -1;
+            if (g.stands(x, y - 1, z)) return bed(g, g.state(x, y - 1, z), y) ? y : -1;
         }
         return -1;
     }
 
-    private static boolean full(BlockState s) {
+    /** Whether rubble would lie on this: a whole block, not a basin, nor a beam up in the air. */
+    private static boolean bed(RuinGrid g, BlockState s, int y) {
+        if (s.name.endsWith("cauldron") || y > g.foot + 1 && s.name.endsWith("_log")) return false;
         return !s.name.endsWith("_slab") && !s.name.endsWith("_stairs") && !s.name.endsWith("_wall") && !s.name.endsWith("_fence");
     }
 

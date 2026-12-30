@@ -37,6 +37,37 @@ class CastleRuinTest {
         }
     }
 
+    /** On a slope as on the level, both banks outlast the spans between them, and nothing is left in the air. */
+    @ParameterizedTest
+    @CsvSource({"timbertrestle,10", "timbertrestle,-10", "suspensionbridge,10", "suspensionbridge,-20", "stoneviaduct,10", "gothicbridge,-10"})
+    void slopingBridgesKeepBothBanks(String id, int slope) {
+        for (long seed = 1; seed <= 3; seed++) {
+            BuildingParams p = RuinSurvey.preset(id, seed, Ruination.INTACT).set(Params.BRIDGE_SLOPE, slope);
+            int length = p.integer(Params.LENGTH), ground = 1 - p.integer(Params.HEIGHT) + Math.min(0, Bridge.lift(p, length - 1));
+            RuinSurvey whole = new RuinSurvey(p, ground);
+            for (Ruination r : Ruination.values()) {
+                if (r == Ruination.INTACT) continue;
+                BridgeFall fall = new BridgeFall(p, r);
+                RuinSurvey v = new RuinSurvey(p.copy().set(Params.RUINATION, r), ground);
+                String what = id + " slope " + slope + " seed " + seed + " " + r;
+                for (int from : new int[]{0, length - 3}) {
+                    int was = bank(whole, p, fall, from), is = bank(v, p, fall, from);
+                    assertTrue(was > 0 && is >= was / 2, what + ": " + is + " of " + was + " blocks left of the bank at " + from);
+                }
+                int air = v.floating(fall::feet), before = whole.floating(fall::feet);
+                assertTrue(air <= before, what + ": " + air + " blocks in the air, " + before + " as built");
+            }
+        }
+    }
+
+    /** Blocks between the ground and the deck in the three rows from {@code from} on. */
+    private static int bank(RuinSurvey s, BuildingParams p, BridgeFall fall, int from) {
+        int n = 0;
+        for (int x = from; x < from + 3; x++) for (int z = -s.v.originZ; z < s.v.length - s.v.originZ; z++)
+            for (int y = fall.feet(x, z) + 1; y < Bridge.lift(p, x); y++) if (!s.at(x, y, z).endsWith("air")) n++;
+        return n;
+    }
+
     /** From breached on a wall is stormed: in at one face and out at the other, and up the fallen flank to the wall walk. Its ends stand for the next length. */
     @ParameterizedTest
     @ValueSource(strings = {"curtainwall", "highwall", "arcadedwall"})

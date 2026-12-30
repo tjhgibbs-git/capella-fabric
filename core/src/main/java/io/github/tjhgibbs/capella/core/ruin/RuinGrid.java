@@ -267,7 +267,7 @@ final class RuinGrid {
         BitSet out = new BitSet(g.length);
         int layer = sx * sz, n = 0;
         int[] q = new int[1 << 16];
-        for (int i = 0; i < g.length && i < Math.max(1, ground) * layer; i++) if (g[i] != AIR && g[i] != WATER) {
+        for (int i = 0; i < g.length; i++) if ((i < layer || i / layer < feet[i % layer]) && g[i] != AIR && g[i] != WATER) {
             out.set(i);
             if (n == q.length) q = Arrays.copyOf(q, n * 2);
             q[n++] = i;
