@@ -6,6 +6,7 @@ import io.github.tjhgibbs.capella.core.raster.Volume;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.function.IntBinaryOperator;
 
 /**
  * A finished building seen in its own frame, whichever way it was turned, so that the preview, the blocks that are placed and
@@ -28,13 +29,24 @@ final class RuinGrid {
     final short[] hang;
     /** The same, when a lone post taller than {@link #POST} carries nothing by itself; {@link #FAR} for what was built on such posts. */
     final short[] braced;
+    /**
+     * What was built touching the rest only by its edges: the steps of a steep spire, a sweeping cable. It holds by its edges as
+     * long as it did when it was built; everything else needs a whole face. Null where {@link RuinProfile#edges} is off.
+     */
+    private boolean[] edges;
     /** A post one or two blocks thick stands this high with nothing to steady it. */
     private static final int POST = 4;
+    /** What {@link Route} asks to be left alone by everything but the fall of the walls. */
+    final boolean[] kept;
+    /** Per column, counted from the volume's bottom: below this it is footing, held by the ground and never touched. */
+    final int[] foot;
+    /** Local x and z of the first column, measured from the door along and across the building. */
+    final int atX, atZ;
     /** Volume index of each local cell of one layer. */
     private final int[] plan;
     private byte[] kinds = new byte[0];
 
-    RuinGrid(Volume v, int turns, int groundY) {
+    RuinGrid(Volume v, int turns, int groundY, IntBinaryOperator feet, boolean byEdges) {
         this.v = v;
         this.turns = Math.floorMod(turns, 4);
         boolean across = this.turns % 2 == 1;
@@ -47,9 +59,30 @@ final class RuinGrid {
             int[] w = world(x, z);
             plan[z * sx + x] = w[1] * v.sizeX + w[0];
         }
+        atX = switch (this.turns) {
+            case 1 -> v.minZ;
+            case 2 -> 1 - v.minX - v.sizeX;
+            case 3 -> 1 - v.minZ - v.sizeZ;
+            default -> v.minX;
+        };
+        atZ = switch (this.turns) {
+            case 1 -> 1 - v.minX - v.sizeX;
+            case 2 -> 1 - v.minZ - v.sizeZ;
+            case 3 -> v.minX;
+            default -> v.minZ;
+        };
+        foot = new int[sx * sz];
+        for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++)
+            foot[z * sx + x] = feet == null ? ground : Math.max(ground, feet.applyAsInt(x + atX, z + atZ) + 1 - v.minY);
+        kept = new boolean[v.length()];
         was = new byte[v.length()];
         for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) was[at(x, y, z)] = kind(v.states[raw(x, y, z)]);
         is = was.clone();
+        if (byEdges) {
+            short[] faces = hang(is, false);
+            edges = new boolean[is.length];
+            for (int i = 0; i < edges.length; i++) edges[i] = solid(is[i]) && faces[i] == FAR;
+        }
         hang = hang(is, false);
         braced = hang(is, true);
     }
@@ -106,8 +139,12 @@ final class RuinGrid {
         return v.stateOfId(v.states[raw(x, y, z)]);
     }
 
+    BlockState stateAt(int i) {
+        return state(i % sx, i / (sx * sz), i % (sx * sz) / sx);
+    }
+
     void clear(int x, int y, int z) {
-        if (y >= ground) is[at(x, y, z)] = AIR;
+        if (y >= foot[z * sx + x]) is[at(x, y, z)] = AIR;
     }
 
     void put(int x, int y, int z, BlockState s) {
@@ -140,7 +177,7 @@ final class RuinGrid {
         int layer = sx * sz;
         for (int i = 0; i < g.length; i++) {
             // The untouched base, and the feet of anything that starts higher up on nothing at all.
-            if (solid(g[i]) && (i < ground * layer || i < layer)) {
+            if (solid(g[i]) && (i / layer < foot[i % layer] || i < layer)) {
                 d[i] = 0;
                 q.add(i);
             }
@@ -155,6 +192,14 @@ final class RuinGrid {
                 d[n] = (short) (d[i] + cost);
                 if (cost == 0) q.addFirst(n);
                 else q.addLast(n);
+            }
+            if (edges == null) continue;
+            for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 2 && Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 3 || !in(x + dx, y + dy, z + dz)) continue;
+                int n = at(x + dx, y + dy, z + dz);
+                if (!solid(g[n]) || !edges[n] && !edges[i] || d[n] <= d[i] + 1) continue;
+                d[n] = (short) (d[i] + 1);
+                q.addLast(n);
             }
         }
         return d;

@@ -36,9 +36,11 @@ public final class Ruin {
     public static boolean apply(Volume v, BuildingParams p, int turns, int ground) {
         if (p.get(Params.RUINATION) == Ruination.INTACT) return false;
         RuinProfile r = RuinProfile.of(p, ground);
-        RuinGrid g = new RuinGrid(v, turns, r.ground);
+        RuinGrid g = new RuinGrid(v, turns, r.ground, r.feet, r.edges);
         Scars scars = new Scars(g, r, p.seed());
         scars.walls();
+        if (r.fall != null) r.fall.carve(scars);
+        if (r.keepRoute) Route.keep(g);
         scars.spans();
         Breaches.open(g, r, scars, p.seed());
         contents(g, r, scars, p.seed());
@@ -54,6 +56,7 @@ public final class Ruin {
         for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
             byte k = g.now(x, y, z);
             if (k == RuinGrid.AIR || k == RuinGrid.STONE || k == RuinGrid.WATER) continue;
+            if (g.kept[g.at(x, y, z)]) continue;
             double near = 0.35 * scars.scar[z * g.sx + x];
             double luck = 0.5 + 0.5 * Scars.spread(Hash.noise3(seed, "ruin-things", x, y, z, 4));
             if (k == RuinGrid.GLASS) {
@@ -99,7 +102,7 @@ public final class Ruin {
             byte[] was = g.is.clone();
             for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
                 int i = g.at(x, y, z), held = 0, before = 0;
-                if (!RuinGrid.solid(g.was[i])) continue;
+                if (!RuinGrid.solid(g.was[i]) || g.kept[i]) continue;
                 for (int[] s : RuinGrid.SIDES) {
                     int nx = x + s[0], ny = y + s[1], nz = z + s[2];
                     if (!g.in(nx, ny, nz)) continue;

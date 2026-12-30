@@ -4,6 +4,8 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.Ruination;
 
+import java.util.function.IntBinaryOperator;
+
 /**
  * How one kind of building comes down at one state of decay. The passes are the same for every building; what differs is
  * how much each takes. Shares are 0 to 1, sizes are blocks. Start from {@link #base} and change what the building needs.
@@ -32,8 +34,26 @@ public final class RuinProfile {
     /** Share of the open floor under a fall that has rubble on it, and the most it is heaped (half blocks). */
     public double rubble;
     public int rubbleHeight;
+    /** Whether what was built touching the rest only by its edges (a steep spire, a sweeping cable) may go on holding by them. */
+    public boolean edges;
+    /** Whether the way up to the highest place still standing is left whole when floors and fittings go. */
+    public boolean keepRoute;
+    /** How this building's walls come down, where it is not by {@link Scars}' common bites. */
+    Fall fall;
+    /** For what stands on a slope: the highest level at a place (in the building's own frame) that still counts as footing. */
+    IntBinaryOperator feet;
     /** Share of stone near a break that is cracked, mossy or worn to a slab. */
     public double wear;
+
+    /** A building's own way of coming down, in place of the common bites. */
+    interface Fall {
+        /** Per column: the first level, counted from the volume's bottom, from which everything above falls. May also mark {@link Scars#scar}. */
+        int[] line(Scars s);
+
+        /** Anything else that breaks off, before floors, glass and what lost its hold go. */
+        default void carve(Scars s) {
+        }
+    }
 
     /** The common course of decay, before any building has its say. */
     public static RuinProfile base(Ruination state) {

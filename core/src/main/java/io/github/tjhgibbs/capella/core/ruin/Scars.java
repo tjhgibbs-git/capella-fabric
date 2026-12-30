@@ -34,6 +34,7 @@ final class Scars {
         mass = masses();
         keep = new double[mass.length];
         scar = new double[mass.length];
+        if (r.fall != null) return;
         chooseJoins();
         fields();
     }
@@ -59,7 +60,7 @@ final class Scars {
     }
 
     /** Whether a wall runs up most of this column. */
-    private boolean wall(int x, int z) {
+    boolean wall(int x, int z) {
         int m = mass[z * g.sx + x], n = 0;
         if (m < 0) return false;
         int to = Math.min(g.ground + 6, m);
@@ -163,8 +164,8 @@ final class Scars {
 
     /** Lowers the walls to their line, which runs in steps a mason would know and not in needles. */
     void walls() {
-        int[] line = new int[mass.length];
-        for (int i = 0; i < line.length; i++)
+        int[] line = r.fall != null ? r.fall.line(this) : new int[mass.length];
+        if (r.fall == null) for (int i = 0; i < line.length; i++)
             line[i] = mass[i] < 0 || keep[i] >= 1 ? g.sy : g.ground + (int) Math.round((mass[i] - g.ground + 1) * Math.max(0, keep[i]));
         for (int round = 0; round < 2; round++) line = middling(line);
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++)
@@ -214,7 +215,7 @@ final class Scars {
             double share = r.roofLoss;
             for (int[] s : layers(x, z)) {
                 if (weak[i] < all.get(Math.min(all.size() - 1, (int) ((1 - share) * all.size())))) break;
-                for (int y = s[1]; y <= s[0]; y++) g.clear(x, y, z);
+                for (int y = s[1]; y <= s[0]; y++) if (!g.kept[g.at(x, y, z)]) g.clear(x, y, z);
                 share *= r.punch;
             }
         }
