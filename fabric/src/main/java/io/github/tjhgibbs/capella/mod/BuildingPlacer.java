@@ -1,16 +1,22 @@
 package io.github.tjhgibbs.capella.mod;
 
+import io.github.tjhgibbs.capella.core.ground.Foundations;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -36,21 +42,32 @@ public final class BuildingPlacer {
     static final int UNDO_DEPTH = 5;
     private static final String STRUCTURE_VOID = "minecraft:structure_void";
 
-    private record Edit(BlockPos pos, BlockState state) {
+    /** What a column of foundations costs of the tick's budget before it lays a block: finding the ground. */
+    private static final int FOOTING_COST = 8;
+
+    /** @param entity what the block holds, such as a chest's contents; null for most */
+    private record Edit(BlockPos pos, BlockState state, CompoundTag entity) {
+    }
+
+    /** Columns to carry down to the ground once the building itself stands. */
+    private record Footings(BlockPos base, List<Foundations.Footing> columns) {
+        static final Footings NONE = new Footings(BlockPos.ZERO, List.of());
     }
 
     private static final class Job {
         final ServerLevel level;
         final List<Edit> edits;
+        final Footings footings;
         final List<Edit> previous;
         final UUID owner;
         final Consumer<Integer> onDone;
         final boolean isUndo;
-        int next;
+        int next, nextFooting;
 
-        Job(ServerLevel level, List<Edit> edits, UUID owner, boolean isUndo, Consumer<Integer> onDone) {
+        Job(ServerLevel level, List<Edit> edits, Footings footings, UUID owner, boolean isUndo, Consumer<Integer> onDone) {
             this.level = level;
             this.edits = edits;
+            this.footings = footings;
             this.previous = new ArrayList<>(isUndo ? 0 : edits.size());
             this.owner = owner;
             this.isUndo = isUndo;
@@ -79,9 +96,14 @@ public final class BuildingPlacer {
      * the towers and buttresses, and under eaves and overhangs, is left alone. {@code minecraft:structure_void} is never written. Invalid states are skipped
      * and counted.
      *
+     * <p>With {@code fit}, columns that end in the air over a slope or a hollow get a foundation down
+     * to the ground (see {@link Foundations}). Where that is is read from the level when the time
+     * comes, so it is the ground left by whatever was queued before. The caller decides whether the
+     * type of building suits it.
+     *
      * @return number of block states that could not be parsed (0 normally)
      */
-    public static int enqueue(ServerLevel level, BlockVolume v, BlockPos base, UUID owner, Consumer<Integer> onDone) {
+    public static int enqueue(ServerLevel level, BlockVolume v, BlockPos base, boolean fit, UUID owner, Consumer<Integer> onDone) {
         List<Edit> edits = new ArrayList<>(v.blockCount());
         BlockState[] states = new BlockState[v.palette().size()];
         int invalid = 0;
@@ -117,12 +139,12 @@ public final class BuildingPlacer {
                     BlockState st = id == 0 ? air : states[id];
                     BlockPos p = base.offset(x - v.originX, y - v.originY, z - v.originZ);
                     if (st != null && p.getY() >= minY && p.getY() <= maxY) {
-                        edits.add(new Edit(p, st));
+                        edits.add(new Edit(p, st, null));
                     }
                 }
             }
         }
-        QUEUE.add(new Job(level, edits, owner, false, onDone));
+        QUEUE.add(new Job(level, edits, fit ? new Footings(base.immutable(), Foundations.of(v)) : Footings.NONE, owner, false, onDone));
         return invalid;
     }
 
@@ -135,7 +157,7 @@ public final class BuildingPlacer {
         Job last = h.pop();
         List<Edit> restore = new ArrayList<>(last.previous);
         java.util.Collections.reverse(restore);
-        QUEUE.add(new Job(last.level, restore, owner, true, onDone));
+        QUEUE.add(new Job(last.level, restore, Footings.NONE, owner, true, onDone));
         return true;
     }
 
@@ -149,17 +171,27 @@ public final class BuildingPlacer {
         int budget = BLOCKS_PER_TICK;
         while (budget > 0 && !QUEUE.isEmpty()) {
             Job job = QUEUE.peek();
-            int end = Math.min(job.edits.size(), job.next + budget);
+            // Foundations are worked out as the building's own blocks run out, and join them.
+            while (job.edits.size() < job.next + budget && job.nextFooting < job.footings.columns.size()) {
+                addFoundation(job, job.footings.columns.get(job.nextFooting++));
+                budget -= FOOTING_COST;
+            }
+            int end = Math.min(job.edits.size(), job.next + Math.max(0, budget));
             for (int i = job.next; i < end; i++) {
                 Edit e = job.edits.get(i);
                 if (!job.isUndo) {
-                    job.previous.add(new Edit(e.pos, job.level.getBlockState(e.pos)));
+                    BlockEntity held = job.level.getBlockEntity(e.pos);
+                    job.previous.add(new Edit(e.pos, job.level.getBlockState(e.pos), held == null ? null : held.saveWithFullMetadata(job.level.registryAccess())));
                 }
                 job.level.setBlock(e.pos, e.state, FLAGS);
+                if (e.entity != null) {
+                    BlockEntity held = BlockEntity.loadStatic(e.pos, e.state, e.entity, job.level.registryAccess());
+                    if (held != null) job.level.setBlockEntity(held);
+                }
             }
             budget -= end - job.next;
             job.next = end;
-            if (job.next >= job.edits.size()) {
+            if (job.next >= job.edits.size() && job.nextFooting >= job.footings.columns.size()) {
                 QUEUE.poll();
                 Set<Long> chunks = new LinkedHashSet<>();
                 for (Edit e : job.edits) {
@@ -179,6 +211,23 @@ public final class BuildingPlacer {
                 }
             }
         }
+    }
+
+    private static void addFoundation(Job job, Foundations.Footing f) {
+        BlockState state = McBlocks.parse(f.block());
+        BlockPos foot = job.footings.base.offset(f.x(), f.y(), f.z());
+        BlockPos.MutableBlockPos p = foot.mutable();
+        int depth = Foundations.depth(foot.getY(), y -> bearsWeight(job.level, p.setY(y)));
+        for (int d = depth; state != null && d > 0; d--) job.edits.add(new Edit(foot.below(d), state, null));
+    }
+
+    /** Terrain or anything else as broad as the block it is in, but not trees, plants, snow, water or chests. */
+    private static boolean bearsWeight(ServerLevel level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (s.isAir() || s.canBeReplaced() || s.is(Blocks.SNOW) || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || s.hasBlockEntity()) return false;
+        VoxelShape shape = s.getCollisionShape(level, pos);
+        return !shape.isEmpty() && shape.min(Direction.Axis.X) <= 0 && shape.max(Direction.Axis.X) >= 1
+                && shape.min(Direction.Axis.Z) <= 0 && shape.max(Direction.Axis.Z) >= 1;
     }
 
     /**
