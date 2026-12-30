@@ -45,8 +45,9 @@ final class Wear {
         return out;
     }
 
-    /** The half block of a stone, or null where the game has none. */
+    /** The half block of a stone or a board, or null where the game has none. */
     static String slab(String block) {
+        if (block.endsWith("_planks")) return block.replace("_planks", "_slab");
         return SLABS.get(block);
     }
 
@@ -54,7 +55,7 @@ final class Wear {
         if (r.wear <= 0) return;
         for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
             int i = g.at(x, y, z);
-            if (g.is[i] != RuinGrid.STONE || g.was[i] != RuinGrid.STONE) continue;
+            if (!RuinGrid.solid(g.is[i]) || !RuinGrid.solid(g.was[i])) continue;
             int gone = 0;
             for (int dy = -1; dy <= 2; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
                 if (RuinGrid.solid(g.before(x + dx, y + dy, z + dz)) && !g.stands(x + dx, y + dy, z + dz)) gone++;

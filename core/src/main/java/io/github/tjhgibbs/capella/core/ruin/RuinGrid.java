@@ -23,6 +23,8 @@ final class RuinGrid {
     final int turns, sx, sy, sz;
     /** The first layer that may be touched, counted from the volume's bottom. */
     final int ground;
+    /** {@link RuinProfile#foot}, counted likewise. */
+    final int foot;
     /** What stood in each cell before, and what does now. */
     final byte[] was, is;
     /** Steps sideways or down from a grounded column to each block, as built. */
@@ -38,10 +40,12 @@ final class RuinGrid {
     private final boolean slung;
     /** A post one or two blocks thick stands this high with nothing to steady it. */
     private static final int POST = 4;
-    /** What {@link Route} asks to be left alone by everything but the fall of the walls. */
+    /** What stays while what carries it does: stairs, the floor at either end of them, and the way {@link Route} finds. */
     final boolean[] kept;
+    /** Cells the scars neither see nor touch, because they come down in their own way: a ship's masts and rigging. */
+    final boolean[] apart;
     /** Per column, counted from the volume's bottom: below this it is footing, held by the ground and never touched. */
-    final int[] foot;
+    final int[] feet;
     /** Local x and z of the first column, measured from the door along and across the building. */
     final int atX, atZ;
     /** Volume index of each local cell of one layer. */
@@ -52,7 +56,7 @@ final class RuinGrid {
      * @param edges whether what was built touching the rest by its edges only holds by them, or falls
      * @param slung whether it holds in every direction, or only stands on what is below
      */
-    RuinGrid(Volume v, int turns, int groundY, IntBinaryOperator feet, boolean edges, boolean slung) {
+    RuinGrid(Volume v, int turns, int groundY, int footY, IntBinaryOperator footing, boolean edges, boolean slung) {
         this.slung = slung;
         this.v = v;
         this.turns = Math.floorMod(turns, 4);
@@ -61,6 +65,8 @@ final class RuinGrid {
         sz = across ? v.sizeX : v.sizeZ;
         sy = v.sizeY;
         ground = Math.max(0, groundY - v.minY);
+        foot = Math.max(ground, footY - v.minY);
+        apart = new boolean[v.length()];
         plan = new int[sx * sz];
         for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) {
             int[] w = world(x, z);
@@ -78,9 +84,9 @@ final class RuinGrid {
             case 3 -> v.minX;
             default -> v.minZ;
         };
-        foot = new int[sx * sz];
+        feet = new int[sx * sz];
         for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++)
-            foot[z * sx + x] = feet == null ? ground : Math.max(ground, feet.applyAsInt(x + atX, z + atZ) + 1 - v.minY);
+            feet[z * sx + x] = footing == null ? ground : Math.max(ground, footing.applyAsInt(x + atX, z + atZ) + 1 - v.minY);
         kept = new boolean[v.length()];
         was = new byte[v.length()];
         for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) was[at(x, y, z)] = kind(v.states[raw(x, y, z)]);
@@ -149,8 +155,20 @@ final class RuinGrid {
         return state(i % sx, i / (sx * sz), i % (sx * sz) / sx);
     }
 
+    /** The way a stair, ladder or door faces, in the building's own frame: {dx, dz}. */
+    int[] facing(BlockState s) {
+        String f = String.valueOf(s.prop("facing"));
+        int dx = f.equals("east") ? 1 : f.equals("west") ? -1 : 0, dz = f.equals("south") ? 1 : f.equals("north") ? -1 : 0;
+        for (int i = 0; i < turns; i++) {
+            int was = dx;
+            dx = dz;
+            dz = -was;
+        }
+        return new int[]{dx, dz};
+    }
+
     void clear(int x, int y, int z) {
-        if (y >= foot[z * sx + x]) is[at(x, y, z)] = AIR;
+        if (y >= feet[z * sx + x] && !kept[at(x, y, z)]) is[at(x, y, z)] = AIR;
     }
 
     void put(int x, int y, int z, BlockState s) {
@@ -182,7 +200,7 @@ final class RuinGrid {
         int layer = sx * sz, n = 0, m = 0;
         // Blocks as far out as we have got, and those one step further.
         int[] near = new int[1 << 16], next = new int[1 << 16];
-        for (int i = 0; i < g.length; i++) if (solid(g[i]) && (i < layer || i / layer < foot[i % layer])) {
+        for (int i = 0; i < g.length; i++) if (solid(g[i]) && (i < layer || i / layer < feet[i % layer])) {
             // The untouched base, and the feet of anything that starts higher up on nothing at all.
             d[i] = 0;
             if (n == near.length) near = Arrays.copyOf(near, n * 2);

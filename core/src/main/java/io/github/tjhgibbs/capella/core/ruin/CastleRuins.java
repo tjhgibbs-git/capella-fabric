@@ -27,7 +27,7 @@ final class CastleRuins {
             case BRIDGES -> {
                 BridgeFall fall = new BridgeFall(p, state);
                 r.fall = fall;
-                r.ground = fall.ground();
+                r.ground = r.foot = fall.ground();
                 r.feet = fall::feet;
                 r.keepRoute = false;
                 r.roofLoss = r.breaches = 0;

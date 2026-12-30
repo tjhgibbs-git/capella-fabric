@@ -41,7 +41,11 @@ final class RuinSurvey {
 
     /** Every place reached on foot from outside the west end, as {@link Walker#key}. */
     Set<Long> walk() {
-        return Walker.walk(this::at, -v.originX - 2, ground, -v.originZ - 2, 6_000_000);
+        // The open ground has no end, so a fence stands a few blocks out.
+        int out = 4;
+        Walker.World fenced = (x, y, z) -> x < -v.originX - out || z < -v.originZ - out || x >= v.width - v.originX + out || z >= v.length - v.originZ + out
+                ? "minecraft:stone" : at(x, y, z);
+        return Walker.walk(fenced, -v.originX - 2, ground, -v.originZ - 2, 6_000_000);
     }
 
     /** Places to stand at feet levels {@code from} to {@code to}, within the building's box. */

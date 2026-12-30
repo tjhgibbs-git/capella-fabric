@@ -37,19 +37,22 @@ public final class Ruin {
     public static boolean apply(Volume v, BuildingParams p, int turns, int ground) {
         if (p.get(Params.RUINATION) == Ruination.INTACT) return false;
         RuinProfile r = RuinProfile.of(p, ground);
-        RuinGrid g = new RuinGrid(v, turns, r.ground, r.feet, r.edges || r.composed, r.edges);
+        RuinGrid g = new RuinGrid(v, turns, r.ground, r.foot, r.feet, r.edges || r.composed, r.edges);
+        if (r.special != null) r.special.before(g, r);
         Scars scars = new Scars(g, r, p.seed());
         scars.walls();
         if (r.fall != null) r.fall.carve(scars);
         if (r.keepRoute) Route.keep(g);
         scars.spans();
         Breaches.open(g, r, scars, p.seed());
+        if (r.special != null) r.special.broken(g, r, scars);
         contents(g, r, scars, p.seed());
         Shards.scraps(g, r);
         settle(g, r);
         if (Shards.shafts(g, r)) settle(g, r);
         g.unhung();
         g.commit();
+        if (r.special != null) r.special.fallen(g, r);
         Rubble.lay(g, r, scars, p.seed());
         Wear.apply(g, r, p.seed());
         return true;
@@ -69,7 +72,7 @@ public final class Ruin {
                 boolean upper = "upper".equals(g.state(x, y, z).prop("half")) && g.state(x, y, z).name.endsWith("_door");
                 double door = Hash.hash(seed, "ruin-door", x, upper ? y - 1 : y, z);
                 if ((g.state(x, y, z).name.endsWith("_door") ? door : luck) < r.fittingLoss + near) g.clear(x, y, z);
-            } else if (furniture(g, x, y, z) && luck < r.furnitureLoss + near) g.clear(x, y, z);
+            } else if (y >= g.foot && furniture(g, x, y, z) && luck < r.furnitureLoss + near) g.clear(x, y, z);
         }
     }
 
