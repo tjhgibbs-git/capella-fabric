@@ -64,7 +64,7 @@ After gate 5 the port deliberately diverged from Capella, so `OracleTest` is dis
 - `ground/Foundations` picks the columns that stand on the ground; `BuildingPlacer` finds the land when the job's turn comes.
 - The placement payload is now `capella:build` (adds a label and the Fit switch), so client and server need the same version.
 - `.nbt` palettes use 26.4's `{id, properties}`. Undo restores what block entities held.
-- **Not yet looked at in a client**: every screen change and the ghost. Axiom thumbnail direction is unconfirmed in Axiom.
+- Looked at in the dev client (block-scraper, 854x480 to 1920x1080, scales 2 to 4): the generator, Save, own presets, undo/redo, the ghost, foundations and harbour placement. Not opened yet: a Capella `.bp` in Axiom itself (the same thumbnail flip is confirmed there for Arboreal Antics).
 
 ## Unreleased: harbours (2026-12)
 

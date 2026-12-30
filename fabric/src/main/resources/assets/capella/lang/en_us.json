@@ -101,7 +101,7 @@
   "key.capella.ghost_down": "Placing: Lower",
   "key.capella.ghost_build": "Placing: Build",
   "key.capella.ghost_cancel": "Placing: Cancel",
-  "capella.variety.seed": "Seed only",
+  "capella.variety.seed": "Seed",
   "capella.variety.seed.desc": "Same settings, new seeds. Mostly shows in the stonework, the furnishings and how a ruin fell.",
   "capella.save.folder_label": "Folder",
   "capella.save.folder_hint": "Each format's own folder",
