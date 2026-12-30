@@ -17,7 +17,7 @@ What is **not** ported, by decision (2026-10-30):
   `earthwork.ts`, `kit/descent.ts`, `gradient.ts`, `backfill.ts`, `structure-void.ts`). The oracle's
   `plinth`/`terrain` elements and below-floor blocks that come from those are expected differences;
 - painted fields other than `terrainHeight`, and with it `platform.ts` / `mezzanine.ts` (floor
-  tiers) and `path.ts` (ways). Ruin is the planned follow-up; floor tiers are in the handoff.
+  tiers) and `path.ts` (ways). Ruin was not ported but written anew, see [RUINATION.md](RUINATION.md); floor tiers are in the handoff.
 
 ## Conventions (read before porting a file)
 

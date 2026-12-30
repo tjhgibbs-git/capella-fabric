@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.gametest;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import io.github.tjhgibbs.capella.core.BuildingGenerator;
 import io.github.tjhgibbs.capella.core.GeneratedBuilding;
 import io.github.tjhgibbs.capella.core.params.Presets;
@@ -48,6 +49,70 @@ public class PlacementGameTests {
             }
         }
         h.succeed();
+    }
+
+    /** Every state of decay of every preset: the worn stairs, slabs and walls a ruin leaves must parse in the registry too. */
+    @GameTest(structure = EMPTY_64, maxTicks = 100)
+    public void ruinsEmitValidBlockStates(GameTestHelper h) {
+        for (Presets.Preset preset : Presets.all()) {
+            if (preset.id().equals("colossal")) {
+                continue;
+            }
+            for (Params.Ruination state : Params.Ruination.values()) {
+                if (state == Params.Ruination.INTACT) {
+                    continue;
+                }
+                BlockVolume v = BuildingGenerator.generate(preset.params(1).set(Params.RUINATION, state)).volume();
+                for (String s : v.palette()) {
+                    if (!s.equals(STRUCTURE_VOID) && !McBlocks.isValid(s)) {
+                        h.fail(preset.id() + " " + state + " emits invalid state " + s);
+                        return;
+                    }
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    /** A ruin placed in the world stands as generated, and undo leaves nothing of it. */
+    @GameTest(structure = EMPTY_64, maxTicks = 400)
+    public void ruinIsPlacedAsGeneratedAndUndone(GameTestHelper h) {
+        BlockVolume v = BuildingGenerator.generate(Presets.get("wayside").params(3).set(Params.RUINATION, Params.Ruination.RUINED)).volume();
+        BlockPos base = h.absolutePos(new BlockPos(8, 6, 32));
+        UUID owner = UUID.randomUUID();
+        BuildingPlacer.enqueue(h.getLevel(), v, base, owner, placed -> {
+            String[] wrong = {null};
+            int[] solid = {0};
+            v.forEachBlock((x, y, z, state) -> {
+                if (state.equals(STRUCTURE_VOID)) {
+                    return;
+                }
+                String name = state.contains("[") ? state.substring(0, state.indexOf('[')) : state;
+                BlockState got = h.getLevel().getBlockState(base.offset(x - v.originX, y - v.originY, z - v.originZ));
+                if (!name.endsWith("air")) {
+                    solid[0]++;
+                }
+                if (name.endsWith("air") ? !got.isAir() : !BuiltInRegistries.BLOCK.getKey(got.getBlock()).toString().equals(name)) {
+                    wrong[0] = "expected " + state + " at " + x + "," + y + "," + z + ", got " + got;
+                }
+            });
+            if (wrong[0] != null || solid[0] == 0) {
+                h.fail(wrong[0] == null ? "nothing was placed" : wrong[0]);
+                return;
+            }
+            BuildingPlacer.undo(owner, undone -> {
+                v.forEachBlock((x, y, z, state) -> {
+                    if (!state.equals(STRUCTURE_VOID) && y >= v.originY && !h.getLevel().getBlockState(base.offset(x - v.originX, y - v.originY, z - v.originZ)).isAir()) {
+                        wrong[0] = "undo left a block at " + x + "," + y + "," + z;
+                    }
+                });
+                if (wrong[0] != null) {
+                    h.fail(wrong[0]);
+                    return;
+                }
+                h.succeed();
+            });
+        });
     }
 
     /** The opt-in Frost stone (26.4 calcite and ice palette) on every preset: full states must parse in the registry. */

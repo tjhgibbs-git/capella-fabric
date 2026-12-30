@@ -168,7 +168,7 @@ final class RuinGrid {
     }
 
     void clear(int x, int y, int z) {
-        if (y >= feet[z * sx + x] && !kept[at(x, y, z)]) is[at(x, y, z)] = AIR;
+        if (in(x, y, z) && y >= feet[z * sx + x] && !kept[at(x, y, z)]) is[at(x, y, z)] = AIR;
     }
 
     void put(int x, int y, int z, BlockState s) {

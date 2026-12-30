@@ -17,8 +17,8 @@ faithful Java port of the cathedral path of Capella (`tjhgibbs-git/mc-gothic-gen
 
 - Single church/cathedral only. No crypt (neither the structure nor the cathedral's undercroft),
   no castle, citadel, street, site or multi-structure scenes.
-- **Pristine only.** Rubble was bad and greenery was bloat: neither is ported. **Ruin is the one
-  planned follow-up** (support graph + collapse cascade, as a document-level "Ruin" slider).
+- **Pristine only.** Rubble was bad and greenery was bloat: neither is ported. **Ruin**
+  has since been added as a setting of every building, see [RUINATION.md](RUINATION.md).
 - **No terrain** in the generator: the building floats, as Sylvan's trees do. Compose mode (below) reverses this and the
   single-building rule, in a mode of its own.
 - **Floor tiers are wanted later**: an option for a nave floor that is not one flat plate
@@ -135,9 +135,6 @@ nothing handed to the player that the map maker did not choose.
 
 ## Follow-ups the user has asked for (not started)
 
-- **Ruin**: the support graph and collapse cascade, as one document-level "Ruin" slider. Capella's
-  `support.ts`, `collapse.ts` and `ruination` are the sources. The Java `Rasterizer` already takes
-  a `RuinMask` and a weathering field, so the raster half exists.
 - **Floor tiers**: a nave floor that is not one flat plate. Capella drives this from a painted
   `platform` field (`cathedral/platform.ts`, `mezzanine.ts`); the port would drive it from a param.
   The shell's floors are `Parts.floorSlab` today, exactly where the TS called `levelledSlab`.

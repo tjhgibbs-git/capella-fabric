@@ -64,7 +64,7 @@ class RuinedPieceTest {
     }
 
     @Test
-    void linksToRuinsLeaveNothingInTheAir() {
+    void linksLeaveNoPartOfARuinInTheAir() {
         List<String> wrong = links(true);
         assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
@@ -88,7 +88,6 @@ class RuinedPieceTest {
                 k.a = Link.End.socket(a.id, s[0].id());
                 k.b = Link.End.socket(b.id, s[1].id());
                 p.add(k);
-                int asBuilt = 0;
                 for (Ruination state : new Ruination[]{Ruination.INTACT, Ruination.WEATHERED, Ruination.BREACHED, Ruination.RUINED, Ruination.REMNANTS}) {
                     for (Piece q : new Piece[]{a, b}) {
                         Piece ruined = q.copy();
@@ -111,10 +110,13 @@ class RuinedPieceTest {
                     if (!hanging) continue;
                     Project apart = p.copy();
                     apart.links.clear();
-                    int adrift = adrift(r), own = adrift(new Composer().compose(apart, Ground.of((x, z) -> LAND)));
-                    // Links have blocks of their own that touch only by an edge; a ruin must not add to them.
-                    if (state == Ruination.INTACT) asBuilt = adrift - own;
-                    else if (adrift - own > asBuilt) wrong.add(what + ": " + adrift + " blocks in the air, " + own + " without the link, " + asBuilt + " more with it when whole");
+                    // Some links have ties and lantern beams of their own that touch nothing, between whole buildings too. What
+                    // counts here is that no block of a building is left hanging where a link has cut its way in.
+                    Composer.Result alone = new Composer().compose(apart, Ground.of((x, z) -> LAND));
+                    Set<Long> before = adrift(alone), stood = cells(alone);
+                    int fallen = 0;
+                    for (long cell : adrift(r)) if (!before.contains(cell) && stood.contains(cell)) fallen++;
+                    if (fallen > 0) wrong.add(what + ": " + fallen + " blocks of a building in the air");
                 }
             }
         }
@@ -122,23 +124,28 @@ class RuinedPieceTest {
         return wrong;
     }
 
+    private static Set<Long> cells(Composer.Result r) {
+        Set<Long> all = new HashSet<>();
+        r.cells().forEach((x, y, z, id) -> {
+            if (!StateIds.isAir(StateIds.name(id)) && !StateIds.name(id).contains(":light")) all.add(Ground.cell(x, y, z));
+        });
+        return all;
+    }
+
     /** Blocks with no chain of others down to the land. */
-    private static int adrift(Composer.Result r) {
-        Set<Long> all = new HashSet<>(), held = new HashSet<>();
+    private static Set<Long> adrift(Composer.Result r) {
+        Set<Long> loose = cells(r);
         ArrayDeque<int[]> q = new ArrayDeque<>();
         r.cells().forEach((x, y, z, id) -> {
-            if (StateIds.isAir(StateIds.name(id)) || StateIds.name(id).contains(":light")) return;
-            all.add(Ground.cell(x, y, z));
-            if (y <= LAND + 1 && held.add(Ground.cell(x, y, z))) q.add(new int[]{x, y, z});
+            if (y <= LAND + 1 && loose.remove(Ground.cell(x, y, z))) q.add(new int[]{x, y, z});
         });
         while (!q.isEmpty()) {
             int[] c = q.poll();
             for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
                 int[] n = {c[0] + d[0], c[1] + d[1], c[2] + d[2]};
-                long k = Ground.cell(n[0], n[1], n[2]);
-                if (all.contains(k) && held.add(k)) q.add(n);
+                if (loose.remove(Ground.cell(n[0], n[1], n[2]))) q.add(n);
             }
         }
-        return all.size() - held.size();
+        return loose;
     }
 }
