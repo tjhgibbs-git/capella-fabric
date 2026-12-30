@@ -40,6 +40,7 @@ final class ShipRooms {
         for (int y : s.decks) lanes(y, 0, s.l - 1);
         for (int i = 1; i <= s.aft.length; i++) lanes(s.weather + i * s.storey, castles.stern(Math.min(i, s.aft.length - 1)), s.aft[i - 1]);
         for (int i = 1; i <= s.fore.length; i++) lanes(s.weather + i * s.storey, s.fore[i - 1], castles.stem());
+        rooms();
         if (s.furnish) {
             for (int i = 0; i + 1 < s.decks.length; i++) {
                 int y = s.decks[i], high = s.decks[i + 1] - 1 - y;
@@ -53,6 +54,23 @@ final class ShipRooms {
         }
         if (s.furnish) nooks();
         lights();
+    }
+
+    /** Both ends of every room are to be got to, as well as every stair. */
+    private void rooms() {
+        for (int i = 0; i + 1 < s.decks.length; i++) ends(s.decks[i], 0, s.l);
+        ends(s.weather, s.aft[0] + 1, s.fore.length > 0 ? s.fore[0] - 1 : s.l - 3);
+        for (int i = 0; i < s.aft.length; i++) ends(s.weather + i * s.storey, castles.stern(i) + 1, s.aft[i] - 1);
+        for (int i = 0; i < s.fore.length; i++) ends(s.weather + i * s.storey, s.fore[i] + 1, castles.stem());
+        for (int y : s.decks) s.joinGoals(y);
+        for (int i = 1; i < Math.max(s.aft.length, s.fore.length); i++) s.joinGoals(s.weather + i * s.storey);
+    }
+
+    private void ends(int y, int x0, int x1) {
+        for (int dir = 1; dir >= -1; dir -= 2) end:for (int x = dir > 0 ? x0 : x1; x >= x0 && x <= x1; x += dir) for (int z = 0; z < 4; z++) if (s.pass(x, y, z)) {
+            s.goals.add(new int[]{x, y, z});
+            break end;
+        }
     }
 
     private void lanes(int y, int x0, int x1) {
@@ -70,7 +88,9 @@ final class ShipRooms {
         int y = s.decks[deck], top = s.decks[deck + 1] - 1;
         for (int off = 0; off < 7; off++) for (int sign = -1; sign <= 1; sign += 2) {
             int x = want + sign * off;
-            boolean ok = true;
+            boolean ok = false;
+            // One must be able to walk through: near the ends the bilge rises across the lanes.
+            for (int z = -lane1; z <= lane1; z++) if (Math.abs(z) >= lane0) ok |= s.pass(x - 1, y, z) && s.pass(x, y, z) && s.pass(x + 1, y, z);
             for (int z = -s.b; z <= s.b && ok; z++) for (int q = -1; q <= 1; q++) if (s.kept(x + q, y, z) || s.within(x, y, z) && !m.air(x, y, z) && Math.abs(z) < s.lines.half(x, y) - 2) ok = false;
             if (!ok) continue;
             for (int z = -s.b; z <= s.b; z++) for (int q = y; q < top; q++) {
@@ -129,7 +149,8 @@ final class ShipRooms {
         for (int side = -1; side <= 1; side += 2) for (int x = 4; x < s.l - 6; x += 4) for (int z = lane1 + 1; z < s.b; z += 2) {
             boolean room = true;
             for (int i = 0; i <= 3; i++) room &= i == 3 && m.is(x + i, y, side * z, t.trimFence()) || s.free(x + i, y, side * z);
-            if (!room || s.hash("sling", x, side, z) < 0.12) continue;
+            // Every third bay is left as a way through to the side.
+            if (!room || x / 4 % 3 == 0 || s.hash("sling", x, side, z) < 0.12) continue;
             for (int i = 0; i <= 3; i += 3) for (int q = y; q < y + high; q++) m.setIfAir(x + i, q, side * z, t.trimFence());
             String cloth = s.hash("cloth", x, side, z) < 0.6 ? "minecraft:white_wool_slab" : "minecraft:light_gray_wool_slab";
             for (int i = 1; i <= 2; i++) m.slab(x + i, y + 1, side * z, cloth, false);
@@ -153,9 +174,13 @@ final class ShipRooms {
 
     /** Corners that crates and bulkheads have shut off are stowed full, so that no deck hides an empty cell. */
     private void nooks() {
-        Set<Integer> levels = new TreeSet<>();
+        Set<Integer> levels = new TreeSet<>(), floors = new HashSet<>();
+        for (int y : s.decks) floors.add(y);
         for (int i = 0; i + 1 < s.decks.length; i++) levels.add(s.decks[i]);
+        // The ledges where the planking turns up to the side, and over the counter.
+        for (int y = s.decks[0]; y < s.weather - 1; y++) levels.add(y);
         for (int i = 0; i < Math.max(s.aft.length, s.fore.length); i++) levels.add(s.weather + i * s.storey);
+        Set<Long> open = new HashSet<>();
         for (int y : levels) {
             List<Set<Long>> parts = new ArrayList<>();
             Set<Long> done = new HashSet<>();
@@ -166,15 +191,21 @@ final class ShipRooms {
                 parts.add(part);
             }
             for (Set<Long> part : parts) {
-                if (part.size() > 12) continue;
+                boolean shelf = y < s.weather && !floors.contains(y);
+                if (!shelf && part.size() > (y < s.weather ? 20 : 12)) {
+                    open.addAll(part);
+                    continue;
+                }
                 List<int[]> cells = new ArrayList<>();
-                boolean bare = true;
+                boolean bare = true, step = false;
                 for (long k : part) {
                     int x = (int) (k >> 40) - 512, z = (int) (k & 0xfffff) - 512;
                     bare &= m.air(x, y, z) && m.air(x, y + 1, z) && !s.head.contains(Ship.key(x, y, z)) && (y < s.weather || s.full(x, y + s.storey - 1, z));
+                    if (shelf) for (int i = -1; i <= 1; i += 2) step |= open.contains(Ship.key(x + i, y - 1, z)) && m.air(x + i, y + 1, z) || open.contains(Ship.key(x, y - 1, z + i)) && m.air(x, y + 1, z + i);
                     cells.add(new int[]{x, z});
                 }
-                if (bare) for (int[] c : cells) goods(c[0], y, c[1], 0.2 + 0.5 * s.hash("nook", c[0] / 3, y, c[1] / 3), 0);
+                if (step) open.addAll(part);
+                else if (bare && part.size() <= 40) for (int[] c : cells) goods(c[0], y, c[1], 0.2 + 0.5 * s.hash("nook", c[0] / 3, y, c[1] / 3), 0);
             }
         }
     }
@@ -264,9 +295,11 @@ final class ShipRooms {
             } else if (n == 3) m.set(x, y, z, sd > 0 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -sd));
         }
         int desk = x0 + 2;
-        boolean past = m.air(desk, y, 2) && s.full(desk, y - 1, 2) || m.air(desk, y, -2) && s.full(desk, y - 1, -2);
-        if (s.b >= 6 && past && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
-            for (int z = -1; z <= 1; z++) {
+        if (s.b >= 6 && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
+            // Across the cabin if there is a way round behind it, else to one side.
+            boolean past = false;
+            for (int z = -2; z <= 2; z += 4) past |= s.pass(desk - 1, y, z) && s.pass(desk, y, z) && s.pass(desk + 1, y, z);
+            for (int z = past ? -1 : 0; z <= 1; z++) {
                 m.slab(desk, y, z, t.frameSlab(), true);
                 s.keep(desk, y, z);
             }
@@ -330,7 +363,7 @@ final class ShipRooms {
     private void seats(int y, int x0, int x1) {
         for (int side = -1; side <= 1; side += 2) for (int x = x0; x <= x1; x++) {
             int z = wall(x, y, side), n = Math.floorMod(x - x0, 7);
-            if (z == 0 || n == 0 || n > 4 || !m.air(x, y + 2, z)) continue;
+            if (Math.abs(z) < 3 || n == 0 || n > 4 || !m.air(x, y + 2, z)) continue;
             if (n < 4) m.stairs(x, y, z, t.trimStairs(), Mason.dir(0, side), false);
             else m.set(x, y, z, s.hash("locker", x, y, side) < 0.5 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -side));
         }
@@ -440,6 +473,7 @@ final class ShipRooms {
         }
         for (int y : new int[]{lo, hi}) {
             for (int k = 0; k < 2; k++) m.set(x, y + k, z + 1, t.door(), "facing", "north", "half", k == 0 ? "lower" : "upper", "hinge", "left", "open", "false");
+            s.goals.add(new int[]{x, y, z + 2});
             for (int k = 2; k <= 3; k++) s.keep(x, y, z + k);
             // From the door to the lane.
             for (int q = z + 2; q < 0; q++) s.keep(x, y, q);

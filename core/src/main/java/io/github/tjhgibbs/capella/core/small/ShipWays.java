@@ -23,6 +23,8 @@ final class ShipWays {
             for (int y : s.decks) s.keep(x, y, z);
         }
         if (s.p.get(Params.MOORING) != Params.Mooring.NONE) gangplank(s.p.get(Params.MOORING) == Params.Mooring.PORT ? -1 : 1);
+        // No sail hangs in the way of the castle stairs.
+        for (int[] c : s.climbs) unfurl(c[0], c[1], c[2]);
         hatches();
         for (int i = s.decks.length - 2; i >= 0; i--) {
             int lo = s.decks[i], hi = s.decks[i + 1], turn = i % 2 == 0 ? 1 : -1;
@@ -99,7 +101,7 @@ final class ShipWays {
                 int z = side * (z0 - k);
                 s.keep(at, lo, z);
                 s.keep(at, hi, z);
-                for (int q = 0; q < hi - lo; q++) s.head.add(Ship.key(at, lo + q, z));
+                for (int q = i + 1; q < hi - lo; q++) s.head.add(Ship.key(at, lo + q, z));
                 if (open) m.clear(at, hi - 1, z);
                 if (beam(at, hi - 2, z, hi)) m.clear(at, hi - 2, z);
                 if (i >= 0 && i < n) m.stairs(at, lo + i, z, t.deckStairs(), up > 0 ? "east" : "west", false);
@@ -115,6 +117,8 @@ final class ShipWays {
             s.keep(x - up * i, lo, side * z);
             s.keep(x + up * (n + i - 1), hi, side * z);
         }
+        s.goals.add(new int[]{x - up, lo, side * z0});
+        s.goals.add(new int[]{x + up * n, hi, side * z0});
         for (int k = 0; k < wide; k++) for (int i : new int[]{-2, n + 1}) s.keep(x + up * i, i < 0 ? lo : hi, side * (z0 - k));
         int end = Math.max(-1, n - 4) - 1;
         if (rails) for (int k = -1; k <= wide; k++) {
@@ -137,9 +141,11 @@ final class ShipWays {
                 m.set(x + 1, y, 0, "minecraft:ladder", "facing", "east");
             }
             m.set(x + 1, hi - 1, 0, "minecraft:ladder", "facing", "east");
-            for (int i = -1; i <= 2; i++) {
-                s.keep(x + i, lo, 0);
-                s.keep(x + i, hi, 0);
+            s.goals.add(new int[]{x + 2, lo, 0});
+            s.goals.add(new int[]{x + 2, hi, 0});
+            for (int i = -1; i <= 2; i++) for (int z = -1; z <= 1; z++) {
+                s.keep(x + i, lo, z);
+                s.keep(x + i, hi, z);
             }
             return;
         }
@@ -233,8 +239,8 @@ final class ShipWays {
             break;
         }
         int x0 = dir > 0 ? s.port + s.portWide : s.port - 1, z0 = 0;
-        for (int x = Math.min(s.port, x0); x <= Math.max(s.port + s.portWide, x0 + n + 3); x++) z0 = Math.max(z0, s.side(x));
-        for (int x = Math.min(s.port, x0 + dir * (n + 1)); x < s.port; x++) z0 = Math.max(z0, s.side(x));
+        for (int x = Math.min(s.port, x0); x <= Math.max(s.port + s.portWide, x0 + n + 3); x++) z0 = Math.max(z0, bulge(x));
+        for (int x = Math.min(s.port, x0 + dir * (n + 1)); x < s.port; x++) z0 = Math.max(z0, bulge(x));
         for (int x = s.port; x < s.port + s.portWide; x++) for (int z = s.side(x) + 1; z <= z0 + 2; z++) tread(x, y - 1, side * z);
         for (int i = 0; i < n; i++) for (int k = 1; k <= 2; k++) {
             int x = x0 + dir * i, at = drop > 0 ? y - 1 - i : y + i;
@@ -250,6 +256,13 @@ final class ShipWays {
         // Handrails round the upper landing, clear of the way.
         for (int x = s.port; x < s.port + s.portWide; x++) m.set(x, y - 1, side * (z0 + 3), t.framePlanks());
         for (int x = s.port; x < s.port + s.portWide; x++) m.set(x, y, side * (z0 + 3), t.trimFence());
+    }
+
+    /** Half the breadth of the hull at its broadest over x, which is a little below the deck. */
+    private int bulge(int x) {
+        int w = s.side(x);
+        for (int y = 0; y < s.weather; y++) w = Math.max(w, s.lines.half(x, y));
+        return w;
     }
 
     private void tread(int x, int y, int z) {
@@ -271,7 +284,7 @@ final class ShipWays {
             int x = (dir > 0 ? s.port + s.portWide : s.port - 1) + dir * i;
             if (x < 1 || x >= s.l) return false;
             for (int k = 1; k <= 4; k++) for (int c = 0; c < 4; c++) {
-                if (!m.air(x, (drop > 0 ? y - i : y + Math.min(i, -drop)) + c, side * (s.side(x) + k))) return false;
+                if (!m.air(x, (drop > 0 ? y - i : y + Math.min(i, -drop)) + c, side * (bulge(x) + k))) return false;
             }
         }
         return true;

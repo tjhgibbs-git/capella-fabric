@@ -57,7 +57,9 @@ final class ShipSurvey {
     /** A bare piece of deck to stand on. */
     private boolean floor(int x, int y, int z) {
         BlockState b = m.get(x, y - 1, z);
-        return b != null && b.name.endsWith("_planks") && !Double.isNaN(Walker.stand(w, x, y, z));
+        // Not the planks of the ship's side.
+        if (y > 0 && Math.abs(z) >= s.side(x)) return false;
+        return b != null && b.name.endsWith("_planks") && !w.at(x, y, z).contains("_slab") && !Double.isNaN(Walker.stand(w, x, y, z));
     }
 
     /** Every room by itself: each hold, the waist, each cabin and each open castle deck. */
@@ -87,6 +89,11 @@ final class ShipSurvey {
         if (all == 0 || got < all * 0.8) out.add(name + ": " + got + " of " + all);
     }
 
+    private boolean bare(int x, int y, int z) {
+        String c = w.at(x, y, z);
+        return c.isEmpty() || c.endsWith("air");
+    }
+
     /** Everywhere a jump will take one besides: over crates, up the turn of the bilge. */
     private Set<Long> jump() {
         Set<Long> all = new HashSet<>(seen);
@@ -95,11 +102,11 @@ final class ShipSurvey {
         while (!q.isEmpty()) {
             int[] c = q.poll();
             double from = Walker.stand(w, c[0], c[1], c[2]);
-            boolean room = Double.isNaN(from) || w.at(c[0], c[1] + 2, c[2]).isEmpty();
+            boolean room = Double.isNaN(from) || bare(c[0], c[1] + 2, c[2]);
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int dy = 1; dy >= -2; dy--) {
                 int x = c[0] + d[0], y = c[1] + dy, z = c[2] + d[1];
                 double to = Walker.stand(w, x, y, z);
-                if (Double.isNaN(to) || to - from > 1.2 || to > from && !room || to < from && !w.at(x, c[1] + 1, z).isEmpty()) continue;
+                if (Double.isNaN(to) || to - from > 1.2 || to > from && !room || to < from && !bare(x, c[1] + 1, z)) continue;
                 if (all.add(Walker.key(x, y, z))) q.add(new int[]{x, y, z});
                 break;
             }
@@ -123,6 +130,8 @@ final class ShipSurvey {
                     if (floor(a, y, b) && !jumped.contains(Walker.key(a, y, b)) && done.add(Walker.key(a, y, b))) q.add(new int[]{a, b});
                 }
             }
+            // One may look into the boat on its chocks, but not stand in it.
+            if (y == s.weather + 1 && x > s.port) continue;
             if (n >= 4) out.add("pocket of " + n + " at " + x + " " + y + " " + z);
         }
     }

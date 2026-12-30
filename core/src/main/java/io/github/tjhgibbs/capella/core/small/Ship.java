@@ -42,6 +42,10 @@ final class Ship {
     final boolean furnish;
     /** Where the gangplank comes down, if there is one: a cell of its foot. */
     int footX, footZ;
+    /** Landings and doorsteps: from each of them every other on its level has to be in reach. */
+    final List<int[]> goals = new ArrayList<>();
+    /** Where one stands on the open stairs of the castles. */
+    final List<int[]> climbs = new ArrayList<>();
     /** Cells over a stair or its foot that nothing may be hung in. */
     final Set<Long> head = new HashSet<>();
     private final Set<Long> kept = new HashSet<>();
@@ -221,6 +225,36 @@ final class Ship {
             }
         }
         return got;
+    }
+
+    /** Keeps a way clear, before anything is put down, between all the goals on one level. */
+    void joinGoals(int y) {
+        int[] from = null;
+        for (int[] g : goals) {
+            if (g[1] != y || !pass(g[0], y, g[2])) continue;
+            if (from == null) {
+                from = g;
+                continue;
+            }
+            java.util.Map<Long, int[]> back = new java.util.HashMap<>();
+            ArrayDeque<int[]> q = new ArrayDeque<>();
+            q.add(from);
+            back.put(key(from[0], y, from[2]), from);
+            while (!q.isEmpty()) {
+                int[] c = q.poll();
+                if (c[0] == g[0] && c[2] == g[2]) {
+                    for (; c != from; c = back.get(key(c[0], y, c[2]))) keep(c[0], y, c[2]);
+                    break;
+                }
+                // Along the ship first, so that the way runs down a lane.
+                for (int[] n : new int[][]{{c[0] + 1, y, c[2]}, {c[0] - 1, y, c[2]}, {c[0], y, c[2] + 1}, {c[0], y, c[2] - 1}}) {
+                    if (!back.containsKey(key(n[0], y, n[2])) && pass(n[0], y, n[2])) {
+                        back.put(key(n[0], y, n[2]), c);
+                        q.add(n);
+                    }
+                }
+            }
+        }
     }
 
     static long key(int x, int y, int z) {
