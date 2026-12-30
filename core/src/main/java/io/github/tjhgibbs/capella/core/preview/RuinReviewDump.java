@@ -34,7 +34,9 @@ public final class RuinReviewDump {
             BuildingParams p = name.contains("=") ? BuildingParams.decode(name) : Presets.get(name).params(seed);
             List<BlockVolume> states = new ArrayList<>();
             for (Params.Ruination r : Params.Ruination.values()) states.add(BuildingGenerator.generate(p.copy().set(Params.RUINATION, r)).volume());
-            List<String> views = new ArrayList<>(), standard = ChurchReviewDump.standard(states.get(0));
+            List<String> views = new ArrayList<>(), standard = new ArrayList<>(ChurchReviewDump.standard(states.get(0)));
+            standard.add(whole(states.get(0), 1, 1));
+            standard.add(whole(states.get(0), -1, -1));
             for (int i = 4; i < args.length; i++) {
                 String want = args[i];
                 views.add(standard.stream().filter(s -> s.startsWith(want + ":")).findFirst().orElse(want));
@@ -55,5 +57,11 @@ public final class RuinReviewDump {
             ImageIO.write(sheet, "png", file.toFile());
             System.out.println(file);
         }
+    }
+
+    /** From far enough off to see the top of a spire: {@code whole} from the south-west, {@code back} from the north-east. */
+    private static String whole(BlockVolume v, int west, int south) {
+        double cx = v.width / 2.0 - v.originX, cz = v.length / 2.0 - v.originZ, h = v.height - v.originY, r = Math.max(h * 1.25, Math.hypot(v.width, v.length)) * 1.25;
+        return (west > 0 ? "whole:" : "back:") + (cx - west * r * 0.7) + "," + h * 0.75 + "," + (cz + south * r * 0.75) + ">" + cx + "," + h * 0.45 + "," + cz + "/52";
     }
 }

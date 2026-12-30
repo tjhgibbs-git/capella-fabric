@@ -7,7 +7,8 @@ import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.Ruination;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
-import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.BitSet;
 
 /**
  * Brings a finished building down by as much as {@link Params#RUINATION} asks. It works on the placed blocks, so every
@@ -17,7 +18,7 @@ import java.util.ArrayDeque;
  *   <li>{@link Scars}: walls lose their tops in bites from the joins; roofs, vaults and floors open in the middle of their spans.</li>
  *   <li>{@link Breaches}: ways in through the outer wall.</li>
  *   <li>Glass, lamps and furniture go, first of all near the scars.</li>
- *   <li>{@link #settle}: whatever has lost its support falls, and stray crumbs with it. Nothing is left floating.</li>
+ *   <li>{@link #settle}: whatever has lost its support falls, and stray crumbs with it ({@link Shards}). Nothing is left floating.</li>
  *   <li>{@link Rubble}: a little of what fell lies on the floor, low enough to walk over. The rest is gone.</li>
  *   <li>{@link Wear}: the broken edges are cracked and worn.</li>
  * </ol>
@@ -36,7 +37,7 @@ public final class Ruin {
     public static boolean apply(Volume v, BuildingParams p, int turns, int ground) {
         if (p.get(Params.RUINATION) == Ruination.INTACT) return false;
         RuinProfile r = RuinProfile.of(p, ground);
-        RuinGrid g = new RuinGrid(v, turns, r.ground, r.feet, r.edges);
+        RuinGrid g = new RuinGrid(v, turns, r.ground, r.feet, r.edges || r.composed, r.edges);
         Scars scars = new Scars(g, r, p.seed());
         scars.walls();
         if (r.fall != null) r.fall.carve(scars);
@@ -44,7 +45,10 @@ public final class Ruin {
         scars.spans();
         Breaches.open(g, r, scars, p.seed());
         contents(g, r, scars, p.seed());
+        Shards.scraps(g, r);
         settle(g, r);
+        if (Shards.shafts(g, r)) settle(g, r);
+        g.unhung();
         g.commit();
         Rubble.lay(g, r, scars, p.seed());
         Wear.apply(g, r, p.seed());
@@ -74,6 +78,8 @@ public final class Ruin {
         int top = y, low = y;
         while (g.before(x, top + 1, z) == RuinGrid.TIMBER) top++;
         while (low > 0 && g.before(x, low - 1, z) == RuinGrid.TIMBER) low--;
+        // The first steps of a stair look the same, but lead on up.
+        for (int d = 0; d < 4; d++) if (g.before(x + RuinGrid.SIDES[d][0], top + 1, z + RuinGrid.SIDES[d][2]) == RuinGrid.TIMBER) return false;
         return top - low < 2 && low > 0 && g.before(x, low - 1, z) == RuinGrid.STONE && g.hang[g.at(x, low, z)] == 0
                 && !RuinGrid.blocks(g.before(x, top + 1, z)) && !RuinGrid.blocks(g.before(x, top + 2, z));
     }
@@ -81,19 +87,27 @@ public final class Ruin {
     /** Drops what nothing holds, until nothing more falls. */
     static void settle(RuinGrid g, RuinProfile r) {
         crumbs(g);
-        while (true) {
-            // Mostly one look is enough: what leaned on a fallen block hangs further still, and falls with it. But what was built on
-            // bare posts has no measure of its own for those, and is only found adrift once its neighbour has gone: so look again.
-            int fell = 0;
+        // Mostly one look is enough: what leaned on a fallen block hangs further still, and falls with it. But what was built on
+        // bare posts has no measure of its own for those, and is only found adrift once its neighbour has gone: so look again.
+        int from = g.ground * g.sx * g.sz, fell = 1, n = 0;
+        while (fell > 0) {
+            fell = 0;
             short[] now = g.hang(g.is, false), braced = g.hang(g.is, true);
-            for (int i = g.ground * g.sx * g.sz; i < now.length; i++)
+            for (int i = from; i < now.length; i++)
                 if (RuinGrid.solid(g.is[i]) && (now[i] == RuinGrid.FAR || now[i] > g.hang[i] + r.slack
                         || g.braced[i] != RuinGrid.FAR && braced[i] > g.braced[i] + r.slack)) {
                     g.is[i] = RuinGrid.AIR;
                     fell++;
                 }
-            if (fell + loose(g) + adrift(g) == 0) return;
         }
+        // Panes and fittings carry nothing, so they go last.
+        int[] light = new int[1024];
+        for (int i = from; i < g.is.length; i++) if (g.is[i] == RuinGrid.GLASS || g.is[i] == RuinGrid.FITTING) {
+            if (n == light.length) light = Arrays.copyOf(light, n * 2);
+            light[n++] = i;
+        }
+        light = Arrays.copyOf(light, n);
+        while (loose(g, light) + adrift(g, light) > 0) ;
     }
 
     /** Single blocks left sticking out of a break, which read as noise, and pinholes in what is left. */
@@ -117,13 +131,14 @@ public final class Ruin {
     }
 
     /** Glass and fittings that have lost what they were fixed to. */
-    private static int loose(RuinGrid g) {
+    private static int loose(RuinGrid g, int[] light) {
         int n = 0;
-        for (int y = g.ground; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
-            byte k = g.now(x, y, z);
-            if (k != RuinGrid.GLASS && k != RuinGrid.FITTING) continue;
+        for (int i : light) {
+            byte k = g.is[i];
+            if (k == RuinGrid.AIR) continue;
+            int x = i % g.sx, z = i / g.sx % g.sz, y = i / (g.sx * g.sz);
             if (k == RuinGrid.GLASS ? !framed(g, x, y, z) : !fixed(g, x, y, z)) {
-                g.clear(x, y, z);
+                g.is[i] = RuinGrid.AIR;
                 n++;
             }
         }
@@ -131,26 +146,37 @@ public final class Ruin {
     }
 
     /** Panes and fittings that hold on to nothing but each other. */
-    private static int adrift(RuinGrid g) {
-        boolean[] held = new boolean[g.is.length];
-        ArrayDeque<int[]> q = new ArrayDeque<>();
-        for (int y = 0; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) if (g.stands(x, y, z)) q.add(new int[]{x, y, z});
-        while (!q.isEmpty()) {
-            int[] c = q.poll();
+    private static int adrift(RuinGrid g, int[] light) {
+        BitSet held = new BitSet(g.is.length);
+        int[] q = new int[light.length];
+        int tail = 0;
+        for (int i : light) if (g.is[i] != RuinGrid.AIR && touches(g, i)) {
+            held.set(i);
+            q[tail++] = i;
+        }
+        for (int head = 0; head < tail; head++) {
+            int i = q[head], x = i % g.sx, z = i / g.sx % g.sz, y = i / (g.sx * g.sz);
             for (int[] s : RuinGrid.SIDES) {
-                int x = c[0] + s[0], y = c[1] + s[1], z = c[2] + s[2];
-                byte k = g.now(x, y, z);
-                if (k != RuinGrid.GLASS && k != RuinGrid.FITTING || held[g.at(x, y, z)]) continue;
-                held[g.at(x, y, z)] = true;
-                q.add(new int[]{x, y, z});
+                byte k = g.now(x + s[0], y + s[1], z + s[2]);
+                if (k != RuinGrid.GLASS && k != RuinGrid.FITTING) continue;
+                int o = g.at(x + s[0], y + s[1], z + s[2]);
+                if (o < g.ground * g.sx * g.sz || held.get(o)) continue;
+                held.set(o);
+                q[tail++] = o;
             }
         }
         int n = 0;
-        for (int i = g.ground * g.sx * g.sz; i < held.length; i++) if (!held[i] && (g.is[i] == RuinGrid.GLASS || g.is[i] == RuinGrid.FITTING)) {
+        for (int i : light) if (g.is[i] != RuinGrid.AIR && !held.get(i)) {
             g.is[i] = RuinGrid.AIR;
             n++;
         }
         return n;
+    }
+
+    private static boolean touches(RuinGrid g, int i) {
+        int x = i % g.sx, z = i / g.sx % g.sz, y = i / (g.sx * g.sz);
+        for (int[] s : RuinGrid.SIDES) if (g.stands(x + s[0], y + s[1], z + s[2])) return true;
+        return false;
     }
 
     /** A pane needs something left on two sides, or it is a shard in the air. */

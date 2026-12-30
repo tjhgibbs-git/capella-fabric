@@ -4,8 +4,8 @@ import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.raster.RasterPass;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
-import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.function.IntBinaryOperator;
 
 /**
@@ -30,10 +30,12 @@ final class RuinGrid {
     /** The same, when a lone post taller than {@link #POST} carries nothing by itself; {@link #FAR} for what was built on such posts. */
     final short[] braced;
     /**
-     * What was built touching the rest only by its edges: the steps of a steep spire, a sweeping cable. It holds by its edges as
-     * long as it did when it was built; everything else needs a whole face. Null where {@link RuinProfile#edges} is off.
+     * What was built touching the rest by its edges only: a spire stepped in on its tower, a sweeping cable. It holds by its edges
+     * as long as it did when it was built; everything else needs a whole face. Null where there is none, or it is not looked for.
      */
-    private boolean[] edges;
+    private boolean[] perched;
+    /** Whether such blocks hold in every direction, as a cable does, or only stand on what is below, as a spire does. */
+    private final boolean slung;
     /** A post one or two blocks thick stands this high with nothing to steady it. */
     private static final int POST = 4;
     /** What {@link Route} asks to be left alone by everything but the fall of the walls. */
@@ -46,7 +48,12 @@ final class RuinGrid {
     private final int[] plan;
     private byte[] kinds = new byte[0];
 
-    RuinGrid(Volume v, int turns, int groundY, IntBinaryOperator feet, boolean byEdges) {
+    /**
+     * @param edges whether what was built touching the rest by its edges only holds by them, or falls
+     * @param slung whether it holds in every direction, or only stands on what is below
+     */
+    RuinGrid(Volume v, int turns, int groundY, IntBinaryOperator feet, boolean edges, boolean slung) {
+        this.slung = slung;
         this.v = v;
         this.turns = Math.floorMod(turns, 4);
         boolean across = this.turns % 2 == 1;
@@ -78,12 +85,11 @@ final class RuinGrid {
         was = new byte[v.length()];
         for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) was[at(x, y, z)] = kind(v.states[raw(x, y, z)]);
         is = was.clone();
-        if (byEdges) {
-            short[] faces = hang(is, false);
-            edges = new boolean[is.length];
-            for (int i = 0; i < edges.length; i++) edges[i] = solid(is[i]) && faces[i] == FAR;
-        }
-        hang = hang(is, false);
+        short[] sides = hang(is, false);
+        boolean[] found = null;
+        if (edges) for (int i = ground * sx * sz; i < was.length; i++) if (solid(was[i]) && sides[i] == FAR) (found == null ? found = new boolean[was.length] : found)[i] = true;
+        perched = found;
+        hang = perched == null ? sides : hang(is, false);
         braced = hang(is, true);
     }
 
@@ -173,36 +179,93 @@ final class RuinGrid {
         byte[] lone = posts ? lone(g) : null;
         short[] d = new short[g.length];
         Arrays.fill(d, FAR);
-        ArrayDeque<Integer> q = new ArrayDeque<>();
-        int layer = sx * sz;
-        for (int i = 0; i < g.length; i++) {
+        int layer = sx * sz, n = 0, m = 0;
+        // Blocks as far out as we have got, and those one step further.
+        int[] near = new int[1 << 16], next = new int[1 << 16];
+        for (int i = 0; i < g.length; i++) if (solid(g[i]) && (i < layer || i / layer < foot[i % layer])) {
             // The untouched base, and the feet of anything that starts higher up on nothing at all.
-            if (solid(g[i]) && (i / layer < foot[i % layer] || i < layer)) {
-                d[i] = 0;
-                q.add(i);
-            }
+            d[i] = 0;
+            if (n == near.length) near = Arrays.copyOf(near, n * 2);
+            near[n++] = i;
         }
-        while (!q.isEmpty()) {
-            int i = q.pollFirst(), y = i / layer, z = i % layer / sx, x = i % sx;
-            for (int[] s : SIDES) {
-                int nx = x + s[0], ny = y + s[1], nz = z + s[2];
-                if (!in(nx, ny, nz)) continue;
-                int n = at(nx, ny, nz), cost = s[1] > 0 ? 0 : 1;
-                if (!solid(g[n]) || d[n] <= d[i] + cost || cost == 0 && posts && lone[n] > POST) continue;
-                d[n] = (short) (d[i] + cost);
-                if (cost == 0) q.addFirst(n);
-                else q.addLast(n);
+        for (int far = 0; n > 0; far++) {
+            while (n > 0) {
+                int i = near[--n], y = i / layer, z = i % layer / sx, x = i % sx;
+                if (d[i] != far) continue;
+                for (int s = 0; s < 6 + (perched == null || slung || y + 1 == sy ? 0 : 4); s++) {
+                    int o, cost = 1;
+                    switch (s) {
+                        case 0 -> o = x + 1 < sx ? i + 1 : -1;
+                        case 1 -> o = x > 0 ? i - 1 : -1;
+                        case 2 -> o = z + 1 < sz ? i + sx : -1;
+                        case 3 -> o = z > 0 ? i - sx : -1;
+                        case 4 -> o = y > 0 ? i - layer : -1;
+                        case 5 -> {
+                            o = y + 1 < sy ? i + layer : -1;
+                            cost = o >= 0 && posts && lone[o] > POST ? -1 : 0;
+                        }
+                        case 6 -> o = x + 1 < sx && perched[i + layer + 1] ? i + layer + 1 : -1;
+                        case 7 -> o = x > 0 && perched[i + layer - 1] ? i + layer - 1 : -1;
+                        case 8 -> o = z + 1 < sz && perched[i + layer + sx] ? i + layer + sx : -1;
+                        default -> o = z > 0 && perched[i + layer - sx] ? i + layer - sx : -1;
+                    }
+                    if (o < 0 || cost < 0 || !solid(g[o]) || d[o] <= far + cost) continue;
+                    d[o] = (short) (far + cost);
+                    if (cost == 0) {
+                        if (n == near.length) near = Arrays.copyOf(near, n * 2);
+                        near[n++] = o;
+                    } else {
+                        if (m == next.length) next = Arrays.copyOf(next, m * 2);
+                        next[m++] = o;
+                    }
+                }
+                if (perched == null || !slung) continue;
+                for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+                    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 2 || !in(x + dx, y + dy, z + dz)) continue;
+                    int o = at(x + dx, y + dy, z + dz);
+                    if (!solid(g[o]) || !perched[o] && !perched[i] || d[o] <= far + 1) continue;
+                    d[o] = (short) (far + 1);
+                    if (m == next.length) next = Arrays.copyOf(next, m * 2);
+                    next[m++] = o;
+                }
             }
-            if (edges == null) continue;
-            for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 2 && Math.abs(dx) + Math.abs(dy) + Math.abs(dz) != 3 || !in(x + dx, y + dy, z + dz)) continue;
-                int n = at(x + dx, y + dy, z + dz);
-                if (!solid(g[n]) || !edges[n] && !edges[i] || d[n] <= d[i] + 1) continue;
-                d[n] = (short) (d[i] + 1);
-                q.addLast(n);
-            }
+            int[] t = near;
+            near = next;
+            next = t;
+            n = m;
+            m = 0;
         }
         return d;
+    }
+
+    /** Takes out what no chain of blocks holds any more, by any side, unless it was built like that. */
+    void unhung() {
+        if (perched == null) return;
+        BitSet before = joined(was), now = joined(is);
+        for (int i = ground * sx * sz; i < is.length; i++) if (is[i] != AIR && is[i] != WATER && !now.get(i) && before.get(i)) is[i] = AIR;
+    }
+
+    private BitSet joined(byte[] g) {
+        BitSet out = new BitSet(g.length);
+        int layer = sx * sz, n = 0;
+        int[] q = new int[1 << 16];
+        for (int i = 0; i < g.length && i < Math.max(1, ground) * layer; i++) if (g[i] != AIR && g[i] != WATER) {
+            out.set(i);
+            if (n == q.length) q = Arrays.copyOf(q, n * 2);
+            q[n++] = i;
+        }
+        while (n > 0) {
+            int i = q[--n], y = i / layer, z = i % layer / sx, x = i % sx;
+            for (int[] s : SIDES) {
+                if (!in(x + s[0], y + s[1], z + s[2])) continue;
+                int o = at(x + s[0], y + s[1], z + s[2]);
+                if (g[o] == AIR || g[o] == WATER || out.get(o)) continue;
+                out.set(o);
+                if (n == q.length) q = Arrays.copyOf(q, n * 2);
+                q[n++] = o;
+            }
+        }
+        return out;
     }
 
     /** How many blocks of bare post are under and in each block; 0 in anything thicker. */
