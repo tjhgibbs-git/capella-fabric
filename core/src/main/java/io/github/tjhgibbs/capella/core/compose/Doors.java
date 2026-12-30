@@ -120,6 +120,7 @@ public final class Doors {
         List<Mark> marks = new ArrayList<>();
         List<Socket> sockets = new ArrayList<>(own.sockets());
         Set<String> gone = new HashSet<>();
+        Map<String, String> replaced = new HashMap<>();
         Map<Door, String> kept = new HashMap<>();
         Map<Door, Hole> from = new HashMap<>();
         // Everything that goes, goes first, so a doorway can move by less than its own width.
@@ -170,8 +171,14 @@ public final class Doors {
                 if (!outward) continue;
                 Socket n = new Socket(kept.getOrDefault(c, Sockets.NAMES[side] + (cut.y - v.originY) + ".d" + c.id), Socket.Kind.DOOR,
                         x - v.originX, cut.y - v.originY, z - v.originZ, s.dx(), s.dz(), kind.width, 0);
-                // One place to connect to, not two.
-                sockets.removeIf(o -> o.kind() != Socket.Kind.DOOR && Math.abs(o.y() - n.y()) <= 1 && Math.abs(o.x() - n.x()) + Math.abs(o.z() - n.z()) < 7);
+                // One place to connect to in the same stretch of wall, not two. What is joined to the other one comes to the door.
+                sockets.removeIf(o -> {
+                    int ox = o.x() - n.x(), oz = o.z() - n.z();
+                    boolean same = o.kind() != Socket.Kind.DOOR && o.dx() == n.dx() && o.dz() == n.dz() && Math.abs(o.y() - n.y()) <= 1
+                            && Math.abs(ox * n.dx() + oz * n.dz()) <= 2 && Math.abs(ox * n.dz() - oz * n.dx()) < 7;
+                    if (same) replaced.put(o.id(), n.id());
+                    return same;
+                });
                 sockets.add(0, n);
                 if (c.balcony) balconies.add(balcony(frame(cut), side, cut.c0, kind.width, mid, cut.y, cut.face, n.id()));
             } else {
@@ -179,7 +186,7 @@ public final class Doors {
                 marks.add(new Mark(c.id, c.was, s.x(), s.y(), s.z(), s.dx(), s.dz(), kind.width, kind.height, kind, false, (String) at));
             }
         }
-        return new Composer.Shape(v, List.copyOf(sockets), floors, own.y(), List.copyOf(marks), Set.copyOf(gone), List.copyOf(balconies), own.levels());
+        return new Composer.Shape(v, List.copyOf(sockets), floors, own.y(), List.copyOf(marks), Set.copyOf(gone), Map.copyOf(replaced), List.copyOf(balconies), own.levels());
     }
 
     /** For asking {@link #fit} of one building over and over, as the mouse moves. */

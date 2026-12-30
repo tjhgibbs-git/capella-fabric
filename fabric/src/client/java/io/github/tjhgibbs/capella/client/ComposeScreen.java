@@ -7,6 +7,7 @@ import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Link;
 import io.github.tjhgibbs.capella.core.compose.Piece;
+import io.github.tjhgibbs.capella.core.compose.Project;
 import io.github.tjhgibbs.capella.core.compose.Socket;
 import io.github.tjhgibbs.capella.core.compose.Sockets;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
@@ -228,9 +229,18 @@ public final class ComposeScreen extends Screen {
         piece = null;
         link = null;
         params = null;
-        if (ComposeClient.project == null || selected == 0) return;
-        Piece p = ComposeClient.project.piece(selected);
-        Link k = ComposeClient.project.link(selected);
+        if (ComposeClient.project != null && selected != 0) load(ComposeClient.project);
+        if (piece == null) {
+            // It went while one of its doors was in hand.
+            pressedDoor = null;
+            draggingDoor = false;
+            place = null;
+        }
+    }
+
+    private void load(Project project) {
+        Piece p = project.piece(selected);
+        Link k = project.link(selected);
         if (p != null) {
             piece = p.copy();
             params = p.building();
@@ -240,13 +250,15 @@ public final class ComposeScreen extends Screen {
 
     private void select(int id) {
         flush();
+        rebuild = true;
+        // What is here may be newer than what the server has answered with so far.
+        if (selected == id && (piece != null || link != null)) return;
         if (selected != id) {
             pick = null;
             selected = id;
             right.scroll(0);
         }
         load();
-        rebuild = true;
     }
 
     private void setTool(Tool t) {
@@ -579,11 +591,11 @@ public final class ComposeScreen extends Screen {
             Piece now = ComposeClient.project == null ? null : ComposeClient.project.piece(id);
             if (now == null || b.encode().equals(was)) return;
             Piece p = now.copy();
-            Params.BuildingType type = p.type();
             if (!chosen.equals(preset)) p.preset = chosen;
-            p.params = b.encode();
-            // Another kind of building stands another way.
-            if (p.type() != type) p.groundDefaults();
+            p.become(b);
+            // One that no longer looks for its own level stays at the one it has.
+            ComposeClient.PieceInfo i = ComposeClient.pieces.get(id);
+            if (now.autoY && !p.autoY && i != null) p.y = i.y();
             ComposeClient.put(p);
         }));
     }
@@ -871,6 +883,18 @@ public final class ComposeScreen extends Screen {
         });
     }
 
+    /** Whether the server may not have built the last change to the selected building yet. */
+    private boolean ahead() {
+        Piece there = ComposeClient.project == null ? null : ComposeClient.project.piece(piece.id);
+        return there != null && (ComposeClient.busy || !there.look().equals(piece.look()));
+    }
+
+    /** Where a door of the selected building is, or will be once the server has built the last change to it. */
+    private BlockPos spot(Doors.Mark m, DoorFitter f, ComposeClient.PieceInfo i) {
+        Door d = f != null && ahead() ? change(piece, m, false) : null;
+        return d == null || d.at == null ? new BlockPos(m.x(), m.y(), m.z()) : f.world(piece, i, d.at);
+    }
+
     /** Moves the picked door along its wall, or to the next floor up or down. */
     private void nudgeDoor(int dx, int dz, int up, int by) {
         Doors.Mark m = picked();
@@ -882,11 +906,15 @@ public final class ComposeScreen extends Screen {
         ComposeClient.PieceInfo i = ComposeClient.pieces.get(piece.id);
         Piece bare = without(piece, m);
         DoorFitter f = DoorFitter.now(bare, i);
+        if (f == null) return;
+        // From where the last key put it, which the server may not have built yet.
+        BlockPos at = spot(m, f, i);
+        int x = at.getX(), y = at.getY(), z = at.getZ();
         Direction side = Direction.getApproximateNearest(m.dx(), 0, m.dz());
         for (int k = up == 0 ? by : 3; k <= (up == 0 ? by + 12 : 18); k++) {
-            DoorFitter.Place to = f.at(bare, i, new BlockPos(m.x() + dx * k, m.y() + (up == 0 ? 1 : up * k), m.z() + dz * k), side, kindOf(m));
+            DoorFitter.Place to = f.at(bare, i, new BlockPos(x + dx * k, y + (up == 0 ? 1 : up * k), z + dz * k), side, kindOf(m));
             if (to.spot() == null || to.dx() != m.dx() || to.dz() != m.dz()) continue;
-            if (up == 0 ? to.y() != m.y() || (to.x() - m.x()) * dx + (to.z() - m.z()) * dz <= 0 : (to.y() - m.y()) * up <= 0) continue;
+            if (up == 0 ? to.y() != y || (to.x() - x) * dx + (to.z() - z) * dz <= 0 : (to.y() - y) * up <= 0) continue;
             moveDoor(to);
             return;
         }
@@ -1682,12 +1710,16 @@ public final class ComposeScreen extends Screen {
         }
         if (tool == Tool.DOORS) {
             Doors.Mark m = picked();
-            if (m != null && !draggingDoor) Gizmos.cuboid(opening(m.x(), m.y(), m.z(), m.dx(), m.dz(), m.width(), m.height(), 0), GizmoStyle.stroke(m.gone() ? GREY : GOLD, 3)).setAlwaysOnTop();
+            if (m != null && !draggingDoor) {
+                ComposeClient.PieceInfo i = ComposeClient.pieces.get(piece.id);
+                BlockPos at = spot(m, ahead() ? DoorFitter.of(without(piece, m), i) : null, i);
+                Gizmos.cuboid(opening(at.getX(), at.getY(), at.getZ(), m.dx(), m.dz(), m.width(), m.height(), 0), GizmoStyle.stroke(m.gone() ? GREY : GOLD, 3)).setAlwaysOnTop();
+            }
             if (place != null) {
                 boolean fits = place.spot() != null;
                 int c = fits ? GREEN : RED, w = place.kind().width;
                 Gizmos.cuboid(opening(place.x(), place.y(), place.z(), place.dx(), place.dz(), w, place.height(), 0), GizmoStyle.strokeAndFill(c, 3, c & 0xFFFFFF | 0x50000000)).setAlwaysOnTop();
-                Door moving = draggingDoor ? change(piece, pressedDoor, false) : null;
+                Door moving = draggingDoor && piece != null ? change(piece, pressedDoor, false) : null;
                 boolean balcony = fits && (draggingDoor ? moving != null && moving.balcony : doorBalcony);
                 // Not where the land comes up to it: PieceBuilder hangs none there.
                 for (int k = 2; k <= Doors.BALCONY_OUT && balcony; k++) {

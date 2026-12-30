@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /** Answers where a doorway would go in a building as it stands in the world. Worked out off-thread and kept. */
 final class DoorFitter {
@@ -48,9 +49,13 @@ final class DoorFitter {
         return f.isDone() && !f.isCompletedExceptionally() ? f.join() : null;
     }
 
-    /** Waits for it: a fraction of a second, for a key press. */
+    /** Waits for it: a fraction of a second, for a key press. Null if the building and its levels do not go together, as while the server is working out new ones. */
     static DoorFitter now(Piece p, ComposeClient.PieceInfo i) {
-        return ask(p, i.levels()).join();
+        try {
+            return ask(p, i.levels()).join();
+        } catch (CompletionException e) {
+            return null;
+        }
     }
 
     /** @param side the side of the block that was pointed at, one of the horizontals */
@@ -71,6 +76,12 @@ final class DoorFitter {
 
     private Place place(Piece p, ComposeClient.PieceInfo i, Doors.Fit f, Door.Kind kind) {
         return new Place(p.id, f.spot(), kind, p.x + f.x(), f.y() + level(p, i, f.x(), f.z()), p.z + f.z(), f.dx(), f.dz(), f.height(), f.problem());
+    }
+
+    /** Where in the world a place on the building is, given as it was built, unturned. */
+    BlockPos world(Piece p, ComposeClient.PieceInfo i, Door.Spot built) {
+        Door.Spot s = built.turned(p.turns);
+        return new BlockPos(p.x + s.x(), s.y() + level(p, i, s.x(), s.z()), p.z + s.z());
     }
 
     private int level(Piece p, ComposeClient.PieceInfo i, int x, int z) {

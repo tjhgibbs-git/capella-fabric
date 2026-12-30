@@ -14,6 +14,8 @@ import java.util.Map;
  */
 public final class Piece {
     public static final int MAX_DOORS = 64;
+    /** Far more than anyone will use, and far from overflowing. */
+    static final int MAX_ID = 1 << 30;
 
     public enum Fit {
         /** Leave the land alone: today's stand-alone placement. */
@@ -56,6 +58,8 @@ public final class Piece {
     public boolean steps = true;
     /** What is different about its doors from the ones it comes with. */
     public final List<Door> doors = new ArrayList<>();
+    /** Doors that are gone keep their ids, so that nothing once joined to one is joined to the next: new ids start here. */
+    private int nextDoor;
     /** Finished with: refuses edits until unlocked, so work done on it by hand is safe. */
     public boolean locked;
 
@@ -135,6 +139,17 @@ public final class Piece {
         }
     }
 
+    /** Takes other settings, which may be another kind of building's: then also how that kind stands, where the two differ. */
+    public void become(BuildingParams to) {
+        Piece was = of("", building()), now = of("", to);
+        params = now.params;
+        if (was.fit != now.fit) fit = now.fit;
+        if (was.margin != now.margin) margin = now.margin;
+        if (was.base != now.base) base = now.base;
+        if (was.steps != now.steps) steps = now.steps;
+        if (was.autoY != now.autoY) autoY = now.autoY;
+    }
+
     public Door door(int id) {
         for (Door d : doors) if (d.id == id) return d;
         return null;
@@ -142,10 +157,16 @@ public final class Piece {
 
     /** Adds a change, under an id of its own. */
     public Door add(Door d) {
-        d.id = 1;
-        for (Door o : doors) d.id = Math.max(d.id, o.id + 1);
+        d.id = nextId();
+        nextDoor = d.id + 1;
         doors.add(d);
         return d;
+    }
+
+    private int nextId() {
+        int id = Math.max(1, nextDoor);
+        for (Door o : doors) id = Math.max(id, o.id + 1);
+        return id;
     }
 
     /** All that decides its blocks before it meets the ground, as a key. */
@@ -162,6 +183,7 @@ public final class Piece {
                 .put("steps", steps).put("locked", locked);
         // Left out of buildings as they come, so older projects read and compare as they were.
         if (!doors.isEmpty()) o.raw("doors", doors.stream().map(Door::toJson).toList().toString());
+        if (nextId() > 1) o.put("nextDoor", nextId());
         return o.toString();
     }
 
@@ -191,6 +213,7 @@ public final class Piece {
             Door door = p.doors.size() < MAX_DOORS && d instanceof Map<?, ?> ? Door.read(io.github.tjhgibbs.capella.core.util.Json.object(d)) : null;
             if (door != null && p.door(door.id) == null) p.doors.add(door);
         }
+        p.nextDoor = Math.clamp(JsonOut.integer(o, "nextDoor", 0), 0, MAX_ID);
         return p;
     }
 }

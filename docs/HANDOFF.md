@@ -92,7 +92,9 @@ A separate mode for laying out many buildings on real land. The generator screen
   piece, so undo, saving and copying needed nothing new. `Doors.aim` works out which wall was meant by what the mouse hit; `fit` finds
   room near it or says why there is none (`capella.compose.door.problem.*`). A door that stops fitting after the building changes is
   kept, marked red, and comes back when there is room again.
-- A door that was put in is a socket ending in `.d<id>`, which links find on whatever floor it is now. `PieceBuilder` hangs the
+- A door that was put in is a socket ending in `.d<id>`, which links find on whatever floor it is now. Ids are never used
+  again (`nextDoor` in the piece), so a link that lost its door does not take the next one. Where a new door takes the place of a
+  connection point, `Shape.replaced` sends the links joined there to the door. `Composer.Shape.end` answers all of this. `PieceBuilder` hangs the
   balcony, unless there is ground less than three below or a link has arrived.
 - `GeneratorScreen` has a second constructor for a building in a project: same screen, but it hands back the settings instead of
   placing, and leaves the remembered ones alone.

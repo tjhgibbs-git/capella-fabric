@@ -42,7 +42,7 @@ public final class Door {
      * @param dx which way it looks out, with {@code dz}
      */
     public record Spot(int x, int y, int z, int dx, int dz) {
-        Spot turned(int turns) {
+        public Spot turned(int turns) {
             Spot s = this;
             for (int t = Math.floorMod(turns, 4); t > 0; t--) s = new Spot(-s.z, s.y, s.x, -s.dz, s.dx);
             return s;
@@ -105,6 +105,6 @@ public final class Door {
         d.was = Spot.read(o.get("was"));
         d.at = Spot.read(o.get("at"));
         d.kind = o.containsKey("kind") || d.was == null ? JsonOut.choice(o, "kind", Kind.class, Kind.SINGLE) : null;
-        return d.was == null && d.at == null || d.id <= 0 ? null : d;
+        return d.was == null && d.at == null || d.id <= 0 || d.id > Piece.MAX_ID ? null : d;
     }
 }

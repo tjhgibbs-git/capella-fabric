@@ -631,7 +631,7 @@ public final class GeneratorScreen extends Screen {
         minecraft.setScreenAndShow(new SaveScreen(this, items, name, msg -> {
             toast = msg;
             toastUntil = System.currentTimeMillis() + 5000;
-        }, this::onClose));
+        }, done == null ? this::onClose : () -> minecraft.setScreenAndShow(this)));
     }
 
     // ---- generation & preview --------------------------------------------------------------------

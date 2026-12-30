@@ -549,7 +549,7 @@ class DoorsTest {
     }
 
     static Stream<String> looked() {
-        return Stream.of("squarekeep", "roundwatchtower", "gothicturret", "westtower", "cathedral", "townhouse", "parish", "granary");
+        return Stream.of("squarekeep", "roundwatchtower", "gothicturret", "westtower", "cathedral", "townhouse", "parish", "granary", "abbeychurch");
     }
 
     /** What is pointed at from outside may be the side of a window's recess, or something indoors seen through it. */
@@ -592,5 +592,78 @@ class DoorsTest {
         // Churches are high walls with nothing to stand on behind them, and roofs. A tower has a floor behind nearly every window.
         boolean tower = preset.equals("squarekeep") || preset.endsWith("watchtower") || preset.equals("granary");
         assertTrue(found * 100 >= hits * (tower ? 95 : 15), found + " doors for " + hits + " places pointed at");
+    }
+
+    /** A bridge that lost its door stays lost when another door is put in, also after saving. */
+    @Test
+    void aNewDoorIsNotAnOldOne() {
+        Piece p = piece("squarekeep", 0);
+        List<Doors.Fit> to = places(p, Composer.shape(p), Door.Kind.SINGLE, 5);
+        Door first = cut(p, to.get(0).spot(), Door.Kind.SINGLE);
+        int was = first.id;
+        String socket = Composer.shape(p).sockets().stream().map(Socket::id).filter(s -> s.endsWith(".d" + was)).findFirst().orElseThrow();
+        p.doors.remove(first);
+        p = p.copy();
+        Door second = cut(p, to.get(to.size() - 1).spot(), Door.Kind.SINGLE);
+        assertTrue(second.id != was, "the same id twice");
+        assertEquals(null, Sockets.resolve(Composer.shape(p).sockets(), socket));
+        assertEquals(p.toJson(), p.copy().toJson());
+        // Nothing extra is written for a building whose doors were never touched.
+        assertEquals(piece("squarekeep", 0).toJson(), Piece.fromJson(piece("squarekeep", 0).toJson()).toJson());
+        assertFalse(piece("squarekeep", 0).toJson().toLowerCase().contains("door"));
+    }
+
+    /** A new door takes the place of the connection point next to it, and a bridge that was joined there comes to the door. */
+    @ParameterizedTest
+    @MethodSource("looked")
+    void aBridgeComesToADoorPutInWhereItArrives(String preset) {
+        IntBinaryOperator flat = (x, z) -> 80;
+        Piece plain = piece(preset, 0);
+        Composer.Shape s = Composer.shape(plain);
+        Doors on = Doors.on(s, plain);
+        int tried = 0;
+        for (Socket o : s.sockets()) {
+            if (o.kind() == Socket.Kind.DOOR || tried >= 12) continue;
+            for (int up = -1; up <= 1; up++) for (int off = -4; off <= 4; off += 2) {
+                Doors.Fit f = on.fit(o.x() + (o.dx() == 0 ? off : 0), o.y() + up, o.z() + (o.dz() == 0 ? off : 0), o.dx(), o.dz(), Door.Kind.SINGLE);
+                if (f.spot() == null) continue;
+                Piece q = plain.copy();
+                Door d = cut(q, f.spot(), Door.Kind.SINGLE);
+                Composer.Shape now = Composer.shape(q);
+                if (now.sockets().stream().anyMatch(k -> k.id().equals(o.id()))) continue;
+                Socket door = now.sockets().stream().filter(k -> k.id().endsWith(".d" + d.id)).findFirst().orElseThrow();
+                Project p = new Project();
+                p.add(q);
+                Link k = new Link();
+                k.kind = Link.Kind.TRESTLE;
+                k.a = Link.End.socket(q.id, o.id());
+                k.b.x = o.x() + o.dx() * 40;
+                k.b.y = 80;
+                k.b.z = o.z() + o.dz() * 40;
+                p.add(k);
+                Composer.LinkInfo i = new Composer().compose(p, Ground.of(flat)).links().get(k.id);
+                assertEquals((door.x() + door.dx()) + "," + (door.z() + door.dz()), (int) i.a()[0] + "," + (int) i.a()[2], "from " + o + " to " + door);
+                tried++;
+                off = up = 5;
+            }
+        }
+        if (preset.equals("squarekeep")) assertTrue(tried > 3, "tried " + tried);
+    }
+
+    /** Settings from the full editor may make it another kind of building, which stands another way. */
+    @Test
+    void anotherKindOfBuildingStandsItsOwnWay() {
+        for (String[] pair : new String[][]{{"quay", "parish"}, {"curtainwall", "parish"}, {"squarekeep", "parish"}, {"parish", "quay"}, {"parish", "curtainwall"}, {"minstergrid", "parish"}, {"cog", "squarekeep"}}) {
+            Piece p = piece(pair[0], 1), fresh = piece(pair[1], 1);
+            p.become(Presets.get(pair[1]).params(1));
+            assertEquals(List.of(fresh.params, fresh.fit, fresh.autoY, fresh.steps, fresh.margin, fresh.base), List.of(p.params, p.fit, p.autoY, p.steps, p.margin, p.base), pair[0] + " to " + pair[1]);
+        }
+        // What was chosen by hand stays where both kinds would have started alike.
+        Piece p = piece("squarekeep", 1);
+        p.fit = Piece.Fit.TERRACE;
+        p.margin = 9;
+        p.steps = false;
+        p.become(Presets.get("roundwatchtower").params(1));
+        assertEquals(List.of(Piece.Fit.TERRACE, 9, false), List.of(p.fit, p.margin, p.steps));
     }
 }
