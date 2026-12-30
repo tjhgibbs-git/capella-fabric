@@ -102,6 +102,7 @@ public final class Ruin {
                     g.is[i] = RuinGrid.AIR;
                     fell++;
                 }
+            if (r.slack == 0) fell += ridges(g, now);
         }
         // Panes and fittings carry nothing, so they go last.
         int[] light = new int[1024];
@@ -111,6 +112,27 @@ public final class Ruin {
         }
         light = Arrays.copyOf(light, n);
         while (loose(g, light) + adrift(g, light) > 0) ;
+    }
+
+    /** A light roof's ridge lies on the slopes at both sides of it. With those gone it does not reach out into the open. */
+    private static int ridges(RuinGrid g, short[] hang) {
+        int fell = 0;
+        for (int y = g.foot + 1; y < g.sy; y++) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
+            int i = g.at(x, y, z);
+            if (!RuinGrid.solid(g.is[i]) || g.apart[i] || g.kept[i] || hang[i] <= 2 || RuinGrid.solid(g.now(x, y - 1, z))) continue;
+            boolean roof = true, leans = false;
+            for (int up = y + 2; roof && up < g.sy; up++) roof = !RuinGrid.solid(g.before(x, up, z));
+            boolean[] side = new boolean[4];
+            for (int s = 0; s < 4; s++) {
+                int nx = x + RuinGrid.SIDES[s][0], nz = z + RuinGrid.SIDES[s][2];
+                side[s] = RuinGrid.solid(g.now(nx, y, nz));
+                leans |= RuinGrid.solid(g.now(nx, y - 1, nz));
+            }
+            if (!roof || leans || side[0] && side[1] || side[2] && side[3]) continue;
+            g.is[i] = RuinGrid.AIR;
+            fell++;
+        }
+        return fell;
     }
 
     /** Single blocks left sticking out of a break, which read as noise, and pinholes in what is left. */
