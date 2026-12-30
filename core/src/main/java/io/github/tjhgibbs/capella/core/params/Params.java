@@ -20,7 +20,7 @@ public final class Params {
     /** Blocks, west face to east face. The legal range depends on the type: see {@link #range}. */
     public static final Param.Int LENGTH = reg(new Param.Int("length", "Length", Category.SIZE, 5, 240, 104));
     /** Blocks: the nave's outer width (a tower's side). */
-    public static final Param.Int WIDTH = reg(new Param.Int("width", "Width", Category.SIZE, 5, 100, 52));
+    public static final Param.Int WIDTH = reg(new Param.Int("width", "Width", Category.SIZE, 3, 100, 52));
     /** Blocks: the nave's eaves above the floor (a tower's height). */
     public static final Param.Int HEIGHT = reg(new Param.Int("height", "Height", Category.SIZE, 5, 160, 63));
 

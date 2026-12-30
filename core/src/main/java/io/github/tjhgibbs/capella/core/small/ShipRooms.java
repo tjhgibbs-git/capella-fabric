@@ -52,8 +52,8 @@ final class ShipRooms {
             waist();
             openDecks();
         }
-        if (s.furnish) nooks();
         lights();
+        if (s.furnish) nooks();
     }
 
     /** Both ends of every room are to be got to, as well as every stair. */
@@ -152,6 +152,7 @@ final class ShipRooms {
             for (int i = 0; i <= 3; i++) room &= i == 3 && m.is(x + i, y, side * z, t.trimFence()) || s.free(x + i, y, side * z);
             // Every third bay is left as a way through to the side.
             if (!room || x / 4 % 3 == 0 || s.hash("sling", x, side, z) < 0.12) continue;
+            if (!passable(x, y, side * z)) continue;
             for (int i = 0; i <= 3; i += 3) for (int q = y; q < y + high; q++) m.setIfAir(x + i, q, side * z, t.trimFence());
             String cloth = s.hash("cloth", x, side, z) < 0.6 ? "minecraft:white_wool_slab" : "minecraft:light_gray_wool_slab";
             for (int i = 1; i <= 2; i++) m.slab(x + i, y + 1, side * z, cloth, false);
@@ -159,6 +160,16 @@ final class ShipRooms {
         }
         if (lane0 == 0) return;
         for (int x = 6; x < s.l - 8; x += 9) table(x + 2, y, 0, 5);
+    }
+
+    /** Whether a hammock in this bay still leaves a way in to all there is behind it. */
+    private boolean passable(int x, int y, int z) {
+        int[] from = null;
+        for (int[] g : s.goals) if (from == null && g[1] == y && s.pass(g[0], y, g[2])) from = g;
+        if (from == null) return true;
+        Set<Long> shut = new HashSet<>();
+        for (int i = 0; i <= 3; i++) if (s.pass(x + i, y, z)) shut.add(Ship.key(x + i, y, z));
+        return s.reach(from[0], y, from[2], shut).size() >= s.reach(from[0], y, from[2], Set.of()).size() - shut.size() - 2;
     }
 
     /** A board on trestles with a bench down either side. */
@@ -186,6 +197,8 @@ final class ShipRooms {
             List<Set<Long>> parts = new ArrayList<>();
             Set<Long> done = new HashSet<>();
             for (int x = castles.stern(s.aft.length - 1); x <= castles.stem(); x++) for (int z = -s.b; z <= s.b; z++) {
+                // Inside her, that is: there are ledges along the outside too, over the wales.
+                if (y < s.weather && !s.within(x, y, z)) continue;
                 if (done.contains(Ship.key(x, y, z)) || !s.pass(x, y, z)) continue;
                 Set<Long> part = s.reach(x, y, z, Set.of());
                 done.addAll(part);

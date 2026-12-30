@@ -319,6 +319,7 @@ class ShipTest {
             for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
                 BlockState c = m.get(x, y, z);
                 if (c == null) continue;
+                if (y >= 0 && y < s.weather && (c.name.endsWith("barrel") || c.name.endsWith("hay_block"))) assertTrue(s.hull(x, y, z), "cargo overboard: " + x + " " + y + " " + z + " in " + p.encode());
                 String at = c.key() + " at " + x + " " + y + " " + z + " in " + p.encode();
                 if (c.name.endsWith("ladder")) {
                     String f = c.prop("facing");
