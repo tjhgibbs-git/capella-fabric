@@ -892,6 +892,8 @@ public final class ComposeScreen extends Screen {
     /** Puts a building's middle under the mouse, and works out the level it would take. */
     private void aim(Piece p, double mx, double my) {
         BlockPos at = hit(mx, my, p.id);
+        // Aimed from under the water, or through it: up to the surface.
+        if (at != null && p.type().harbour()) at = io.github.tjhgibbs.capella.mod.CapellaMod.surface(Minecraft.getInstance().level, at.above()).below();
         Ghost g = Ghost.of(p.params, p.turns);
         landed = at != null;
         if (at == null || g == null) return;
