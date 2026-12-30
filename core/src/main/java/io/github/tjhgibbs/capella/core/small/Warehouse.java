@@ -38,6 +38,7 @@ final class Warehouse extends Yard {
     final int n, eaves, loft;
     final int[] bays;
     final Stock[] stock;
+    final WarehouseWalls walls;
     /** Rows of posts stand this far from the centre; 0 for none. */
     final int row;
     final boolean loggia, turret, twoStairs, office;
@@ -71,6 +72,7 @@ final class Warehouse extends Yard {
         well1 = snug ? well0 + 2 : Math.min(bays[mid + 1] - 1, well0 + (hw >= 10 ? 4 : 2));
         wellHalf = hw >= 10 && !snug ? 2 : 1;
         stock = stock();
+        walls = new WarehouseWalls(this);
     }
 
     private Stock[] stock() {
@@ -104,12 +106,13 @@ final class Warehouse extends Yard {
         quayFace(new Face(false, l - 1, 1), -hw - 3, hw + 3, 6);
         landSteps(0, hw >= 10 ? 2 : 1);
         shell();
+        walls.frame();
         for (int i = 1; i <= n; i++) floor(i);
         int ridge = roof(a, b, -hw, hw, eaves);
         gable(new Face(false, a, -1));
         gable(new Face(false, b, 1));
         dormers();
-        windows();
+        walls.openings();
         landwardFront();
         seawardFront();
         if (turret) turret();
@@ -139,25 +142,10 @@ final class Warehouse extends Yard {
                 else stone(x, y, z);
             }
         }
-        for (int side : new int[]{-1, 1}) {
-            Face f = new Face(true, side * hw, side);
-            for (int u = a; u <= b; u++) {
-                f.ledge(u, q, 1, false);
-                if (n > 1) f.ledge(u, level(1) - 1, 1, true);
-                f.ledge(u, eaves - 1, 1, true);
-            }
-            for (int k = 0; k < bays.length; k++) {
-                int u = bays[k];
-                if (k == 0) u++;
-                if (k == bays.length - 1) u--;
-                f.buttress(u, 0, q, eaves - 2, hw >= 10 ? 2 : 1, 0);
-            }
-            if (n > 1) for (int k = 0; k + 1 < bays.length; k++) giantArch(f, bays[k] + (k == 0 ? 2 : 1), bays[k + 1] - (k + 2 == bays.length ? 2 : 1), eaves);
-        }
     }
 
     /** One tall blind arch from buttress to buttress, so that the storeys read as a single order. */
-    private void giantArch(Face f, int u0, int u1, int head) {
+    void giantArch(Face f, int u0, int u1, int head) {
         for (int u = u0; u <= u1; u++) {
             int t = Math.min(u - u0, u1 - u), low = head - 2 - (t == 0 ? 1 : 0);
             for (int y = head - 2; y > low; y--) f.stone(u, y, 1);
@@ -167,7 +155,7 @@ final class Warehouse extends Yard {
     }
 
     /** Two lights under one pointed head, filling a bay between {@code u0} and {@code u1}. */
-    private void lights(Face f, int u0, int u1, int y) {
+    void lights(Face f, int u0, int u1, int y) {
         int mid = u0 + (u1 - u0) / 2;
         if (u1 - u0 < 3) {
             f.window(mid, 0, y, y + 1, 1, 0, 0, 0, "minecraft:glass_pane");
@@ -241,40 +229,12 @@ final class Warehouse extends Yard {
         }
     }
 
-    private void windows() {
-        for (int i = 0; i < n; i++) {
-            int y = level(i) + 1;
-            for (int side : new int[]{-1, 1}) {
-                Face f = new Face(true, side * hw, side);
-                for (int k = 0; k + 1 < bays.length; k++) {
-                    int u = (bays[k] + bays[k + 1]) / 2;
-                    if (i == 0 && k == sideDoorBay()) continue;
-                    if (i == 0) {
-                        // Barred lights in a blind arch: nobody climbs in from the quay.
-                        for (int v = y; v <= y + 1; v++) f.set(u, v, 0, "minecraft:iron_bars");
-                        for (int t = -1; t <= 1; t++) f.trim(u + t, y + 2, 0);
-                        for (int t : new int[]{-1, 1}) for (int v = y - 1; v <= y + 1; v++) f.trim(u + t, v, 0);
-                        f.ledge(u, y + 2, 1, true);
-                    } else if (stock[i] == Stock.BINS) {
-                        // Grain wants air, not light.
-                        if (k % 2 == 1) f.window(u, 0, y, y + 1, 1, 0, 0, 0, "minecraft:iron_bars");
-                    } else lights(f, bays[k] + 1, bays[k + 1] - 1, i == n - 1 ? y - 1 : y);
-                }
-            }
-        }
-        if (l >= 25) for (int side : new int[]{-1, 1}) {
-            // A side door to the strip of quay along the wall.
-            int u = (bays[sideDoorBay()] + bays[sideDoorBay() + 1]) / 2;
-            doorway(new Face(true, side * hw, side), u);
-        }
-    }
-
     int sideDoorBay() {
         return l >= 25 ? (bays.length - 1) / 2 : -1;
     }
 
     /** A plank door in a dressed frame, with a hood over it. */
-    private void doorway(Face f, int u) {
+    void doorway(Face f, int u) {
         for (int t = -1; t <= 1; t++) {
             for (int y = q; y <= q + 2; y++) f.trim(u + t, y, 0);
             f.clear(u + t, q, 1);
