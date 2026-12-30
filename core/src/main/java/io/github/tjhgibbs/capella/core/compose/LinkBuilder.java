@@ -786,7 +786,8 @@ final class LinkBuilder {
         return switch (kind) {
             case WALL -> s.kind() == Socket.Kind.DECK ? 0 : 8;
             case STEPS -> s.kind() == Socket.Kind.DOOR ? 0 : 10;
-            default -> s.kind() == Socket.Kind.DOOR ? 12 : 0;
+            // A door somebody has put there is there to be used; one the building came with is its way in from the street.
+            default -> s.kind() != Socket.Kind.DOOR ? 0 : s.id().contains(".d") ? -4 : 12;
         };
     }
 }

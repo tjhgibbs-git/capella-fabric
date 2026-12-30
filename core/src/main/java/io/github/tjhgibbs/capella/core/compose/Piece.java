@@ -3,6 +3,8 @@ package io.github.tjhgibbs.capella.core.compose;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -11,6 +13,10 @@ import java.util.Map;
  * {@link #copy} before changing one that is already in a project.
  */
 public final class Piece {
+    public static final int MAX_DOORS = 64;
+    /** Far more than anyone will use, and far from overflowing. */
+    static final int MAX_ID = 1 << 30;
+
     public enum Fit {
         /** Leave the land alone: today's stand-alone placement. */
         FLOAT,
@@ -50,6 +56,10 @@ public final class Piece {
     public Base base = Base.ARCADED;
     /** Steps from ground doors down (or up) to the land. */
     public boolean steps = true;
+    /** What is different about its doors from the ones it comes with. */
+    public final List<Door> doors = new ArrayList<>();
+    /** Doors that are gone keep their ids, so that nothing once joined to one is joined to the next: new ids start here. */
+    private int nextDoor;
     /** Finished with: refuses edits until unlocked, so work done on it by hand is safe. */
     public boolean locked;
 
@@ -129,11 +139,52 @@ public final class Piece {
         }
     }
 
+    /** Takes other settings, which may be another kind of building's: then also how that kind stands, where the two differ. */
+    public void become(BuildingParams to) {
+        Piece was = of("", building()), now = of("", to);
+        params = now.params;
+        if (was.fit != now.fit) fit = now.fit;
+        if (was.margin != now.margin) margin = now.margin;
+        if (was.base != now.base) base = now.base;
+        if (was.steps != now.steps) steps = now.steps;
+        if (was.autoY != now.autoY) autoY = now.autoY;
+    }
+
+    public Door door(int id) {
+        for (Door d : doors) if (d.id == id) return d;
+        return null;
+    }
+
+    /** Adds a change, under an id of its own. */
+    public Door add(Door d) {
+        d.id = nextId();
+        nextDoor = d.id + 1;
+        doors.add(d);
+        return d;
+    }
+
+    private int nextId() {
+        int id = Math.max(1, nextDoor);
+        for (Door o : doors) id = Math.max(id, o.id + 1);
+        return id;
+    }
+
+    /** All that decides its blocks before it meets the ground, as a key. */
+    public String look() {
+        StringBuilder k = new StringBuilder().append(turns).append('|').append(params);
+        for (Door d : doors) k.append('|').append(d.toJson());
+        return k.toString();
+    }
+
     public String toJson() {
-        return new JsonOut().put("id", id).put("name", name).put("preset", preset).put("params", params)
+        JsonOut o = new JsonOut().put("id", id).put("name", name).put("preset", preset).put("params", params)
                 .put("x", x).put("y", y).put("z", z).put("turns", turns).put("autoY", autoY).put("lift", lift)
                 .put("fit", fit.name()).put("margin", margin).put("edge", edge.name()).put("base", base.name())
-                .put("steps", steps).put("locked", locked).toString();
+                .put("steps", steps).put("locked", locked);
+        // Left out of buildings as they come, so older projects read and compare as they were.
+        if (!doors.isEmpty()) o.raw("doors", doors.stream().map(Door::toJson).toList().toString());
+        if (nextId() > 1) o.put("nextDoor", nextId());
+        return o.toString();
     }
 
     public static Piece fromJson(String json) {
@@ -158,6 +209,11 @@ public final class Piece {
         p.base = JsonOut.choice(o, "base", Base.class, Base.ARCADED);
         p.steps = JsonOut.bool(o, "steps", true);
         p.locked = JsonOut.bool(o, "locked", false);
+        if (o.get("doors") instanceof List<?> l) for (Object d : l) {
+            Door door = p.doors.size() < MAX_DOORS && d instanceof Map<?, ?> ? Door.read(io.github.tjhgibbs.capella.core.util.Json.object(d)) : null;
+            if (door != null && p.door(door.id) == null) p.doors.add(door);
+        }
+        p.nextDoor = Math.clamp(JsonOut.integer(o, "nextDoor", 0), 0, MAX_ID);
         return p;
     }
 }

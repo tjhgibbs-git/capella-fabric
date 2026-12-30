@@ -2,10 +2,14 @@ package io.github.tjhgibbs.capella.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.tjhgibbs.capella.core.compose.Composer;
+import io.github.tjhgibbs.capella.core.compose.Door;
+import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Link;
 import io.github.tjhgibbs.capella.core.compose.Piece;
+import io.github.tjhgibbs.capella.core.compose.Project;
 import io.github.tjhgibbs.capella.core.compose.Socket;
+import io.github.tjhgibbs.capella.core.compose.Sockets;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Param;
 import io.github.tjhgibbs.capella.core.params.Params;
@@ -23,6 +27,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.locale.Language;
@@ -51,7 +56,7 @@ import java.util.function.Consumer;
  *
  * <pre>
  * +----------------------------------------------------------------------+
- * | Castle ▾   [Select][Add][Connect]      Building 40%    [<][>] [Done]  |
+ * | Castle ▾  [Select][Add][Connect][Doors]  Building 40%  [<][>] [Done]  |
  * +-----------+--------------------------------------------+--------------+
  * | what the  |                                            | the selected |
  * | tool      |             the world itself               | thing's      |
@@ -62,7 +67,7 @@ import java.util.function.Consumer;
  * </pre>
  */
 public final class ComposeScreen extends Screen {
-    enum Tool { SELECT, ADD, CONNECT }
+    enum Tool { SELECT, ADD, CONNECT, DOORS }
 
     private static final int TOP = 24, FOOT = 15, ROW = 20, PAD = 4, UNDO = 32;
     private static final int PANEL = 0xB4101418, LINE = 0x40FFFFFF, GOLD = 0xFFFFD866, GREY = 0xFFB8B8B8, AMBER = 0xFFFFB347, RED = 0xFFFF6B5E;
@@ -76,6 +81,9 @@ public final class ComposeScreen extends Screen {
     private static int selected;
     private static Link.Kind kind = Link.Kind.GALLERY;
     private static int leftScroll;
+    /** What a click on a wall adds with the door tool. */
+    private static Door.Kind doorKind = Door.Kind.SINGLE;
+    private static boolean doorBalcony;
 
     private final Screen parent;
     private final ScrollColumn left = new ScrollColumn(), right = new ScrollColumn();
@@ -110,10 +118,21 @@ public final class ComposeScreen extends Screen {
     private boolean hidHud;
     private final List<KeyMapping> flying = new ArrayList<>();
 
-    /** What the mouse is over. A socket or a building, and always the ground behind if there is any. */
-    private record Hover(int piece, int link, Socket socket, BlockPos ground) {
-        static final Hover NONE = new Hover(0, 0, null, null);
+    /** What the mouse is over. A socket, a door or a building, and always the ground behind if there is any. */
+    private record Hover(int piece, int link, Socket socket, Doors.Mark door, BlockPos ground) {
+        static final Hover NONE = new Hover(0, 0, null, null, null);
     }
+
+    /** The door picked with the door tool, in the selected building: the change made to it if there is one, and its own place if it came with the building. */
+    private record Pick(int change, Door.Spot was) {
+    }
+
+    private Pick pick;
+    /** A door held down by the mouse, and whether it is being dragged. */
+    private Doors.Mark pressedDoor;
+    private boolean draggingDoor;
+    /** Where the door in hand would go; null off any wall. */
+    private DoorFitter.Place place;
 
     public ComposeScreen(Screen parent) {
         super(Component.translatable("capella.compose.title"));
@@ -210,9 +229,18 @@ public final class ComposeScreen extends Screen {
         piece = null;
         link = null;
         params = null;
-        if (ComposeClient.project == null || selected == 0) return;
-        Piece p = ComposeClient.project.piece(selected);
-        Link k = ComposeClient.project.link(selected);
+        if (ComposeClient.project != null && selected != 0) load(ComposeClient.project);
+        if (piece == null) {
+            // It went while one of its doors was in hand.
+            pressedDoor = null;
+            draggingDoor = false;
+            place = null;
+        }
+    }
+
+    private void load(Project project) {
+        Piece p = project.piece(selected);
+        Link k = project.link(selected);
         if (p != null) {
             piece = p.copy();
             params = p.building();
@@ -222,17 +250,22 @@ public final class ComposeScreen extends Screen {
 
     private void select(int id) {
         flush();
+        rebuild = true;
+        // What is here may be newer than what the server has answered with so far.
+        if (selected == id && (piece != null || link != null)) return;
         if (selected != id) {
+            pick = null;
             selected = id;
             right.scroll(0);
         }
         load();
-        rebuild = true;
     }
 
     private void setTool(Tool t) {
         tool = t;
         from = null;
+        pick = null;
+        place = null;
         if (t != Tool.ADD) held = null;
         leftScroll = 0;
         rebuild = true;
@@ -264,7 +297,7 @@ public final class ComposeScreen extends Screen {
      * the answer to "New project" comes while its button is still held, and without a rebuild there is no undo button to draw.
      */
     private boolean stale() {
-        return built != (ComposeClient.project != null) || rebuild && !isDragging() && !dragging;
+        return built != (ComposeClient.project != null) || rebuild && !isDragging() && !dragging && pressedDoor == null;
     }
 
     // ---- Layout ----------------------------------------------------------------------------------
@@ -278,7 +311,7 @@ public final class ComposeScreen extends Screen {
     }
 
     private boolean inspecting() {
-        return piece != null || link != null;
+        return tool == Tool.DOORS ? picked() != null : piece != null || link != null;
     }
 
     private int panelBottom() {
@@ -317,13 +350,17 @@ public final class ComposeScreen extends Screen {
         String name = ComposeClient.project.name;
         if (font.width(name) > nameW - 18) name = font.plainSubstrByWidth(name, nameW - 24) + "…";
         addRenderableWidget(Button.builder(Component.literal(name + " ▾"), b -> projects()).bounds(PAD, y, nameW, h).tooltip(tip("projects.tip")).build());
-        int tw = Math.clamp((width - nameW - 225) / 3, 44, 62), x = PAD + nameW + 6;
+        int tw = toolW(nameW), x = PAD + nameW + 6;
         for (Tool t : Tool.values()) {
             Button b = Button.builder(tr("tool." + low(t)), w -> setTool(t)).bounds(x, y, tw, h).tooltip(tip("tool." + low(t) + ".tip")).build();
             b.setOverrideRenderHighlightedSprite(() -> tool == t);
             addRenderableWidget(b);
             x += tw + 1;
         }
+    }
+
+    private int toolW(int nameW) {
+        return Math.clamp((width - nameW - 177) / Tool.values().length, 36, 62);
     }
 
     private void projects() {
@@ -392,6 +429,31 @@ public final class ComposeScreen extends Screen {
                     row(left, r, ListRow.HEIGHT);
                 }
             }
+            case DOORS -> {
+                left.header(tr("doors.add"));
+                for (Door.Kind k : Door.Kind.values()) {
+                    ListRow r = new ListRow(tr("door.kind." + low(k)), w, () -> doorKind == k, () -> doorKind = k);
+                    r.setTooltip(tip("door.kind." + low(k) + ".tip"));
+                    row(left, r, ListRow.HEIGHT);
+                }
+                row(left, CycleButton.onOffBuilder(doorBalcony).withTooltip(v -> tip("door.balcony.tip"))
+                        .create(0, 0, w, ROW - 2, tr("door.balcony"), (b, v) -> doorBalcony = v), ROW);
+                ComposeClient.PieceInfo i = piece == null ? null : ComposeClient.pieces.get(piece.id);
+                if (i == null) break;
+                left.header(tr("doors.of", nameOf(piece)));
+                for (Doors.Mark m : i.doors()) {
+                    row(left, new ListRow(doorName(m), w, () -> m.equals(picked()), () -> pick(m)), ListRow.HEIGHT);
+                }
+                if (!piece.doors.isEmpty() && !piece.locked) {
+                    row(left, button("doors.reset", () -> {
+                        piece.doors.clear();
+                        pick = null;
+                        touched();
+                        rebuild = true;
+                    }), ROW);
+                    fixWidths(w);
+                }
+            }
         }
         left.scroll(leftScroll);
         left.layout();
@@ -432,7 +494,8 @@ public final class ComposeScreen extends Screen {
         int x = width - rightW() - PAD;
         right.bounds(x + 3, TOP + PAD + headH() + 3, rightW() - 5, panelBottom() - TOP - PAD - headH() - 5);
         int w = right.innerWidth();
-        if (piece != null) pieceSettings(w);
+        if (tool == Tool.DOORS) doorSettings(w);
+        else if (piece != null) pieceSettings(w);
         else linkSettings(w);
         right.layout();
     }
@@ -445,6 +508,11 @@ public final class ComposeScreen extends Screen {
     private List<FormattedCharSequence> warnings() {
         List<FormattedCharSequence> out = new ArrayList<>();
         int w = rightW() - 8;
+        if (tool == Tool.DOORS) {
+            Doors.Mark m = picked();
+            if (m != null && !m.problem().isEmpty()) out.addAll(font.split(tr("door.problem." + m.problem()), w));
+            return out;
+        }
         if (link != null) {
             ComposeClient.LinkInfo i = ComposeClient.links.get(link.id);
             if (i != null && !i.problem().isEmpty()) out.addAll(font.split(tr("problem." + i.problem()), w));
@@ -473,6 +541,7 @@ public final class ComposeScreen extends Screen {
         }
         two(right, w, button("rotate", () -> rotate(piece, true)), button("duplicate", this::duplicate));
         two(right, w, button("lock", () -> lock(true)), button("delete", this::delete));
+        two(right, w, button("doors", () -> setTool(Tool.DOORS)), button("advanced", this::advanced));
         right.header(tr("ground"));
         boolean wall = piece.type().wall();
         Piece.Fit[] fits = Piece.drapes(piece.type()) ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
@@ -507,6 +576,48 @@ public final class ComposeScreen extends Screen {
             params.seed(1 + (long) (Math.random() * 1_000_000_000));
             touched();
         }), ROW);
+        fixWidths(w);
+    }
+
+    /** Opens the full editor, with every setting there is, on the selected building; and takes up what it is left as. */
+    private void advanced() {
+        flush();
+        int id = piece.id;
+        String was = piece.params;
+        // A building that came from no preset is reset to, and named after, the first of its type.
+        String preset = !piece.preset.isEmpty() && Presets.exists(piece.preset) ? piece.preset
+                : Presets.all().stream().filter(p -> p.params(1).get(Params.TYPE) == piece.type()).map(Presets.Preset::id).findFirst().orElse("parish");
+        Minecraft.getInstance().setScreenAndShow(new GeneratorScreen(this, preset, params, (chosen, b) -> {
+            Piece now = ComposeClient.project == null ? null : ComposeClient.project.piece(id);
+            if (now == null || b.encode().equals(was)) return;
+            Piece p = now.copy();
+            if (!chosen.equals(preset)) p.preset = chosen;
+            p.become(b);
+            // One that no longer looks for its own level stays at the one it has.
+            ComposeClient.PieceInfo i = ComposeClient.pieces.get(id);
+            if (now.autoY && !p.autoY && i != null) p.y = i.y();
+            ComposeClient.put(p);
+        }));
+    }
+
+    private void doorSettings(int w) {
+        Doors.Mark m = picked();
+        if (m == null) return;
+        if (piece.locked) {
+            row(right, button("unlock", () -> lock(false)), ROW);
+            right.header(tr("locked"));
+        } else if (m.gone()) {
+            row(right, button("door.open", this::restoreDoor), ROW);
+        } else {
+            Door d = change(piece, m, false);
+            row(right, button(m.was() != null ? "door.wall_up" : "door.remove", this::removeDoor), ROW);
+            if (d != null && m.was() != null && !d.asBuilt()) row(right, button("door.back", this::restoreDoor), ROW);
+            row(right, CycleButton.builder((Door.Kind k) -> tr("door.kind." + low(k)), d != null && d.kind != null ? d.kind : m.kind())
+                    .withValues(Door.Kind.values()).withTooltip(k -> tip("door.kind." + low(k) + ".tip"))
+                    .create(0, 0, w, ROW - 2, tr("door.kind"), (b, k) -> editDoor(o -> o.kind = k)), ROW);
+            row(right, CycleButton.onOffBuilder(d != null && d.balcony).withTooltip(v -> tip("door.balcony.tip"))
+                    .create(0, 0, w, ROW - 2, tr("door.balcony"), (b, v) -> editDoor(o -> o.balcony = v)), ROW);
+        }
         fixWidths(w);
     }
 
@@ -654,6 +765,162 @@ public final class ComposeScreen extends Screen {
         select(0);
     }
 
+    // ---- Doors -----------------------------------------------------------------------------------
+
+    private static Component doorName(Doors.Mark m) {
+        Component c = tr("door.row", m.gone() ? tr("door.gone") : tr("door.kind." + low(m.kind())), side(m), m.y());
+        return m.problem().isEmpty() ? c : Component.literal("⚠ ").append(c);
+    }
+
+    private static Component side(Doors.Mark m) {
+        return tr("side." + (m.dx() > 0 ? "east" : m.dx() < 0 ? "west" : m.dz() > 0 ? "south" : "north"));
+    }
+
+    private void pick(Doors.Mark m) {
+        pick = new Pick(m.id(), m.was());
+        rebuild = true;
+    }
+
+    /** The picked door as the server last had it; null if none is picked, or it is not built yet. */
+    private Doors.Mark picked() {
+        ComposeClient.PieceInfo i = pick == null || piece == null ? null : ComposeClient.pieces.get(piece.id);
+        if (i == null) return null;
+        for (Doors.Mark m : i.doors()) if (m.id() == pick.change && m.id() != 0) return m;
+        for (Doors.Mark m : i.doors()) if (m.was() != null && m.was().equals(pick.was)) return m;
+        return null;
+    }
+
+    /** What has been changed about a door of a piece, or with {@code make} a new change that changes nothing yet. */
+    private static Door change(Piece p, Doors.Mark m, boolean make) {
+        for (Door d : p.doors) if (d.id == m.id() || d.was != null && d.was.equals(m.was())) return d;
+        if (!make) return null;
+        Door d = new Door();
+        d.was = d.at = m.was();
+        d.kind = null;
+        return p.add(d);
+    }
+
+    private void editDoor(Consumer<Door> with) {
+        Doors.Mark m = picked();
+        if (m == null) return;
+        if (piece.locked) {
+            toast(tr("error.locked"), RED);
+            return;
+        }
+        Door d = change(piece, m, true);
+        with.accept(d);
+        pick = new Pick(d.id, d.was);
+        // Nothing left to say about it.
+        if (d.was == null && d.at == null || d.asBuilt() && !d.balcony) piece.doors.remove(d);
+        touched();
+    }
+
+    private void removeDoor() {
+        editDoor(d -> d.at = null);
+        rebuild = true;
+    }
+
+    private void restoreDoor() {
+        editDoor(d -> {
+            d.at = d.was;
+            d.kind = null;
+            d.balcony = false;
+        });
+        rebuild = true;
+    }
+
+    private void addDoor(DoorFitter.Place at) {
+        select(at.piece());
+        if (piece == null) return;
+        if (piece.doors.size() >= Piece.MAX_DOORS) {
+            toast(tr("door.problem.many"), RED);
+            return;
+        }
+        Door d = new Door();
+        d.at = at.spot();
+        d.kind = at.kind();
+        d.balcony = doorBalcony;
+        piece.add(d);
+        pick = new Pick(d.id, null);
+        touched();
+    }
+
+    /** The building without one of its doors, which is what that door is moved about on. */
+    private static Piece without(Piece p, Doors.Mark m) {
+        Piece q = p.copy();
+        Door d = change(q, m, true);
+        d.at = null;
+        if (d.was == null) q.doors.remove(d);
+        return q;
+    }
+
+    /** Where a door goes for a point on the screen. {@code moving} is one being dragged, which stays on its building. */
+    private DoorFitter.Place placeAt(double mx, double my, Doors.Mark moving) {
+        if (!overWorld(mx, my)) return null;
+        BlockHitResult r = look(mx, my, null, false);
+        if (r == null) return null;
+        int id = pieceAt(r.getBlockPos());
+        if (id == 0 || moving != null && id != selected) return null;
+        Piece p = id == selected && piece != null ? piece : ComposeClient.project.piece(id);
+        ComposeClient.PieceInfo i = ComposeClient.pieces.get(id);
+        if (p == null || p.locked) return null;
+        Piece bare = moving == null ? p : without(p, moving);
+        DoorFitter f = DoorFitter.of(bare, i);
+        if (f == null) return null;
+        return f.aim(bare, i, camera().position(), r, moving == null ? doorKind : kindOf(moving));
+    }
+
+    private Door.Kind kindOf(Doors.Mark m) {
+        Door d = change(piece, m, false);
+        return d != null && d.kind != null ? d.kind : m.kind();
+    }
+
+    private void moveDoor(DoorFitter.Place to) {
+        Door.Kind k = to.kind();
+        editDoor(d -> {
+            d.at = to.spot();
+            if (d.kind == null) d.kind = k;
+        });
+    }
+
+    /** Whether the server may not have built the last change to the selected building yet. */
+    private boolean ahead() {
+        Piece there = ComposeClient.project == null ? null : ComposeClient.project.piece(piece.id);
+        return there != null && (ComposeClient.busy || !there.look().equals(piece.look()));
+    }
+
+    /** Where a door of the selected building is, or will be once the server has built the last change to it. */
+    private BlockPos spot(Doors.Mark m, DoorFitter f, ComposeClient.PieceInfo i) {
+        Door d = f != null && ahead() ? change(piece, m, false) : null;
+        return d == null || d.at == null ? new BlockPos(m.x(), m.y(), m.z()) : f.world(piece, i, d.at);
+    }
+
+    /** Moves the picked door along its wall, or to the next floor up or down. */
+    private void nudgeDoor(int dx, int dz, int up, int by) {
+        Doors.Mark m = picked();
+        if (m == null || m.gone()) return;
+        if (piece.locked) {
+            toast(tr("error.locked"), RED);
+            return;
+        }
+        ComposeClient.PieceInfo i = ComposeClient.pieces.get(piece.id);
+        Piece bare = without(piece, m);
+        DoorFitter f = DoorFitter.now(bare, i);
+        if (f == null) return;
+        // From where the last key put it, which the server may not have built yet.
+        BlockPos at = spot(m, f, i);
+        int x = at.getX(), y = at.getY(), z = at.getZ();
+        Direction side = Direction.getApproximateNearest(m.dx(), 0, m.dz());
+        for (int k = up == 0 ? by : 3; k <= (up == 0 ? by + 12 : 18); k++) {
+            DoorFitter.Place to = f.at(bare, i, new BlockPos(x + dx * k, y + (up == 0 ? 1 : up * k), z + dz * k), side, kindOf(m));
+            if (to.spot() == null || to.dx() != m.dx() || to.dz() != m.dz()) continue;
+            if (up == 0 ? to.y() != y || (to.x() - x) * dx + (to.z() - z) * dz <= 0 : (to.y() - y) * up <= 0) continue;
+            moveDoor(to);
+            return;
+        }
+        toast(tr("door.problem.end"), AMBER);
+    }
+
     /** Turns a building about the middle of its footprint, so it stays where it is. */
     private void rotate(Piece p, boolean send) {
         Ghost now = Ghost.of(p.params, p.turns);
@@ -747,7 +1014,8 @@ public final class ComposeScreen extends Screen {
         ComposeClient.PieceInfo i = ComposeClient.pieces.get(e.piece);
         if (i == null) return List.of();
         if (e.socket.isEmpty()) return i.sockets();
-        return i.sockets().stream().filter(s -> s.id().equals(e.socket)).toList();
+        Socket s = Sockets.resolve(i.sockets(), e.socket);
+        return s == null ? List.of() : List.of(s);
     }
 
     private void join(Link.End end) {
@@ -816,11 +1084,25 @@ public final class ComposeScreen extends Screen {
                 && p.getY() >= lo[1] - 40 && p.getY() <= hi[1] + grow;
     }
 
+    /** The first block face under a point on the screen, looking through the box of a piece if given one. */
+    private BlockHitResult look(double mx, double my, ComposeClient.PieceInfo skip, boolean water) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return null;
+        Vec3 eye = camera().position(), d = ray(mx, my), at = eye;
+        for (int i = 0; i < 400; i++) {
+            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, mc.player));
+            if (r.getType() == HitResult.Type.MISS) return null;
+            if (skip == null || !inside(skip.min(), skip.max(), r.getBlockPos(), 0)) return r;
+            at = r.getLocation().add(d.scale(1.01));
+        }
+        return null;
+    }
+
     /** The first block under the mouse, looking through the piece being moved. */
     private BlockPos hit(double mx, double my, int through) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return null;
-        Vec3 eye = camera().position(), d = ray(mx, my), at = eye;
+        Vec3 eye = camera().position(), d = ray(mx, my);
         // What stands in water is put on its surface.
         Piece moving = through != 0 ? ComposeClient.project.piece(through) : tool == Tool.ADD ? held : null;
         boolean water = moving != null && moving.type().harbour();
@@ -831,13 +1113,24 @@ public final class ComposeScreen extends Screen {
             BlockPos p = BlockPos.containing(eye.x + d.x * t, moving.y - moving.lift - 0.5, eye.z + d.z * t);
             if (t > 0 && t < REACH && inside(skip.min(), skip.max(), p, 0)) return p;
         }
-        for (int i = 0; i < 400; i++) {
-            BlockHitResult r = mc.level.clip(new ClipContext(at, eye.add(d.scale(REACH)), ClipContext.Block.OUTLINE, water ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, mc.player));
-            if (r.getType() == HitResult.Type.MISS) return null;
-            if (skip == null || !inside(skip.min(), skip.max(), r.getBlockPos(), 0)) return r.getBlockPos();
-            at = r.getLocation().add(d.scale(1.01));
+        BlockHitResult r = look(mx, my, skip, water);
+        return r == null ? null : r.getBlockPos();
+    }
+
+    /** The smallest building whose box has this block in it, or 0. */
+    private static int pieceAt(BlockPos p) {
+        int found = 0;
+        long size = Long.MAX_VALUE;
+        for (Map.Entry<Integer, ComposeClient.PieceInfo> e : ComposeClient.pieces.entrySet()) {
+            int[] lo = e.getValue().min(), hi = e.getValue().max();
+            long v = (long) (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1);
+            boolean in = p.getX() >= lo[0] && p.getX() <= hi[0] && p.getY() >= lo[1] && p.getY() <= hi[1] && p.getZ() >= lo[2] && p.getZ() <= hi[2];
+            if (in && v < size) {
+                found = e.getKey();
+                size = v;
+            }
         }
-        return null;
+        return found;
     }
 
     private Hover hoverAt(double mx, double my) {
@@ -857,19 +1150,39 @@ public final class ComposeScreen extends Screen {
                     of = e.getKey();
                 }
             }
-            if (best != null) return new Hover(of, 0, best, hit);
+            if (best != null) return new Hover(of, 0, best, null, hit);
         }
-        int found = 0;
-        long size = Long.MAX_VALUE;
-        if (hit != null) for (Map.Entry<Integer, ComposeClient.PieceInfo> e : ComposeClient.pieces.entrySet()) {
-            int[] lo = e.getValue().min(), hi = e.getValue().max();
-            long v = (long) (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) * (hi[2] - lo[2] + 1);
-            boolean in = hit.getX() >= lo[0] && hit.getX() <= hi[0] && hit.getY() >= lo[1] && hit.getY() <= hi[1] && hit.getZ() >= lo[2] && hit.getZ() <= hi[2];
-            if (in && v < size) {
-                found = e.getKey();
-                size = v;
+        if (tool == Tool.DOORS) {
+            Doors.Mark best = null;
+            int of = 0;
+            double near = 8;
+            for (Map.Entry<Integer, ComposeClient.PieceInfo> e : ComposeClient.pieces.entrySet()) for (Doors.Mark m : e.getValue().doors()) {
+                double[] q = dot(m);
+                if (q == null) continue;
+                double d = Math.hypot(q[0] - mx, q[1] - my);
+                if (d < near) {
+                    near = d;
+                    best = m;
+                    of = e.getKey();
+                }
             }
+            if (best == null) {
+                // Anywhere in the doorway is that door too, unless something stands in front of it.
+                BlockHitResult r = look(mx, my, null, false);
+                Vec3 eye = camera().position(), far = eye.add(ray(mx, my).scale(320));
+                double reach = r == null ? 320 : r.getLocation().distanceTo(eye) + 0.1;
+                for (Map.Entry<Integer, ComposeClient.PieceInfo> e : ComposeClient.pieces.entrySet()) for (Doors.Mark m : e.getValue().doors()) {
+                    if (m.gone() || dot(m) == null) continue;
+                    Vec3 at = opening(m.x(), m.y(), m.z(), m.dx(), m.dz(), m.width(), m.height(), 0).clip(eye, far).orElse(null);
+                    if (at == null || at.distanceTo(eye) > reach) continue;
+                    reach = at.distanceTo(eye);
+                    best = m;
+                    of = e.getKey();
+                }
+            }
+            if (best != null) return new Hover(of, 0, null, best, hit);
         }
+        int found = hit == null ? 0 : pieceAt(hit);
         int link = 0;
         if (found == 0 && hit != null && tool == Tool.SELECT) {
             for (Map.Entry<Integer, ComposeClient.LinkInfo> e : ComposeClient.links.entrySet()) {
@@ -877,7 +1190,7 @@ public final class ComposeScreen extends Screen {
                 if (k != null && onLink(e.getValue(), hit, k.width / 2.0 + 1.5)) link = e.getKey();
             }
         }
-        return new Hover(found, link, null, hit);
+        return new Hover(found, link, null, null, hit);
     }
 
     private static boolean onLink(ComposeClient.LinkInfo i, BlockPos p, double half) {
@@ -891,11 +1204,21 @@ public final class ComposeScreen extends Screen {
         return off <= half && p.getY() < deck + 10 && p.getY() > deck - 60;
     }
 
-    /** A socket's dot on the screen; null if it faces away or is out of sight. */
     private double[] dot(Socket s) {
-        double x = s.x() + 0.5 + s.dx() * 0.6, y = s.y() + 1, z = s.z() + 0.5 + s.dz() * 0.6;
+        return dot(s.x(), s.y(), s.z(), s.dx(), s.dz());
+    }
+
+    /** In the middle of the doorway, which for an even width is between two blocks. */
+    private double[] dot(Doors.Mark m) {
+        double middle = Doors.first(m.dx(), m.dz(), m.dx() != 0 ? m.z() : m.x(), m.width()) + m.width() / 2.0;
+        return dot(m.dx() != 0 ? m.x() : middle - 0.5, m.y(), m.dx() != 0 ? middle - 0.5 : m.z(), m.dx(), m.dz());
+    }
+
+    /** The dot on the screen of an opening in a wall; null if it faces away or is out of sight. */
+    private double[] dot(double bx, double by, double bz, int dx, int dz) {
+        double x = bx + 0.5 + dx * 0.6, y = by + 1, z = bz + 0.5 + dz * 0.6;
         Vec3 e = camera().position();
-        if ((e.x - x) * s.dx() + (e.z - z) * s.dz() < 0) return null;
+        if ((e.x - x) * dx + (e.z - z) * dz < 0) return null;
         double[] q = project(x, y, z);
         return q == null || q[2] > 320 || !overWorld(q[0], q[1]) ? null : q;
     }
@@ -972,6 +1295,27 @@ public final class ComposeScreen extends Screen {
                 Link.End end = endAt(h);
                 if (end != null) join(end);
             }
+            case DOORS -> {
+                Piece over = h.piece == 0 ? null : ComposeClient.project.piece(h.piece);
+                if (h.door != null) {
+                    select(h.piece);
+                    pick(h.door);
+                    if (piece != null && !piece.locked && !h.door.gone()) {
+                        pressedDoor = h.door;
+                        pressX = e.x();
+                        pressY = e.y();
+                    }
+                    break;
+                }
+                DoorFitter.Place at = placeAt(e.x(), e.y(), null);
+                if (at != null && at.spot() != null) addDoor(at);
+                else if (at != null) toast(tr("door.problem." + at.problem()), RED);
+                else if (over != null && over.locked) toast(tr("error.locked"), RED);
+                else {
+                    pick = null;
+                    rebuild = true;
+                }
+            }
         }
         return true;
     }
@@ -983,6 +1327,10 @@ public final class ComposeScreen extends Screen {
             // Drag the world by the pointer: the same feel at any window size and field of view.
             double k = 1.1 * mc.gui.screen().height / 480.0 * Math.max(1, 480.0 / height);
             if (mc.player != null) mc.player.turn(dx * 2.4 * k, dy * 2.4 * k);
+            return true;
+        }
+        if (pressedDoor != null) {
+            if (Math.hypot(e.x() - pressX, e.y() - pressY) > 4) draggingDoor = true;
             return true;
         }
         if (pressed != null) {
@@ -1000,6 +1348,14 @@ public final class ComposeScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent e) {
         if (e.isRightMouse()) {
             looking = false;
+            return true;
+        }
+        if (pressedDoor != null) {
+            DoorFitter.Place to = draggingDoor ? placeAt(e.x(), e.y(), pressedDoor) : null;
+            pressedDoor = null;
+            draggingDoor = false;
+            if (to != null && to.spot() != null) moveDoor(to);
+            else if (to != null) toast(tr("door.problem." + to.problem()), RED);
             return true;
         }
         if (pressed != null) {
@@ -1048,7 +1404,14 @@ public final class ComposeScreen extends Screen {
                 dragging = false;
                 pressed = null;
                 held = null;
+            } else if (pressedDoor != null) {
+                pressedDoor = null;
+                draggingDoor = false;
             } else if (from != null) from = null;
+            else if (pick != null) {
+                pick = null;
+                rebuild = true;
+            }
             else if (held != null || tool != Tool.SELECT) setTool(Tool.SELECT);
             else if (selected != 0) select(0);
             else onClose();
@@ -1062,9 +1425,19 @@ public final class ComposeScreen extends Screen {
             return true;
         }
         if (ComposeClient.project != null) {
-            if (k == InputConstants.KEY_1 || k == InputConstants.KEY_2 || k == InputConstants.KEY_3) {
-                setTool(Tool.values()[k - InputConstants.KEY_1]);
+            int number = List.of(InputConstants.KEY_1, InputConstants.KEY_2, InputConstants.KEY_3, InputConstants.KEY_4).indexOf(k);
+            if (number >= 0) {
+                setTool(Tool.values()[number]);
                 return true;
+            }
+            if (tool == Tool.DOORS) {
+                // Here these are about the door, never the building.
+                if (k == InputConstants.KEY_DELETE || k == InputConstants.KEY_BACKSPACE) {
+                    Doors.Mark m = picked();
+                    if (m != null && !m.gone()) removeDoor();
+                    return true;
+                }
+                if (k == InputConstants.KEY_R || doorArrow(k, e.hasShiftDown() ? 8 : 1)) return true;
             }
             if (k == InputConstants.KEY_R) {
                 if (held != null) {
@@ -1082,7 +1455,7 @@ public final class ComposeScreen extends Screen {
                 delete();
                 return true;
             }
-            if (piece != null && arrow(k, e.hasShiftDown() ? 8 : 1)) return true;
+            if (piece != null && tool != Tool.DOORS && arrow(k, e.hasShiftDown() ? 8 : 1)) return true;
         }
         if (CapellaClient.composeKey.matches(e)) {
             onClose();
@@ -1109,6 +1482,17 @@ public final class ComposeScreen extends Screen {
         return super.keyReleased(e);
     }
 
+    /** Left and right move the picked door along its wall as seen from here; up and down, or Page Up and Down, a floor. */
+    private boolean doorArrow(int k, int by) {
+        Doors.Mark m = picked();
+        int up = k == InputConstants.KEY_UP || k == InputConstants.KEY_PAGEUP ? 1 : k == InputConstants.KEY_DOWN || k == InputConstants.KEY_PAGEDOWN ? -1 : 0;
+        int across = k == InputConstants.KEY_RIGHT ? 1 : k == InputConstants.KEY_LEFT ? -1 : 0;
+        if (up == 0 && across == 0) return false;
+        // Facing the wall, right is a quarter turn clockwise from the way in.
+        if (m != null) nudgeDoor(across * m.dz(), across * -m.dx(), up, by);
+        return true;
+    }
+
     /** Arrow keys move the selection as seen from here; Page Up and Down raise and lower it. */
     private boolean arrow(int k, int by) {
         if (k == InputConstants.KEY_PAGEUP || k == InputConstants.KEY_PAGEDOWN) {
@@ -1130,10 +1514,12 @@ public final class ComposeScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor g) {
         if (stale()) rebuildWidgets();
         double mx = mouseX(), my = mouseY();
-        hover = looking || dragging ? Hover.NONE : hoverAt(mx, my);
+        hover = looking || dragging || draggingDoor ? Hover.NONE : hoverAt(mx, my);
+        place = tool != Tool.DOORS || looking || ComposeClient.project == null || hover.door != null ? null : placeAt(mx, my, draggingDoor ? pressedDoor : null);
         if (held != null && !dragging && overWorld(mx, my)) aim(held, mx, my);
         boolean open = ComposeClient.project != null;
         if (open && tool == Tool.CONNECT) sockets(g);
+        if (open && tool == Tool.DOORS) doors(g);
 
         g.fill(0, 0, width, TOP, PANEL);
         g.fill(0, height - FOOT, width, height, PANEL);
@@ -1183,10 +1569,13 @@ public final class ComposeScreen extends Screen {
     private void head(GuiGraphicsExtractor g) {
         int x = width - PAD - rightW(), y = TOP + PAD;
         g.fill(x, y, x + rightW(), panelBottom(), PANEL);
-        Component name = piece != null ? nameOf(piece) : tr("kind." + low(link.kind));
+        Doors.Mark door = tool == Tool.DOORS ? picked() : null;
+        Component name = door != null ? door.gone() ? tr("door.gone") : tr("door.kind." + low(kindOf(door)))
+                : piece != null ? nameOf(piece) : tr("kind." + low(link.kind));
         g.text(font, name, x + 5, y + 5, GOLD);
         Component facts = Component.empty();
-        if (piece != null) {
+        if (door != null) facts = tr("facts.door", side(door), door.y());
+        else if (piece != null) {
             ComposeClient.PieceInfo i = ComposeClient.pieces.get(piece.id);
             if (i != null) facts = tr("facts.piece", i.max()[0] - i.min()[0] + 1, i.max()[2] - i.min()[2] + 1, i.max()[1] - i.min()[1] + 1, i.y());
         } else {
@@ -1208,9 +1597,11 @@ public final class ComposeScreen extends Screen {
         boolean placing = ComposeClient.progress > 0;
         Component c = placing ? tr("status.building", Math.round(ComposeClient.progress * 100)) : tr("status.working");
         int w = font.width(c), x = end - w;
-        if (x < PAD + Math.min(leftW(), 110) + 6 + 3 * 45) x = -1000;
+        int nameW = Math.min(leftW(), 110);
+        int tools = PAD + nameW + 6 + Tool.values().length * (toolW(nameW) + 1);
+        if (x < tools) x = -1000;
         if (x > 0) g.text(font, c, x, 6, GREY);
-        int bar = 60, bx = end - bar;
+        int bar = Math.clamp(end - tools - 2, 20, 60), bx = end - bar;
         g.fill(bx, 17, bx + bar, 19, 0x60FFFFFF);
         double p = placing ? ComposeClient.progress : 0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 250.0);
         if (placing) g.fill(bx, 17, bx + (int) (bar * p), 19, GREEN);
@@ -1223,7 +1614,28 @@ public final class ComposeScreen extends Screen {
             case SELECT -> piece != null && !piece.locked ? tr("hint.selected") : tr("hint.select");
             case ADD -> held == null ? tr("hint.add") : Ghost.of(held.params, held.turns) == null ? tr("hint.wait") : landed ? tr("hint.place") : tr("hint.sky");
             case CONNECT -> from == null ? tr("hint.connect") : tr("hint.connect2");
+            case DOORS -> draggingDoor ? tr("hint.door_drag") : picked() != null && !picked().gone() ? tr("hint.door") : tr("hint.doors");
         };
+    }
+
+    private void doors(GuiGraphicsExtractor g) {
+        Doors.Mark chosen = picked();
+        for (Map.Entry<Integer, ComposeClient.PieceInfo> e : ComposeClient.pieces.entrySet()) {
+            boolean near = hover.piece == e.getKey() || selected == e.getKey();
+            for (Doors.Mark m : e.getValue().doors()) {
+                double[] q = draggingDoor && m.equals(pressedDoor) ? null : dot(m);
+                if (q == null) continue;
+                boolean hot = hover.door == m, mine = selected == e.getKey() && m.equals(chosen);
+                int x = (int) q[0], y = (int) q[1], r = hot || mine ? 4 : near ? 3 : 2;
+                g.fill(x - r - 1, y - r - 1, x + r + 1, y + r + 1, 0xC0000000);
+                g.fill(x - r, y - r, x + r, y + r, !m.problem().isEmpty() ? RED : m.gone() ? GREY : GOLD);
+                // Walled up: a ring, not a dot.
+                if (m.gone()) g.fill(x - r + 1, y - r + 1, x + r - 1, y + r - 1, 0xFF20262C);
+                if (hot || mine) g.outline(x - r - 2, y - r - 2, 2 * r + 4, 2 * r + 4, 0xFFFFFFFF);
+            }
+        }
+        if (hover.door != null) g.setTooltipForNextFrame(doorName(hover.door), (int) mouseX(), (int) mouseY());
+        else if (place != null && place.spot() == null) g.setTooltipForNextFrame(tr("door.problem." + place.problem()), (int) mouseX(), (int) mouseY());
     }
 
     private void sockets(GuiGraphicsExtractor g) {
@@ -1265,6 +1677,15 @@ public final class ComposeScreen extends Screen {
         return new AABB(lo[0], lo[1], lo[2], hi[0] + 1, hi[1] + 1, hi[2] + 1).inflate(0.05);
     }
 
+    /** The box of an opening in a wall; with {@code out}, of what stands that far out in front of it instead. */
+    private static AABB opening(int x, int y, int z, int dx, int dz, int width, int height, int out) {
+        int first = Doors.first(dx, dz, dx != 0 ? z : x, width);
+        int near = out == 0 ? 0 : 1, far = Math.max(out, near);
+        int x0 = dx != 0 ? Math.min(x + dx * near, x + dx * far) : first, z0 = dz != 0 ? Math.min(z + dz * near, z + dz * far) : first;
+        int x1 = dx != 0 ? Math.max(x + dx * near, x + dx * far) + 1 : first + width, z1 = dz != 0 ? Math.max(z + dz * near, z + dz * far) + 1 : first + width;
+        return new AABB(x0, y, z0, x1, y + height, z1).inflate(0.06);
+    }
+
     /** Called while a frame is gathered; what it draws shows in the next. */
     void drawWorld() {
         if (ComposeClient.project == null) return;
@@ -1276,7 +1697,7 @@ public final class ComposeScreen extends Screen {
         if (link != null) line(ComposeClient.links.get(link.id), GOLD, 5);
         if (hover.link != 0 && hover.link != selected) line(ComposeClient.links.get(hover.link), 0xC0FFFFFF, 3);
         if (held != null && (landed || dragging)) {
-            Ghost g = Ghost.of(held.params, held.turns);
+            Ghost g = Ghost.of(held);
             if (g != null) {
                 g.draw(held.x, held.y, held.z, eye, 0x59B7FF);
                 AABB b = new AABB(held.x + g.x0, held.y - 1, held.z + g.z0, held.x + g.x1, held.y, held.z + g.z1);
@@ -1285,6 +1706,28 @@ public final class ComposeScreen extends Screen {
                 Vec3 door = new Vec3(held.x + 0.5, held.y + 0.5, held.z + 0.5);
                 double[][] out = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
                 Gizmos.arrow(door, door.add(out[held.turns & 3][0] * 8, 0, out[held.turns & 3][1] * 8), GOLD, 4).setAlwaysOnTop();
+            }
+        }
+        if (tool == Tool.DOORS) {
+            Doors.Mark m = picked();
+            if (m != null && !draggingDoor) {
+                ComposeClient.PieceInfo i = ComposeClient.pieces.get(piece.id);
+                BlockPos at = spot(m, ahead() ? DoorFitter.of(without(piece, m), i) : null, i);
+                Gizmos.cuboid(opening(at.getX(), at.getY(), at.getZ(), m.dx(), m.dz(), m.width(), m.height(), 0), GizmoStyle.stroke(m.gone() ? GREY : GOLD, 3)).setAlwaysOnTop();
+            }
+            if (place != null) {
+                boolean fits = place.spot() != null;
+                int c = fits ? GREEN : RED, w = place.kind().width;
+                Gizmos.cuboid(opening(place.x(), place.y(), place.z(), place.dx(), place.dz(), w, place.height(), 0), GizmoStyle.strokeAndFill(c, 3, c & 0xFFFFFF | 0x50000000)).setAlwaysOnTop();
+                Door moving = draggingDoor && piece != null ? change(piece, pressedDoor, false) : null;
+                boolean balcony = fits && (draggingDoor ? moving != null && moving.balcony : doorBalcony);
+                // Not where the land comes up to it: PieceBuilder hangs none there.
+                for (int k = 2; k <= Doors.BALCONY_OUT && balcony; k++) {
+                    balcony = Minecraft.getInstance().level.getBlockState(new BlockPos(place.x() + place.dx() * k, place.y() - 3, place.z() + place.dz() * k)).isAir();
+                }
+                if (balcony) {
+                    Gizmos.cuboid(opening(place.x(), place.y() - 1, place.z(), place.dx(), place.dz(), w + 2 * Doors.BALCONY_SIDE, 2, Doors.BALCONY_OUT), GizmoStyle.stroke(GOLD, 2));
+                }
             }
         }
         if (tool == Tool.CONNECT && from != null) {

@@ -1,7 +1,11 @@
 package io.github.tjhgibbs.capella.mod.compose;
 
+import io.github.tjhgibbs.capella.core.compose.Composer;
+import io.github.tjhgibbs.capella.core.compose.Door;
+import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Piece;
+import io.github.tjhgibbs.capella.core.compose.Project;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.util.Json;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -151,5 +155,74 @@ public class ComposeGameTests {
                     edit(h, s, op("delete"));
                 }).thenExecuteAfter(20, () -> {
                 }).thenSucceed();
+    }
+
+    /** A tower's own door walled up, and another cut upstairs with a balcony on it: in the world, in the file, and undone. */
+    @GameTest(structure = EMPTY_64, maxTicks = 900)
+    public void doorsAreCutWalledUpAndPutBack(GameTestHelper h) {
+        var server = h.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamerule random_tick_speed 0");
+        land(h);
+        BlockState[] before = snapshot(h);
+        ComposeSite s = ComposeServer.create(h.getLevel(), "gametest doors");
+        Piece p = Piece.of("sentrytower", Presets.get("sentrytower").params(3));
+        BlockPos at = h.absolutePos(new BlockPos(20, 8, 32));
+        p.x = at.getX();
+        p.z = at.getZ();
+        BlockState[][] seen = new BlockState[2][];
+        BlockPos[] door = {null, null};
+        h.startSequence().thenExecute(() -> edit(h, s, op("piece", "piece", p.toJson())))
+                .thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    seen[0] = snapshot(h);
+                    Piece q = s.project.pieces.get(0).copy();
+                    Composer.Shape shape = Composer.shape(q);
+                    Doors.Mark front = shape.doors().get(0);
+                    Door shut = new Door();
+                    shut.was = front.was();
+                    q.add(shut);
+                    Doors.Fit up = null;
+                    Doors on = Doors.on(shape, q);
+                    for (int y = 6; up == null && y < 16; y++) for (int x = -24; x < 24; x++) {
+                        Doors.Fit f = on.fit(x, y, 0, front.dx(), front.dz(), Door.Kind.SINGLE);
+                        if (f.spot() != null && f.y() >= 5) up = f;
+                    }
+                    h.assertTrue(up != null, "no wall upstairs for a door");
+                    Door cut = new Door();
+                    cut.at = up.spot();
+                    cut.kind = Door.Kind.SINGLE;
+                    cut.balcony = true;
+                    q.add(cut);
+                    int y = s.result.pieces().get(q.id).y();
+                    door[0] = new BlockPos(q.x + front.x(), y + front.y(), q.z + front.z());
+                    door[1] = new BlockPos(q.x + up.x() + up.dx() * 2, y + up.y() - 1, q.z + up.z() + up.dz() * 2);
+                    h.assertTrue(h.getLevel().getBlockState(door[1]).isAir(), "something is there already");
+                    edit(h, s, op("piece", "piece", q.toJson()));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    seen[1] = snapshot(h);
+                    h.assertTrue(differs(seen[0], seen[1]) > 20, "no door was cut");
+                    h.assertTrue(h.getLevel().getBlockState(door[0]).isSolidRender(), "the front door is still open: " + h.getLevel().getBlockState(door[0]));
+                    h.assertTrue(!h.getLevel().getBlockState(door[1]).isAir(), "no balcony outside the new door");
+                    // As if the world had been closed and opened again.
+                    s.saveWorld().run();
+                    Path folder = server.getWorldPath(LevelResource.ROOT).resolve("capella").resolve("compose");
+                    ComposeSite again = new ComposeSite(h.getLevel(), Project.fromJson(s.project.toJson()), folder);
+                    h.assertTrue(again.project.pieces.get(0).doors.size() == 2, "the doors were not saved");
+                    edit(h, s, op("undo"));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    h.assertTrue(differs(seen[0], snapshot(h)) == 0, "undo gave something else: " + difference(seen[0], snapshot(h)));
+                    edit(h, s, op("redo"));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    h.assertTrue(differs(seen[1], snapshot(h)) == 0, "redo gave something else: " + difference(seen[1], snapshot(h)));
+                    edit(h, s, op("remove", "id", s.project.pieces.get(0).id));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    BlockState[] after = snapshot(h);
+                    h.assertTrue(differs(before, after) == 0, "land not put back: " + difference(before, after));
+                    edit(h, s, op("delete"));
+                }).thenExecuteAfter(20, () -> h.assertTrue(ComposeServer.site(h.getLevel(), s.project.id) == null, "the project is still there")).thenSucceed();
     }
 }

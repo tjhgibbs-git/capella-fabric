@@ -9,6 +9,7 @@ import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.PriorityQueue;
 import java.util.Set;
@@ -30,6 +31,8 @@ final class PieceBuilder {
     static final int CUT_FACE = 3;
     /** Drops from here up get a parapet to stand behind instead of a kerb. */
     private static final int PARAPET = 6;
+    /** Least drop from a door to the land for a balcony to be hung there; less is a doorstep. */
+    static final int BALCONY_DROP = 3;
     /** Blocks along a draped wall that share a level. */
     private static final int SLICE = 4;
 
@@ -37,7 +40,8 @@ final class PieceBuilder {
     record Lookout(int x, int z, Cells cells) {
     }
 
-    record Result(Cells cells, int y, List<Socket> sockets, int[] min, int[] max, List<String> notes, Site.Plot plot, List<Lookout> lookouts) {
+    record Result(Cells cells, int y, List<Socket> sockets, int[] min, int[] max, List<String> notes, Site.Plot plot, List<Lookout> lookouts,
+                  List<Doors.Mark> doors, int[] drape) {
     }
 
     private final List<Lookout> lookouts = new ArrayList<>();
@@ -57,6 +61,7 @@ final class PieceBuilder {
     /** Each column's own ground floor, relative to the building's; for buildings that step up a hill. */
     private final int[] floors;
     private int[] shift;
+    private int[] slices = {};
     private int y;
     // The worked region: the building's box and room round it for earthworks.
     private int rx0, rz0, rw, rl;
@@ -102,7 +107,7 @@ final class PieceBuilder {
     private Result run(Composer.Shape shape, Set<String> linked) {
         List<Socket> local = shape.sockets();
         int margin = p.fit == Piece.Fit.TERRACE ? p.margin : 1;
-        int room = p.fit == Piece.Fit.FLOAT ? 1 : margin + (p.fit == Piece.Fit.TERRACE ? BANK : 0) + 3;
+        int room = p.fit == Piece.Fit.FLOAT ? shape.balconies().isEmpty() ? 1 : Doors.BALCONY_OUT + 1 : margin + (p.fit == Piece.Fit.TERRACE ? BANK : 0) + 3;
         int steps = p.steps && p.fit != Piece.Fit.FLOAT ? STEPS_MAX : 0;
         rx0 = ox - Math.max(room, steps);
         rz0 = oz - Math.max(room, steps);
@@ -125,18 +130,31 @@ final class PieceBuilder {
         if (p.fit != Piece.Fit.FLOAT) earthworks(margin);
         List<Socket> sockets = new ArrayList<>();
         for (Socket s : local) sockets.add(s.at(p.x, y + shiftAt(s.x() + v.originX, s.z() + v.originZ), p.z));
+        Set<String> hung = new HashSet<>();
+        for (Doors.Balcony b : shape.balconies()) if (!linked.contains(b.socket()) && balcony(b)) hung.add(b.socket());
         if (steps > 0) {
             for (Socket s : sockets) {
+                if (hung.contains(s.id())) continue;
                 if (s.kind() == Socket.Kind.DOOR && Math.abs(s.y() - y - floorAt(s.x() - ox, s.z() - oz)) <= 1 && !linked.contains(s.id())) approach(s);
             }
         }
+        List<Doors.Mark> doors = new ArrayList<>();
+        for (Doors.Mark m : shape.doors()) doors.add(m.at(p.x, y + shiftAt(m.x() + v.originX, m.z() + v.originZ), p.z));
         int lift = 0, drop = 0;
         for (int s : shift) {
             lift = Math.max(lift, s);
             drop = Math.min(drop, s);
         }
         return new Result(out, y, sockets, new int[]{ox, y - v.originY + drop, oz},
-                new int[]{ox + v.width - 1, y - v.originY + v.height - 1 + lift, oz + v.length - 1}, notes, plot(), lookouts);
+                new int[]{ox + v.width - 1, y - v.originY + v.height - 1 + lift, oz + v.length - 1}, notes, plot(), lookouts, doors, slices);
+    }
+
+    /** Hangs a balcony in front of its door, unless the land comes up to it there. */
+    private boolean balcony(Doors.Balcony b) {
+        int up = y + shiftAt(b.x() + v.originX, b.z() + v.originZ), x = p.x + b.x(), z = p.z + b.z();
+        for (int k = 1; k <= Doors.BALCONY_OUT; k++) if (finishedAt(x + b.dx() * k, z + b.dz() * k) > up + b.y() - 1 - BALCONY_DROP) return false;
+        for (Doors.Balcony.Hung h : b.blocks()) out.hang(p.x + h.x(), up + h.y(), p.z + h.z(), h.state(), Layer.MASONRY);
+        return true;
     }
 
     private Site.Plot plot() {
@@ -202,7 +220,14 @@ final class PieceBuilder {
             }
         }
         int base = y - 1 - p.lift;
-        for (int i = 0; i < shift.length; i++) shift[i] = want[(alongX ? i % v.width : i / v.width) / SLICE] - base;
+        slices = want;
+        for (int s = 0; s < n; s++) slices[s] -= base;
+        for (int i = 0; i < shift.length; i++) shift[i] = slice(slices, p.turns, i % v.width, i / v.width);
+    }
+
+    /** How far a draped wall is shifted in one of its columns. */
+    static int slice(int[] slices, int turns, int x, int z) {
+        return slices.length == 0 ? 0 : slices[Math.clamp((turns % 2 == 0 ? x : z) / SLICE, 0, slices.length - 1)];
     }
 
     /** Stairs on a draped wall-walk where one slice steps up to the next. */

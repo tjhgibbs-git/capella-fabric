@@ -11,15 +11,17 @@ import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * Turns a {@link Project} into blocks. It always works out the whole project, but keeps each piece and link it
@@ -27,8 +29,13 @@ import java.util.TreeSet;
  * the land as it was before the project, so nothing here depends on what was built last time.
  */
 public final class Composer {
-    /** @param y the feet level it ended up at */
-    public record PieceInfo(int id, int y, int[] min, int[] max, List<Socket> sockets, List<String> notes) {
+    /**
+     * @param y      the feet level it ended up at
+     * @param levels how a building that steps with the land took its steps, for {@link Composer#shape(Piece, int[])}; empty if it is level
+     * @param drape  how far each slice of a draped wall is shifted from {@code y}; empty if it is not draped
+     */
+    public record PieceInfo(int id, int y, int[] min, int[] max, List<Socket> sockets, List<String> notes, List<Doors.Mark> doors,
+                            int[] levels, int[] drape) {
     }
 
     /** @param problem why it was not built, or empty */
@@ -42,28 +49,100 @@ public final class Composer {
      * @param floors where the building steps with the land, each column's floor relative to placement level
      *               ({@code Integer.MIN_VALUE} where it has none); null when level
      * @param y      the level that puts it on that land
+     * @param doors  the ways in, and what has been done to them
+     * @param gone   ids of sockets that were doorways, now walled up: what was joined there is joined to nothing
+     * @param replaced sockets a new door has taken the place of, and that door's
+     * @param levels as in {@link PieceInfo}
+     * @param balconies to hang in front of doors, where the land leaves room under them
      */
-    public record Shape(BlockVolume volume, List<Socket> sockets, int[] floors, int y) {
+    public record Shape(BlockVolume volume, List<Socket> sockets, int[] floors, int y, List<Doors.Mark> doors, Set<String> gone,
+                        Map<String, String> replaced, List<Doors.Balcony> balconies, int[] levels) {
+        /** The one a link joined to {@code id} ends at now, from this building's sockets or the same ones where they were built; null if it has none. */
+        Socket end(List<Socket> sockets, String id) {
+            return gone.contains(id) ? null : Sockets.resolve(sockets, replaced.getOrDefault(id, id));
+        }
+    }
+
+    private static final int[] LEVEL = {};
+
+    /** How far a building's blocks in one column, relative to its placement point, stand from its own level. */
+    public static int drape(int[] drape, Piece p, BlockVolume v, int x, int z) {
+        return PieceBuilder.slice(drape, p.turns, x + v.originX, z + v.originZ);
     }
 
     private record Built(String key, Object result, Ground ground) {
     }
 
-    /** Buildings by settings and turn, shared by every project. */
-    private static final Map<String, Shape> SHAPES = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Shape> e) {
-            return size() > 24;
+    /** Blocks of buildings to keep, four bytes each: two dozen great churches, or seven of the very largest. */
+    private static final long KEEP = 64_000_000;
+
+    /** Buildings by settings and turn, shared by every project. The last used is last. */
+    private static final Map<String, CompletableFuture<Shape>> SHAPES = new LinkedHashMap<>(16, 0.75f, true);
+
+    /** Lets go of the longest unused, past two dozen or past {@link #KEEP}. */
+    private static void trim(CompletableFuture<Shape> but) {
+        long cells = 0;
+        for (CompletableFuture<Shape> f : SHAPES.values()) cells += cells(f);
+        for (Iterator<CompletableFuture<Shape>> i = SHAPES.values().iterator(); i.hasNext() && (SHAPES.size() > 24 || cells > KEEP); ) {
+            CompletableFuture<Shape> f = i.next();
+            if (f == but || !f.isDone()) continue;
+            cells -= cells(f);
+            i.remove();
         }
-    });
+    }
+
+    private static long cells(CompletableFuture<Shape> f) {
+        if (!f.isDone() || f.isCompletedExceptionally()) return 0;
+        BlockVolume v = f.join().volume;
+        return (long) v.width * v.height * v.length;
+    }
+
+    /** One kept, or worked out now. Whoever else wants the same one waits for it; whoever wants another does not. */
+    private static Shape kept(String key, Supplier<Shape> make) {
+        CompletableFuture<Shape> mine = new CompletableFuture<>(), other;
+        synchronized (SHAPES) {
+            other = SHAPES.putIfAbsent(key, mine);
+        }
+        if (other != null) return other.join();
+        try {
+            Shape s = make.get();
+            mine.complete(s);
+            synchronized (SHAPES) {
+                trim(mine);
+            }
+            return s;
+        } catch (RuntimeException | Error e) {
+            synchronized (SHAPES) {
+                SHAPES.remove(key, mine);
+            }
+            mine.completeExceptionally(e);
+            throw e;
+        }
+    }
 
     private final Map<Integer, Built> pieces = new HashMap<>(), links = new HashMap<>();
 
     public static Shape shape(String params, int turns) {
-        return SHAPES.computeIfAbsent(turns + "|" + params, k -> {
-            BlockVolume v = BuildingGenerator.generate(BuildingParams.decode(params), turns).volume();
-            return new Shape(v, Sockets.find(v), null, 0);
+        return kept(turns + "|" + params, () -> {
+            BuildingParams decoded = BuildingParams.decode(params);
+            BlockVolume v = BuildingGenerator.generate(decoded, turns).volume();
+            return Doors.apply(new Shape(v, Sockets.find(v), null, 0, List.of(), Set.of(), Map.of(), List.of(), LEVEL), decoded, turns, List.of());
         });
+    }
+
+    /** A building as it stands on level ground, with its doors where they have been put. */
+    public static Shape shape(Piece p) {
+        return doored(p, shape(p.params, p.turns), "");
+    }
+
+    /** The same where the land has made it step: {@code levels} are the ones in its {@link PieceInfo}. */
+    public static Shape shape(Piece p, int[] levels) {
+        return levels.length == 0 ? shape(p) : stepped(p, levels);
+    }
+
+    private static Shape doored(Piece p, Shape own, String key) {
+        if (p.doors.isEmpty()) return own;
+        return kept(key + p.look(), () -> Doors.apply(own, p.building(), p.turns, p.doors));
     }
 
     /** A grid of crossings fitted to the land under it. */
@@ -77,15 +156,22 @@ public final class Composer {
         Arrays.sort(sorted);
         int middle = sorted[sorted.length / 2];
         for (int i = 0; i < level.length; i++) level[i] -= middle;
-        Shape s = SHAPES.computeIfAbsent(piece.turns + Arrays.toString(level) + piece.params, k -> {
+        Shape s = stepped(piece, level);
+        return new Shape(s.volume, s.sockets, s.floors, middle, s.doors, s.gone, s.replaced, s.balconies, s.levels);
+    }
+
+    private static Shape stepped(Piece piece, int[] level) {
+        BuildingParams params = piece.building();
+        Grid grid = new Grid(params);
+        Shape s = kept(piece.turns + Arrays.toString(level) + piece.params, () -> {
             BlockVolume v = BuildingGenerator.generate(params, piece.turns, level).volume();
             int[] floors = new int[v.width * v.length];
             for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
                 floors[z * v.width + x] = grid.floor(x - v.originX, z - v.originZ, piece.turns, level);
             }
-            return new Shape(v, Sockets.find(v, floors), floors, 0);
+            return Doors.apply(new Shape(v, Sockets.find(v, floors), floors, 0, List.of(), Set.of(), Map.of(), List.of(), level), params, piece.turns, List.of());
         });
-        return new Shape(s.volume, s.sockets, s.floors, middle);
+        return doored(piece, s, Arrays.toString(level));
     }
 
     private static boolean steps(Piece piece) {
@@ -101,15 +187,17 @@ public final class Composer {
     public synchronized Result compose(Project p, Ground.Source source) {
         Map<Integer, PieceBuilder.Result> built = new LinkedHashMap<>();
         Map<Integer, PieceInfo> info = new LinkedHashMap<>();
+        Map<Integer, Shape> shapes = new HashMap<>();
         List<Ground> grounds = new ArrayList<>();
         Cells all = new Cells();
         for (Piece piece : p.pieces) {
-            Shape shape = steps(piece) ? stepped(piece, source) : shape(piece.params, piece.turns);
+            Shape shape = steps(piece) ? stepped(piece, source) : shape(piece);
+            shapes.put(piece.id, shape);
             Set<String> used = new TreeSet<>();
             for (Link k : p.links) {
                 for (Link.End e : new Link.End[]{k.a, k.b}) {
                     if (e.piece != piece.id) continue;
-                    Socket s = Sockets.resolve(shape.sockets, e.socket);
+                    Socket s = shape.end(shape.sockets, e.socket);
                     if (s != null) used.add(s.id());
                 }
             }
@@ -128,13 +216,13 @@ public final class Composer {
             PieceBuilder.Result r = (PieceBuilder.Result) had.result;
             grounds.add(had.ground);
             built.put(piece.id, r);
-            info.put(piece.id, new PieceInfo(piece.id, r.y(), r.min(), r.max(), r.sockets(), r.notes()));
+            info.put(piece.id, new PieceInfo(piece.id, r.y(), r.min(), r.max(), r.sockets(), r.notes(), r.doors(), shape.levels, r.drape()));
             all.merge(r.cells());
         }
         Map<Integer, LinkInfo> linkInfo = new LinkedHashMap<>();
         List<Cells> joined = new ArrayList<>();
         for (Link k : p.links) {
-            LinkBuilder.Point a = point(k.a, built), b = point(k.b, built);
+            LinkBuilder.Point a = point(k.a, built, shapes), b = point(k.b, built, shapes);
             if (a == null || b == null) {
                 linkInfo.put(k.id, new LinkInfo(k.id, "missing", 0, 0, new double[3], new double[3]));
                 continue;
@@ -152,7 +240,7 @@ public final class Composer {
             List<Site.Way> ways = new ArrayList<>();
             for (Link o : p.links) {
                 if (o.id == k.id) continue;
-                LinkBuilder.Point oa = point(o.a, built), ob = point(o.b, built);
+                LinkBuilder.Point oa = point(o.a, built, shapes), ob = point(o.b, built, shapes);
                 if (oa == null || ob == null || !LinkBuilder.problem(o.kind, oa, ob).isEmpty()) continue;
                 int[] its = LinkBuilder.area(o, oa, ob);
                 if (its[0] > area[2] || its[1] > area[3] || its[2] < area[0] || its[3] < area[1]) continue;
@@ -204,12 +292,12 @@ public final class Composer {
         return (x0, z0, x1, z1) -> seen[0] = source.sample(x0, z0, x1, z1);
     }
 
-    private static LinkBuilder.Point point(Link.End e, Map<Integer, PieceBuilder.Result> built) {
+    private static LinkBuilder.Point point(Link.End e, Map<Integer, PieceBuilder.Result> built, Map<Integer, Shape> shapes) {
         if (e.piece == 0) return new LinkBuilder.Point(e.x, e.y, e.z, 0, 0, null, 0);
         PieceBuilder.Result r = built.get(e.piece);
         if (r == null) return null;
         // Match on the building's own ids; the placed list is in the same order and already in world space.
-        Socket s = Sockets.resolve(r.sockets(), e.socket);
+        Socket s = shapes.get(e.piece).end(r.sockets(), e.socket);
         return s == null ? null : LinkBuilder.Point.of(s, e.piece);
     }
 

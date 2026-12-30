@@ -87,6 +87,17 @@ A separate mode for laying out many buildings on real land. The generator screen
 - `fabric` keeps the project and the land it replaced in the world folder, and applies only the difference, a slice per tick.
 - Links are built last, on the land as the pieces leave it (`Site`): piers avoid buildings and other links, steps leave a yard
   through its edge, and a corner look-out is dropped if anything else stands in its place.
+- `Doors` changes doorways on the finished blocks of a piece, so every building has them and no generator knows about them. A
+  `Door` says where one *was* and where it *is* (either may be missing), unturned and by height above the floor there; it is part of the
+  piece, so undo, saving and copying needed nothing new. `Doors.aim` works out which wall was meant by what the mouse hit; `fit` finds
+  room near it or says why there is none (`capella.compose.door.problem.*`). A door that stops fitting after the building changes is
+  kept, marked red, and comes back when there is room again.
+- A door that was put in is a socket ending in `.d<id>`, which links find on whatever floor it is now. Ids are never used
+  again (`nextDoor` in the piece), so a link that lost its door does not take the next one. Where a new door takes the place of a
+  connection point, `Shape.replaced` sends the links joined there to the door. `Composer.Shape.end` answers all of this. `PieceBuilder` hangs the
+  balcony, unless there is ground less than three below or a link has arrived.
+- `GeneratorScreen` has a second constructor for a building in a project: same screen, but it hands back the settings instead of
+  placing, and leaves the remembered ones alone.
 - `Masses` builds the parts, `Grid` the many-naved minster, `Courtyard` the courts. Chalk stone, roof colours, sparse windows
   and outside lights are ordinary settings.
 - `Walker` (tests) walks as a player does. Keep using it: most real faults were stairs cut by a neighbour, not ugly walls.

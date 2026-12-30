@@ -32,6 +32,14 @@ public final class BlockVolume {
         intern(AIR);
     }
 
+    public BlockVolume copy() {
+        BlockVolume out = new BlockVolume(width, height, length, originX, originY, originZ);
+        for (String s : palette) out.intern(s);
+        System.arraycopy(data, 0, out.data, 0, data.length);
+        out.solidCount = solidCount;
+        return out;
+    }
+
     public int intern(String state) {
         return paletteIndex.computeIfAbsent(state, s -> {
             palette.add(s);

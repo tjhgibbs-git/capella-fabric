@@ -77,6 +77,14 @@ public final class Cells {
         put(x, y, z, StateIds.of(state), prio);
     }
 
+    /** Puts a block where there is nothing so far but air, however firmly kept clear, and gives the cell that priority. */
+    void hang(int x, int y, int z, String state, int prio) {
+        if (get(x, y, z) > StateIds.AIR) return;
+        Section s = section(x, y, z, true);
+        s.ids[index(x, y, z)] = StateIds.of(state);
+        s.prio[index(x, y, z)] = (byte) prio;
+    }
+
     /** Replaces a cell whatever its priority; for the record of what stands in the world. */
     public void set(int x, int y, int z, int id) {
         section(x, y, z, true).ids[index(x, y, z)] = id;

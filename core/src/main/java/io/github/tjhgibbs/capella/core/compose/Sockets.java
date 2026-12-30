@@ -21,7 +21,7 @@ public final class Sockets {
     private static final int PAD = 3;
     private static final int PER_SIDE = 10;
     static final int[][] DIRS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-    private static final String[] NAMES = {"n", "e", "s", "w"};
+    static final String[] NAMES = {"n", "e", "s", "w"};
 
     private Sockets() {
     }
@@ -33,20 +33,25 @@ public final class Sockets {
 
     /** @param floors the ground floor of each column relative to the building's own; null if it is level */
     static List<Socket> find(BlockVolume v, int[] floors) {
-        // 0 passable, 1 solid, 2 door, 3 fixture: stands in the way but is not a floor.
-        byte[] kinds = new byte[v.palette().size()];
-        for (int i = 0; i < kinds.length; i++) kinds[i] = kind(v.palette().get(i));
-        byte[] grid = new byte[v.data().length];
-        for (int i = 0; i < grid.length; i++) grid[i] = kinds[v.data()[i]];
+        byte[] grid = kinds(v);
         List<Socket> out = new ArrayList<>();
         for (int d = 0; d < 4; d++) out.addAll(side(v, grid, d, floors));
         return out;
     }
 
-    /** A stair the right way up: in the way like any fixture, but behind a wall it leads somewhere and must not be cut. */
-    private static final byte STEP = 4;
+    /** Every block as 0 passable, 1 solid, 2 door, 3 fixture (stands in the way but is not a floor) or {@link #STEP}. */
+    static byte[] kinds(BlockVolume v) {
+        byte[] kinds = new byte[v.palette().size()];
+        for (int i = 0; i < kinds.length; i++) kinds[i] = kind(v.palette().get(i));
+        byte[] grid = new byte[v.data().length];
+        for (int i = 0; i < grid.length; i++) grid[i] = kinds[v.data()[i]];
+        return grid;
+    }
 
-    private static byte kind(String state) {
+    /** A stair the right way up: in the way like any fixture, but behind a wall it leads somewhere and must not be cut. */
+    static final byte STEP = 4;
+
+    static byte kind(String state) {
         if (StateIds.isAir(state) || state.equals("minecraft:structure_void")) return 0;
         int b = state.indexOf('[');
         String n = b < 0 ? state : state.substring(0, b);
@@ -202,9 +207,13 @@ public final class Sockets {
     public static Socket resolve(List<Socket> all, String id) {
         if (id.isEmpty()) return null;
         for (Socket s : all) if (s.id().equals(id)) return s;
-        int level;
+        int level, dot = id.indexOf('.');
+        // A door that was put in is the same door on another floor or another side, and nothing else will do for it.
+        if (id.startsWith(".d", dot)) {
+            for (Socket s : all) if (s.id().endsWith(id.substring(dot))) return s;
+            return null;
+        }
         try {
-            int dot = id.indexOf('.');
             level = Integer.parseInt(dot < 0 ? id.substring(1) : id.substring(1, dot));
         } catch (NumberFormatException e) {
             return null;
