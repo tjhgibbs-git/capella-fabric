@@ -26,6 +26,8 @@ final class Scars {
     final double[] scar;
     /** The bites' places: {x, z}. */
     final List<int[]> joins = new ArrayList<>();
+    /** The building as one ruin, where its family asks for that; null otherwise. */
+    final Composition whole;
 
     Scars(RuinGrid g, RuinProfile r, double seed) {
         this.g = g;
@@ -34,6 +36,7 @@ final class Scars {
         mass = masses();
         keep = new double[mass.length];
         scar = new double[mass.length];
+        whole = r.composed ? new Composition(g, r, mass, seed) : null;
         chooseJoins();
         fields();
     }
@@ -105,8 +108,9 @@ final class Scars {
             double side = ((x - g.sx / 2.0) * wx + (z - g.sz / 2.0) * wz) / half;
             double broad = spread(Hash.noise2(seed, "ruin-wall", x, z, wave)), fine = spread(Hash.noise2(seed, "ruin-edge", x, z, 3.5));
             double k = r.wallKeep + r.wallWander * (0.92 * broad + 0.08 * fine) - r.weather * side;
+            if (whole != null) k = whole.keep(x, z);
             // Corners and buttresses are thick: they outlast the wall between.
-            k += 0.03 * Math.min(6, Math.max(0, thickness(x, z) - 9));
+            else k += 0.03 * Math.min(6, Math.max(0, thickness(x, z) - 9));
             for (int n = 0; n < tall.size(); n++) {
                 double d = Math.hypot(x - tall.get(n)[0], z - tall.get(n)[1]);
                 k += (0.95 - r.wallKeep) * Math.max(0, 1 - d / (wave * 0.8));
@@ -119,7 +123,7 @@ final class Scars {
                 int a = mass[j[1] * g.sx + j[0]], b = mass[i];
                 if (Math.abs(a - b) > 0.35 * Math.max(a, b)) d += reach * 0.55;
                 d += 0.9 * fine;
-                if (d >= reach) continue;
+                if (d >= reach || whole != null && whole.kept(x, z)) continue;
                 double floor = r.biteFloor + 0.25 * (1 - r.biteFloor) * Hash.hash(seed, "ruin-deep", n);
                 k = Math.min(k, floor + (1 - floor) * Math.max(0, d) / reach);
                 scar[i] = Math.max(scar[i], 1 - Math.max(0, d) / reach);
@@ -166,7 +170,18 @@ final class Scars {
         int[] line = new int[mass.length];
         for (int i = 0; i < line.length; i++)
             line[i] = mass[i] < 0 || keep[i] >= 1 ? g.sy : g.ground + (int) Math.round((mass[i] - g.ground + 1) * Math.max(0, keep[i]));
+        if (whole != null) for (int i = 0; i < line.length; i++) {
+            int x = i % g.sx, z = i / g.sx, c = whole.course;
+            if (mass[i] < 0) continue;
+            if (whole.inTower(i)) line[i] = whole.towerLine(x, z);
+            else if (line[i] < g.sy) {
+                line[i] = whole.stepped(line[i], x / c * c, z / c * c);
+                // Low walls still show the plan, and give cover.
+                line[i] = Math.max(line[i], Math.min(mass[i], g.ground + 1 + (int) (2.6 * Hash.noise2(seed, "ruin-stump", x / c * c, z / c * c, 9))));
+            }
+        }
         for (int round = 0; round < 2; round++) line = middling(line);
+        if (whole != null) line = whole.broad(line);
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++)
             for (int y = line[z * g.sx + x]; y < g.sy; y++) g.clear(x, y, z);
     }
@@ -202,7 +217,8 @@ final class Scars {
             weak[i] = -1;
             for (int[] s : layers(x, z)) far = Math.max(far, Math.min(12, g.hang[g.at(x, s[0], z)]));
             if (far == 0) continue;
-            weak[i] = 0.62 * Hash.noise2(seed, "ruin-roof", x, z, wave) + 0.16 * Hash.noise2(seed, "ruin-fray", x, z, 3)
+            if (whole != null) weak[i] = whole.roof(x, z) + 0.05 * Hash.noise2(seed, "ruin-fray", x, z, 3) + 0.30 * scar[i];
+            else weak[i] = 0.62 * Hash.noise2(seed, "ruin-roof", x, z, wave) + 0.16 * Hash.noise2(seed, "ruin-fray", x, z, 3)
                     + 0.30 * scar[i] + 0.14 * far / 12;
             all.add(weak[i]);
         }
@@ -212,7 +228,10 @@ final class Scars {
             int i = z * g.sx + x;
             if (weak[i] < 0) continue;
             double share = r.roofLoss;
+            // A tower is already open along its cut. Its floors and stairs are the way up what is left.
+            if (whole != null && whole.inTower(i)) share *= 0.3;
             for (int[] s : layers(x, z)) {
+                if (whole != null && whole.cap(i, s[0])) continue;
                 if (weak[i] < all.get(Math.min(all.size() - 1, (int) ((1 - share) * all.size())))) break;
                 for (int y = s[1]; y <= s[0]; y++) g.clear(x, y, z);
                 share *= r.punch;
