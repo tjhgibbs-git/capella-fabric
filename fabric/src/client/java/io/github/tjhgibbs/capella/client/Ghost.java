@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.client;
 
 import io.github.tjhgibbs.capella.core.compose.Composer;
+import io.github.tjhgibbs.capella.core.compose.Piece;
 import io.github.tjhgibbs.capella.core.compose.StateIds;
 import io.github.tjhgibbs.capella.core.preview.BlockColors;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
@@ -45,6 +46,16 @@ final class Ghost {
     static Ghost of(String params, int turns) {
         CompletableFuture<Ghost> f = CACHE.computeIfAbsent(turns + "|" + params, k -> CompletableFuture.supplyAsync(() -> new Ghost(Composer.shape(params, turns))));
         return f.isDone() && !f.isCompletedExceptionally() ? f.join() : null;
+    }
+
+    /** The same with its doors as they have been changed; without the changes until that has been worked out. */
+    static Ghost of(Piece p) {
+        if (p.doors.isEmpty()) return of(p.params, p.turns);
+        CompletableFuture<Ghost> f = CACHE.computeIfAbsent(p.look(), k -> {
+            Piece mine = p.copy();
+            return CompletableFuture.supplyAsync(() -> new Ghost(Composer.shape(mine)));
+        });
+        return f.isDone() && !f.isCompletedExceptionally() ? f.join() : of(p.params, p.turns);
     }
 
     private Ghost(Composer.Shape shape) {

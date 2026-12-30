@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.client;
 
+import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Link;
 import io.github.tjhgibbs.capella.core.compose.Piece;
@@ -19,8 +20,8 @@ import java.util.Map;
 
 /** What this client knows of the project it has open, as the server last told it. The server owns it; edits go up as requests. */
 final class ComposeClient {
-    /** What the server worked out for a piece: where it stands and where it can be joined. */
-    record PieceInfo(int y, int[] min, int[] max, List<Socket> sockets, List<String> notes) {
+    /** What the server worked out for a piece: where it stands, where it can be joined, and its doors; see {@code Composer.PieceInfo}. */
+    record PieceInfo(int y, int[] min, int[] max, List<Socket> sockets, List<String> notes, List<Doors.Mark> doors, int[] levels, int[] drape) {
     }
 
     record LinkInfo(String problem, int length, int rise, double[] a, double[] b) {
@@ -95,8 +96,10 @@ final class ComposeClient {
                 Map<String, Object> m = Json.object(p);
                 List<Socket> sockets = new ArrayList<>();
                 for (Object s : list(m, "sockets")) sockets.add(Socket.read(Json.object(s)));
+                List<Doors.Mark> doors = new ArrayList<>();
+                for (Object d : list(m, "doors")) doors.add(Doors.Mark.read(Json.object(d)));
                 pieces.put(JsonOut.integer(m, "id", 0), new PieceInfo(JsonOut.integer(m, "y", 0), ints(m, "min"), ints(m, "max"), sockets,
-                        list(m, "notes").stream().map(String::valueOf).toList()));
+                        list(m, "notes").stream().map(String::valueOf).toList(), doors, all(m, "levels"), all(m, "drape")));
             }
             links.clear();
             for (Object p : list(o, "links")) {
@@ -123,6 +126,10 @@ final class ComposeClient {
     private static int[] ints(Map<String, Object> o, String k) {
         double[] d = doubles(o, k);
         return new int[]{(int) d[0], (int) d[1], (int) d[2]};
+    }
+
+    private static int[] all(Map<String, Object> o, String k) {
+        return list(o, k).stream().mapToInt(n -> ((Number) n).intValue()).toArray();
     }
 
     static void send(JsonOut op) {

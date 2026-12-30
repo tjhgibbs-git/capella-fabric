@@ -188,6 +188,9 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
   arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, open
   a doorway where they arrive, and keep their piers off other buildings and paths.
+- **Doors.** The *Doors* tool works on any building, on any floor. Click a wall to cut a single door, double door, open arch or
+  great arch; drag one to move it, along the wall, up a floor or round to another side; wall up the ones a building came with, and
+  open them again. A door high up can have a balcony, or be where a bridge arrives: the bridge follows when the door moves.
 - **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, stately tower, tiered spire and gabled keep; flying
   buttresses to set against any wall (keeps and halls can also grow their own); a minster grid
   of any number of naves and transepts, each crossing with its tower, stepping down a hillside; and courtyards: square,
