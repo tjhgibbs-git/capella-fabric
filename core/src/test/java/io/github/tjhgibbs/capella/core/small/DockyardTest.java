@@ -101,7 +101,8 @@ class DockyardTest {
         assertEquals(List.of(), cutOff(m, seen), p.encode());
         // On the quay any floor counts, and a closet as much as a hall.
         int q = p.integer(Params.QUAY_HEIGHT);
-        assertEquals(List.of(), cutOff(m, seen, q, q, "", 8), p.encode());
+        // In a hall the rail of a ship afloat may lie at that level too, a dozen cells at most.
+        assertEquals(List.of(), cutOff(m, seen, q, q, "", p.get(Params.TYPE) == BuildingType.BOATHALL ? 13 : 8), p.encode());
         if (p.get(Params.TYPE) == BuildingType.WAREHOUSE) assertStairsClear(p, m, seen);
         return seen;
     }
@@ -143,7 +144,7 @@ class DockyardTest {
     @Test
     void everyFloorIsReachedInBetween() {
         Random r = new Random(4);
-        for (int i = 0; i < Integer.getInteger("capella.yards", 48); i++) assertAllReached(random(r, i));
+        for (int i = 0; i < Integer.getInteger("capella.yards", 240); i++) assertAllReached(random(r, i));
     }
 
     private static BuildingParams random(Random r, int i) {
@@ -273,14 +274,14 @@ class DockyardTest {
     void everyLanternIsHeld() {
         for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) for (int seed : new int[]{1, 7}) assertLanternsHeld(Presets.get(id).params(seed));
         Random r = new Random(11);
-        for (int i = 0; i < 30; i++) assertLanternsHeld(random(r, i));
+        for (int i = 0; i < 120; i++) assertLanternsHeld(random(r, i));
     }
 
     @Test
     void noStairBeginsUnderALowCeiling() {
         for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) assertFeetOpen(preset(id));
         Random r = new Random(23);
-        for (int i = 0; i < 18; i++) assertFeetOpen(random(r, i));
+        for (int i = 0; i < 90; i++) assertFeetOpen(random(r, i));
     }
 
     /** Sizes at which something once stood in the way: long slips, short broad ones, small halls with a planked hull. */
@@ -288,10 +289,10 @@ class DockyardTest {
     void everyFloorIsReachedOnAGridOfSizes() {
         HullStage[] stages = HullStage.values();
         int k = 0;
-        for (int l : new int[]{41, 65, 73, 89, 111}) for (int w : new int[]{25, 29, 41}) sweep(sized(BuildingType.SLIPWAY, l, w, k % 2 == 0 ? 12 : 16).set(Params.HULL_STAGE, stages[k++ % 2 + 2]));
+        for (int l = 41; l <= 129; l += 8) for (int w : new int[]{25, 29, 31, 41}) sweep(sized(BuildingType.SLIPWAY, l, w, k % 2 == 0 ? 12 : 16).set(Params.HULL_STAGE, stages[k++ % 2 + 2]));
         for (int w = 33; w <= 57; w += 8) sweep(sized(BuildingType.SLIPWAY, 41, w, 12));
-        for (int l : new int[]{33, 45, 57}) for (int w : new int[]{21, 29, 41}) sweep(sized(BuildingType.BOATHALL, l, w, 8 + 5 * (k++ % 3)).set(Params.HULL_STAGE, HullStage.PLANKED));
-        for (int l : new int[]{17, 25, 29, 33, 45, 65}) for (int w : new int[]{11, 15, 19, 25, 33}) sweep(sized(BuildingType.WAREHOUSE, l, w, new int[]{5, 10, 15, 22}[k++ % 4]));
+        for (int l : new int[]{33, 37, 45, 57, 65}) for (int w : new int[]{21, 29, 41}) sweep(sized(BuildingType.BOATHALL, l, w, 8 + 5 * (k++ % 3)).set(Params.HULL_STAGE, HullStage.PLANKED));
+        for (int l : new int[]{17, 25, 29, 33, 38, 45, 57, 65}) for (int w : new int[]{11, 15, 19, 25, 33}) sweep(sized(BuildingType.WAREHOUSE, l, w, new int[]{5, 10, 15, 22}[k++ % 4]));
         sweep(sized(BuildingType.WAREHOUSE, 29, 15, 15));
         sweep(BuildingParams.decode("seed=6886;type=slipway;length=114;width=31;height=16;quay_height=2;hull_stage=frames"));
     }
