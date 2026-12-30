@@ -448,7 +448,7 @@ final class BoatHall extends Yard {
             flight(x, level[t - 1], z, landward ? "east" : "west", rise, flightWidth, s.timberStairs);
             // The gallery is railed where the flight comes up through it, unless that is all the way there is past it.
             int guard = side < 0 ? z + flightWidth : z - 1;
-            for (int k = 0; k < rise - 1; k++) {
+            for (int k = rise == 3 ? -1 : 0; k < rise - 1; k++) {
                 int fx = x + (landward ? k : -k);
                 if (m.is(fx, level[t], guard + (side < 0 ? 1 : -1), s.timberFence)) continue;
                 if (level[t - 1] + k + 3 >= level[t] - 1 && m.air(fx, level[t] - 1, z) && m.air(fx, level[t], guard)) m.set(fx, level[t], guard, s.timberTrapdoor, "facing", side < 0 ? "south" : "north", "open", "true", "half", "bottom");

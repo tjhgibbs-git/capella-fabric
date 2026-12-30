@@ -15,6 +15,7 @@ final class Dockyards {
             default -> new Warehouse(p);
         };
         yard.build();
+        yard.headroom();
         return yard.m;
     }
 }

@@ -45,7 +45,7 @@ final class WarehouseStores {
         // In a narrow house the only way past the well runs along the wall behind its posts.
         if (in < 10 && i > 0 && x >= b.well0 - 2 && x <= b.well1 + 2 && Math.abs(z) > b.wellHalf) return false;
         if (m.air(x, b.level(i) - 1, z)) return false;
-        if (i > 0) return true;
+        if (i > 0) return !b.walls.landing(x, z);
         int door = b.sideDoorBay();
         if (door >= 0 && x > b.bays[door] && x < b.bays[door + 1]) return false;
         if (b.loggia && x >= b.b - 6) return false;
@@ -82,6 +82,8 @@ final class WarehouseStores {
             // A lane down each side as well as the middle one.
             if (in >= 8 && (o == 6 || o == 7)) continue;
             if (b.isBay(x) && o + 1 >= b.row && o <= b.row) continue;
+            // Beyond that lane one across on every bay line, or heaps would shut in the floor between them.
+            if (o >= 8 && (b.isBay(x) || b.isBay(x + 1))) continue;
             double draw = b.chance("heap", x, i, side * o);
             if (draw > 0.52) continue;
             int z0 = Math.min(side * o, side * (o + 1));
@@ -179,8 +181,10 @@ final class WarehouseStores {
         for (int z = z0; z <= z1; z++) for (int v = 0; v < 4; v++) wood(x1, y + v, z, z == z0 || z == z1);
         // The clerk sees who comes in, and the door is round the corner from the cart way.
         for (int x : new int[]{x0 + 1, x0 + 2}) m.set(x, y + 1, z0, "minecraft:iron_bars");
-        m.set(x1, y, z0 + 1, s.door, "facing", "west", "half", "lower", "hinge", "left", "open", "false");
-        m.set(x1, y + 1, z0 + 1, s.door, "facing", "west", "half", "upper", "hinge", "left", "open", "false");
+        // Not where a post of the ground floor stands in the way.
+        int door = b.row == z0 + 1 && (b.isBay(x1 - 1) || b.isBay(x1) || b.isBay(x1 + 1)) ? z0 + 2 : z0 + 1;
+        m.set(x1, y, door, s.door, "facing", "west", "half", "lower", "hinge", "left", "open", "false");
+        m.set(x1, y + 1, door, s.door, "facing", "west", "half", "upper", "hinge", "left", "open", "false");
         for (int x = x0 + 1; x < x1; x++) for (int v = 0; v < 4; v++) {
             if (b.furnish && v < 3) m.set(x, y + v, z1 - 1, "minecraft:bookshelf");
             else m.set(x, y + v, z1 - 1, s.lining);

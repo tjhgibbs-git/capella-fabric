@@ -60,7 +60,7 @@ final class Workshops extends Yard {
                     case 2 -> s.timberShed();
                     case 3 -> s.ropeStore();
                     case 4 -> gallery = s.mouldLoft(yard);
-                    case 5 -> s.foreman();
+                    case 5 -> s.foreman(yard.shopFront - yard.post > 2);
                     default -> s.plankShed();
                 }
                 int front = side * yard.shopFront;
@@ -233,7 +233,7 @@ final class Workshops extends Yard {
     }
 
     /** The master's office: a snug boarded house with a desk in the window and a bed behind. */
-    void foreman() {
+    void foreman(boolean shutters) {
         shed(EAVES, true);
         int door = len - 3;
         cover(EAVES);
@@ -245,7 +245,8 @@ final class Workshops extends Yard {
         }
         m.set(door, 0, 0, s.door, "facing", "north", "half", "lower", "hinge", "left", "open", "false");
         m.set(door, 1, 0, s.door, "facing", "north", "half", "upper", "hinge", "left", "open", "false");
-        for (int x = 1; x <= 5; x++) m.set(x, 0, 1, s.timberTrapdoor, "facing", "south", "open", "true", "half", "bottom");
+        // On a walk one step wide they would shut the way in under the staging.
+        if (shutters) for (int x = 1; x <= 5 && x < door; x++) m.set(x, 0, 1, s.timberTrapdoor, "facing", "south", "open", "true", "half", "bottom");
         if (!furnish) return;
         int b = 2 - dep;
         for (int x = 2; x <= 4; x++) m.slab(x, 0, -1, s.timberSlab, true);

@@ -247,7 +247,7 @@ final class Slipway extends Yard {
             int x = landward ? from(j) + 2 : to(j) - 2;
             flight(x, from, z0, landward ? "east" : "west", rise, width, s.timberStairs);
             // A guard on the lane beside the opening.
-            for (int k = Math.max(0, rise - 3); k < rise - 1 && sw >= 4; k++) {
+            for (int k = rise == 3 ? -1 : rise - 3; k < rise - 1 && sw >= 4; k++) {
                 m.set(x + (landward ? k : -k), level[j], side * (c + 1), s.timberTrapdoor, "facing", side < 0 ? "north" : "south", "open", "true", "half", "bottom");
             }
         }
