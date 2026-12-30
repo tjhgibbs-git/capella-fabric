@@ -18,7 +18,7 @@ final class Breaches {
 
     static void open(RuinGrid g, RuinProfile r, Scars scars, double seed) {
         if (r.breaches == 0) return;
-        int y = g.ground + 1;
+        int y = g.foot + 1;
         boolean[] outside = outside(g, y);
         List<double[]> found = new ArrayList<>();
         List<int[]> ways = new ArrayList<>();
@@ -28,7 +28,7 @@ final class Breaches {
             int n = 1;
             while (n <= THICKEST && RuinGrid.blocks(g.now(x + dx * (n + 1), y, z + dz * (n + 1)))) n++;
             int ix = x + dx * (n + 1), iz = z + dz * (n + 1);
-            if (n > THICKEST || !g.in(ix, y, iz) || outside[iz * g.sx + ix] || !g.floor(ix, g.ground, iz)) continue;
+            if (n > THICKEST || !g.in(ix, y, iz) || outside[iz * g.sx + ix] || !g.floor(ix, g.foot, iz)) continue;
             int i = (z + dz) * g.sx + x + dx;
             found.add(new double[]{Hash.hash(seed, "ruin-breach", x, z, d) + 0.6 * scars.scar[i], x, z, d, n});
         }
@@ -52,7 +52,7 @@ final class Breaches {
             double e = Math.abs(s + 0.5 * Scars.spread(Hash.noise2(seed, "ruin-breach-edge", cx, cz, 2.5))) / half;
             if (e > 1.25) continue;
             int top = (int) Math.round(high * Math.sqrt(Math.max(0, 1.25 * 1.25 - e * e)) / 1.25), sill = e > 0.95 ? 1 : 0;
-            for (int y = g.ground + sill; y < g.ground + top; y++) g.clear(cx, y, cz);
+            for (int y = g.foot + sill; y < g.foot + top; y++) g.clear(cx, y, cz);
         }
     }
 

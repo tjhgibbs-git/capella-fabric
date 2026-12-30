@@ -11,6 +11,13 @@ import io.github.tjhgibbs.capella.core.params.Params.Ruination;
 public final class RuinProfile {
     /** Feet level of the ground floor. Nothing below it is ever touched: floors, crypts, holds and foundations stay. */
     public int ground = 0;
+    /**
+     * The level walls are measured from, and that ways in are broken at: the ground, unless the building stands on something that
+     * may fail too, as a quay over vaults or a castle on a ship does.
+     */
+    public int foot = 0;
+    /** Share of the floors at or below {@link #foot} that is gone: decks over water, paving over vaults. */
+    public double deckLoss;
     /** Share of the roof that is gone, and how much of a hole carries on through each vault or floor under it. */
     public double roofLoss, punch;
     /** How much of its height a wall keeps where nothing in particular happened to it, and how far that wanders. */
@@ -34,6 +41,24 @@ public final class RuinProfile {
     public int rubbleHeight;
     /** Share of stone near a break that is cracked, mossy or worn to a slab. */
     public double wear;
+
+    /** What comes down in a way of its own, or null. */
+    public Special special;
+
+    /** Passes of one family, at the three points where they can be worked in. All see the building in its own frame. */
+    interface Special {
+        /** Before any scar is chosen: marks cells {@link RuinGrid#apart} or {@link RuinGrid#kept}, and brings down what goes first. */
+        default void before(RuinGrid g, RuinProfile r) {
+        }
+
+        /** After the scars and ways in, before anything unsupported falls. */
+        default void broken(RuinGrid g, RuinProfile r, Scars scars) {
+        }
+
+        /** When all that falls has fallen: what is laid here stays. */
+        default void fallen(RuinGrid g, RuinProfile r) {
+        }
+    }
 
     /** The common course of decay, before any building has its say. */
     public static RuinProfile base(Ruination state) {
@@ -74,7 +99,7 @@ public final class RuinProfile {
     static RuinProfile of(BuildingParams p, int ground) {
         Ruination state = p.get(Params.RUINATION);
         RuinProfile r = base(state);
-        r.ground = ground;
+        r.ground = r.foot = ground;
         switch (p.get(Params.TYPE).group) {
             case CHURCHES, ABBEYS, CATHEDRALS, PARTS -> SacredRuins.adjust(r, p, state);
             case TOWERS, WALLS, GARRISON, BRIDGES -> CastleRuins.adjust(r, p, state);

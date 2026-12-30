@@ -42,7 +42,7 @@ final class Scars {
         int[] top = new int[g.sx * g.sz], out = new int[top.length];
         Arrays.fill(top, -1);
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++)
-            for (int y = g.sy - 1; y >= g.ground; y--) if (RuinGrid.solid(g.was[g.at(x, y, z)])) {
+            for (int y = g.sy - 1; y >= g.ground; y--) if (RuinGrid.solid(g.was[g.at(x, y, z)]) && !g.apart[g.at(x, y, z)]) {
                 top[z * g.sx + x] = y;
                 break;
             }
@@ -62,9 +62,9 @@ final class Scars {
     private boolean wall(int x, int z) {
         int m = mass[z * g.sx + x], n = 0;
         if (m < 0) return false;
-        int to = Math.min(g.ground + 6, m);
-        for (int y = g.ground; y < to; y++) if (RuinGrid.solid(g.before(x, y, z))) n++;
-        return n >= Math.max(3, (to - g.ground) * 2 / 3);
+        int to = Math.min(g.foot + 6, m);
+        for (int y = g.foot; y < to; y++) if (RuinGrid.solid(g.before(x, y, z))) n++;
+        return n >= Math.max(3, (to - g.foot) * 2 / 3);
     }
 
     private void chooseJoins() {
@@ -137,7 +137,7 @@ final class Scars {
             double near = Double.MAX_VALUE;
             for (int[] j : joins) near = Math.min(near, Math.hypot(j[0] - x, j[1] - z));
             if (near < r.biteReach) continue;
-            found.add(new double[]{(0.3 + Hash.hash(seed, "ruin-tall", x, z)) * (mass[z * g.sx + x] - g.ground), x, z});
+            found.add(new double[]{(0.3 + Hash.hash(seed, "ruin-tall", x, z)) * (mass[z * g.sx + x] - g.foot), x, z});
         }
         found.sort((a, b) -> Double.compare(b[0], a[0]));
         for (double[] f : found) {
@@ -151,7 +151,7 @@ final class Scars {
 
     /** Solid columns round this one at head height, itself included, out of 25. */
     private int thickness(int x, int z) {
-        int n = 0, y = g.ground + 2;
+        int n = 0, y = g.foot + 2;
         for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) if (RuinGrid.solid(g.before(x + dx, y, z + dz))) n++;
         return n;
     }
@@ -165,10 +165,10 @@ final class Scars {
     void walls() {
         int[] line = new int[mass.length];
         for (int i = 0; i < line.length; i++)
-            line[i] = mass[i] < 0 || keep[i] >= 1 ? g.sy : g.ground + (int) Math.round((mass[i] - g.ground + 1) * Math.max(0, keep[i]));
+            line[i] = mass[i] < 0 || keep[i] >= 1 ? g.sy : g.foot + (int) Math.round((mass[i] - g.foot + 1) * Math.max(0, keep[i]));
         for (int round = 0; round < 2; round++) line = middling(line);
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++)
-            for (int y = line[z * g.sx + x]; y < g.sy; y++) g.clear(x, y, z);
+            for (int y = line[z * g.sx + x]; y < g.sy; y++) if (!g.apart[g.at(x, y, z)]) g.clear(x, y, z);
     }
 
     /** Each column at the middle height of itself and its neighbours of the same mass. */
@@ -191,16 +191,22 @@ final class Scars {
         return out;
     }
 
-    /** Opens the roof and, in smaller and smaller holes, the vaults and floors under it. */
+    /** Opens the roof and, in smaller and smaller holes, the vaults and floors under it; then the decks underfoot. */
     void spans() {
-        if (r.roofLoss <= 0) return;
+        open(g.foot, g.sy, r.roofLoss, r.punch);
+        open(g.ground, g.foot, r.deckLoss, 0.5);
+    }
+
+    /** Opens the spans whose undersides are from {@code from} up to {@code to}, at the weakest places first. */
+    private void open(int from, int to, double loss, double punch) {
+        if (loss <= 0 || from >= to) return;
         double[] weak = new double[mass.length];
         List<Double> all = new ArrayList<>();
         double wave = Math.max(6, Math.min(15, Math.sqrt(g.sx * (double) g.sz) / 5));
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
             int i = z * g.sx + x, far = 0;
             weak[i] = -1;
-            for (int[] s : layers(x, z)) far = Math.max(far, Math.min(12, g.hang[g.at(x, s[0], z)]));
+            for (int[] s : layers(x, z, from, to)) far = Math.max(far, Math.min(12, g.hang[g.at(x, s[0], z)]));
             if (far == 0) continue;
             weak[i] = 0.62 * Hash.noise2(seed, "ruin-roof", x, z, wave) + 0.16 * Hash.noise2(seed, "ruin-fray", x, z, 3)
                     + 0.30 * scar[i] + 0.14 * far / 12;
@@ -211,23 +217,23 @@ final class Scars {
         for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) {
             int i = z * g.sx + x;
             if (weak[i] < 0) continue;
-            double share = r.roofLoss;
-            for (int[] s : layers(x, z)) {
+            double share = loss;
+            for (int[] s : layers(x, z, from, to)) {
                 if (weak[i] < all.get(Math.min(all.size() - 1, (int) ((1 - share) * all.size())))) break;
                 for (int y = s[1]; y <= s[0]; y++) g.clear(x, y, z);
-                share *= r.punch;
+                share *= punch;
             }
         }
     }
 
     /** The spans over a column's floor from the top down, as {top, bottom}. */
-    private List<int[]> layers(int x, int z) {
+    private List<int[]> layers(int x, int z, int from, int to) {
         List<int[]> out = new ArrayList<>();
-        for (int y = g.sy - 1; y >= g.ground; y--) {
-            if (!RuinGrid.solid(g.was[g.at(x, y, z)])) continue;
+        for (int y = g.sy - 1; y >= from; y--) {
+            if (!RuinGrid.solid(g.was[g.at(x, y, z)]) || g.apart[g.at(x, y, z)]) continue;
             int low = y;
             while (low > g.ground && RuinGrid.solid(g.was[g.at(x, low - 1, z)])) low--;
-            if (low > g.ground && y - low < THIN && g.hang[g.at(x, low, z)] >= SPAN) out.add(new int[]{y, low});
+            if (low > g.ground && low >= from && low < to && y - low < THIN && g.hang[g.at(x, low, z)] >= SPAN) out.add(new int[]{y, low});
             y = low;
         }
         return out;

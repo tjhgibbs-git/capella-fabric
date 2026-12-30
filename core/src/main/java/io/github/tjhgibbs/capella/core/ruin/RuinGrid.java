@@ -22,6 +22,8 @@ final class RuinGrid {
     final int turns, sx, sy, sz;
     /** The first layer that may be touched, counted from the volume's bottom. */
     final int ground;
+    /** {@link RuinProfile#foot}, counted likewise. */
+    final int foot;
     /** What stood in each cell before, and what does now. */
     final byte[] was, is;
     /** Steps sideways or down from a grounded column to each block, as built. */
@@ -30,11 +32,17 @@ final class RuinGrid {
     final short[] braced;
     /** A post one or two blocks thick stands this high with nothing to steady it. */
     private static final int POST = 4;
+    /** The building's own coordinates of local (0, 0). */
+    final int x0, z0;
+    /** Cells the scars neither see nor touch, because they come down in their own way: a ship's masts and rigging. */
+    final boolean[] apart;
+    /** Cells that stay while what carries them does: stairs, and the floor at either end of them. */
+    final boolean[] kept;
     /** Volume index of each local cell of one layer. */
     private final int[] plan;
     private byte[] kinds = new byte[0];
 
-    RuinGrid(Volume v, int turns, int groundY) {
+    RuinGrid(Volume v, int turns, int groundY, int footY) {
         this.v = v;
         this.turns = Math.floorMod(turns, 4);
         boolean across = this.turns % 2 == 1;
@@ -42,6 +50,21 @@ final class RuinGrid {
         sz = across ? v.sizeX : v.sizeZ;
         sy = v.sizeY;
         ground = Math.max(0, groundY - v.minY);
+        foot = Math.max(ground, footY - v.minY);
+        x0 = switch (this.turns) {
+            case 1 -> v.minZ;
+            case 2 -> 1 - sx - v.minX;
+            case 3 -> 1 - sx - v.minZ;
+            default -> v.minX;
+        };
+        z0 = switch (this.turns) {
+            case 1 -> 1 - sz - v.minX;
+            case 2 -> 1 - sz - v.minZ;
+            case 3 -> v.minX;
+            default -> v.minZ;
+        };
+        apart = new boolean[v.length()];
+        kept = new boolean[v.length()];
         plan = new int[sx * sz];
         for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) {
             int[] w = world(x, z);
@@ -106,8 +129,20 @@ final class RuinGrid {
         return v.stateOfId(v.states[raw(x, y, z)]);
     }
 
+    /** The way a stair, ladder or door faces, in the building's own frame: {dx, dz}. */
+    int[] facing(BlockState s) {
+        String f = String.valueOf(s.prop("facing"));
+        int dx = f.equals("east") ? 1 : f.equals("west") ? -1 : 0, dz = f.equals("south") ? 1 : f.equals("north") ? -1 : 0;
+        for (int i = 0; i < turns; i++) {
+            int was = dx;
+            dx = dz;
+            dz = -was;
+        }
+        return new int[]{dx, dz};
+    }
+
     void clear(int x, int y, int z) {
-        if (y >= ground) is[at(x, y, z)] = AIR;
+        if (y >= ground && !kept[at(x, y, z)]) is[at(x, y, z)] = AIR;
     }
 
     void put(int x, int y, int z, BlockState s) {
