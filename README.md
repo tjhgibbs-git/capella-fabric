@@ -191,6 +191,8 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
 - **Doors.** The *Doors* tool works on any building, on any floor. Click a wall to cut a single door, double door, open arch or
   great arch; drag one to move it, along the wall, up a floor or round to another side; wall up the ones a building came with, and
   open them again. A door high up can have a balcony, or be where a bridge arrives: the bridge follows when the door moves.
+- **Every setting.** The panel has the common settings. *All settings…* opens that building in the full Capella screen (tower tops,
+  vaults, windows and the rest) and *Back to Compose* rebuilds it where it stands, doors and links included.
 - **Parts.** Great hall, palace hall, gatehouse front, rose front, spire tower, stately tower, tiered spire and gabled keep; flying
   buttresses to set against any wall (keeps and halls can also grow their own); a minster grid
   of any number of naves and transepts, each crossing with its tower, stepping down a hillside; and courtyards: square,

@@ -94,6 +94,8 @@ A separate mode for laying out many buildings on real land. The generator screen
   kept, marked red, and comes back when there is room again.
 - A door that was put in is a socket ending in `.d<id>`, which links find on whatever floor it is now. `PieceBuilder` hangs the
   balcony, unless there is ground less than three below or a link has arrived.
+- `GeneratorScreen` has a second constructor for a building in a project: same screen, but it hands back the settings instead of
+  placing, and leaves the remembered ones alone.
 - `Masses` builds the parts, `Grid` the many-naved minster, `Courtyard` the courts. Chalk stone, roof colours, sparse windows
   and outside lights are ordinary settings.
 - `Walker` (tests) walks as a player does. Keep using it: most real faults were stairs cut by a neighbour, not ugly walls.

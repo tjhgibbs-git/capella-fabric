@@ -529,9 +529,7 @@ public final class ComposeScreen extends Screen {
         }
         two(right, w, button("rotate", () -> rotate(piece, true)), button("duplicate", this::duplicate));
         two(right, w, button("lock", () -> lock(true)), button("delete", this::delete));
-        Button doors = button("doors", () -> setTool(Tool.DOORS));
-        doors.setWidth(w);
-        row(right, doors, ROW);
+        two(right, w, button("doors", () -> setTool(Tool.DOORS)), button("advanced", this::advanced));
         right.header(tr("ground"));
         boolean wall = piece.type().wall();
         Piece.Fit[] fits = Piece.drapes(piece.type()) ? Piece.Fit.values() : new Piece.Fit[]{Piece.Fit.TERRACE, Piece.Fit.FOUNDATION, Piece.Fit.FLOAT};
@@ -567,6 +565,27 @@ public final class ComposeScreen extends Screen {
             touched();
         }), ROW);
         fixWidths(w);
+    }
+
+    /** Opens the full editor, with every setting there is, on the selected building; and takes up what it is left as. */
+    private void advanced() {
+        flush();
+        int id = piece.id;
+        String was = piece.params;
+        // A building that came from no preset is reset to, and named after, the first of its type.
+        String preset = !piece.preset.isEmpty() && Presets.exists(piece.preset) ? piece.preset
+                : Presets.all().stream().filter(p -> p.params(1).get(Params.TYPE) == piece.type()).map(Presets.Preset::id).findFirst().orElse("parish");
+        Minecraft.getInstance().setScreenAndShow(new GeneratorScreen(this, preset, params, (chosen, b) -> {
+            Piece now = ComposeClient.project == null ? null : ComposeClient.project.piece(id);
+            if (now == null || b.encode().equals(was)) return;
+            Piece p = now.copy();
+            Params.BuildingType type = p.type();
+            if (!chosen.equals(preset)) p.preset = chosen;
+            p.params = b.encode();
+            // Another kind of building stands another way.
+            if (p.type() != type) p.groundDefaults();
+            ComposeClient.put(p);
+        }));
     }
 
     private void doorSettings(int w) {

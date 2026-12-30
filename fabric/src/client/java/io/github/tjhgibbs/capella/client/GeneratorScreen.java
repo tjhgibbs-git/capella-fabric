@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.BiConsumer;
 
 /**
  * The generator GUI. One screen, three columns, one footer:
@@ -79,7 +80,11 @@ public final class GeneratorScreen extends Screen {
     private static int presetScroll = 0, settingsScroll = 0;
 
     private final Screen parent;
+    /** Takes the result when this is open on a building in compose mode; null on its own, where it places and remembers. */
+    private final BiConsumer<String, BuildingParams> done;
     private BuildingParams params;
+    /** Whether every setting is listed: remembered, but always so for a building from compose mode, whose panel has the basic ones. */
+    private boolean all;
     private String presetId;
 
     private final ScrollColumn presets = new ScrollColumn();
@@ -111,10 +116,30 @@ public final class GeneratorScreen extends Screen {
     public GeneratorScreen(Screen parent) {
         super(Component.translatable("capella.screen.title"));
         this.parent = parent;
+        this.done = null;
+        this.all = showAll;
         this.presetId = lastPreset;
         this.params = lastParams != null ? lastParams.copy() : Presets.get(presetId).params(newSeed());
         // The collection holding the current preset is always open on arrival, so its row is in view.
         ClientPrefs.collapsed.remove(Presets.get(presetId).params(1).get(Params.TYPE).group);
+    }
+
+    /** Opens on a building that is already standing. What it is left as goes to {@code done}, unless cancelled. */
+    GeneratorScreen(Screen parent, String preset, BuildingParams params, BiConsumer<String, BuildingParams> done) {
+        super(Component.translatable("capella.screen.title"));
+        this.parent = parent;
+        this.done = done;
+        this.all = true;
+        this.presetId = preset;
+        this.params = params.copy();
+        settingsScroll = 0;
+        ClientPrefs.collapsed.remove(params.get(Params.TYPE).group);
+    }
+
+    private void remember() {
+        if (done != null) return;
+        lastParams = params.copy();
+        lastPreset = presetId;
     }
 
     /** The settings last left on this screen, for compose mode to place; null if it has not been opened. */
@@ -186,16 +211,18 @@ public final class GeneratorScreen extends Screen {
     private void buildPresetList() {
         presets.clear();
         // Compose mode sits under the list: a different way of working, not another building.
-        Button compose = addRenderableWidget(Button.builder(Component.translatable("capella.button.compose"), b -> openCompose())
-                .bounds(PAD, bodyBottom() - ROW + 2, leftW(), ROW - 2).tooltip(Tooltip.create(Component.translatable("capella.tooltip.compose"))).build());
-        compose.active = Minecraft.getInstance().level != null && ComposeClient.available();
-        presets.bounds(PAD + 2, bodyTop() + 2, leftW() - 2, bodyBottom() - bodyTop() - ROW - 4);
+        if (done == null) {
+            Button compose = addRenderableWidget(Button.builder(Component.translatable("capella.button.compose"), b -> openCompose())
+                    .bounds(PAD, bodyBottom() - ROW + 2, leftW(), ROW - 2).tooltip(Tooltip.create(Component.translatable("capella.tooltip.compose"))).build());
+            compose.active = Minecraft.getInstance().level != null && ComposeClient.available();
+        }
+        presets.bounds(PAD + 2, bodyTop() + 2, leftW() - 2, bodyBottom() - bodyTop() - (done == null ? ROW : 0) - 4);
         // One foldable collection per group: churches, abbey churches, cathedrals, towers, walls.
         Map<Params.Group, List<Presets.Preset>> byGroup = new EnumMap<>(Params.Group.class);
         for (Presets.Preset p : Presets.all()) {
             Params.Group g = p.params(1).get(Params.TYPE).group;
             // Parts are for joining up, which only compose mode does.
-            if (g != Params.Group.PARTS) byGroup.computeIfAbsent(g, k -> new ArrayList<>()).add(p);
+            if (g != Params.Group.PARTS && (done == null || g != Params.Group.BRIDGES)) byGroup.computeIfAbsent(g, k -> new ArrayList<>()).add(p);
         }
         for (Map.Entry<Params.Group, List<Presets.Preset>> e : byGroup.entrySet()) {
             Params.Group g = e.getKey();
@@ -210,8 +237,7 @@ public final class GeneratorScreen extends Screen {
     }
 
     private void openCompose() {
-        lastParams = params.copy();
-        lastPreset = presetId;
+        remember();
         Minecraft.getInstance().setScreenAndShow(new ComposeScreen(null));
     }
 
@@ -237,9 +263,9 @@ public final class GeneratorScreen extends Screen {
         int x = rightX(), w = rightW();
         // Bottom row: progressive disclosure and reset.
         int by = bodyBottom() - ROW + 2, half = (w - 2) / 2;
-        addRenderableWidget(Button.builder(Component.translatable(showAll ? "capella.button.basic" : "capella.button.all"), b -> setShowAll(!showAll))
+        addRenderableWidget(Button.builder(Component.translatable(all ? "capella.button.basic" : "capella.button.all"), b -> setShowAll(!all))
                 .bounds(x, by, w - half - 2, ROW - 2)
-                .tooltip(Tooltip.create(Component.translatable(showAll ? "capella.tooltip.basic" : "capella.tooltip.all"))).build());
+                .tooltip(Tooltip.create(Component.translatable(all ? "capella.tooltip.basic" : "capella.tooltip.all"))).build());
         resetButton = addRenderableWidget(Button.builder(Component.translatable("capella.button.reset"), b -> resetToPreset())
                 .bounds(x + w - half, by, half, ROW - 2)
                 .tooltip(Tooltip.create(Component.translatable("capella.tooltip.reset"))).build());
@@ -249,7 +275,7 @@ public final class GeneratorScreen extends Screen {
         settings.clear();
         settings.bounds(x + 2, bodyTop() + 12, w - 2, by - 2 - bodyTop() - 12);
         int iw = settings.innerWidth();
-        if (!showAll) {
+        if (!all) {
             for (Param<?> p : Params.basic(params.get(Params.TYPE))) {
                 // The preset list chooses the building; a type button here only reset the sizes.
                 if (p == Params.TYPE || !ParamWidgets.shown(p, params)) continue;
@@ -281,7 +307,7 @@ public final class GeneratorScreen extends Screen {
                 }
             }
         }
-        settings.scroll(showAll ? settingsScroll : 0);
+        settings.scroll(all ? settingsScroll : 0);
         settings.layout();
     }
 
@@ -327,6 +353,16 @@ public final class GeneratorScreen extends Screen {
                 .tooltip(Tooltip.create(Component.translatable("capella.tooltip.variations"))).build());
 
         int right = width - PAD;
+        if (done != null) {
+            // Open on a building in compose mode: there is nothing to place, only a way back.
+            addRenderableWidget(Button.builder(Component.translatable("capella.button.back"), b -> onClose()).bounds(right - 106, y, 106, FOOTER)
+                    .tooltip(Tooltip.create(Component.translatable("capella.tooltip.back"))).build());
+            addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> leave()).bounds(right - 106 - 2 - 50, y, 50, FOOTER)
+                    .tooltip(Tooltip.create(Component.translatable("capella.tooltip.back_cancel"))).build());
+            saveButton = addRenderableWidget(Button.builder(Component.empty(), b -> openSave()).bounds(right - 106 - 2 - 50 - 6 - 72, y, 72, FOOTER)
+                    .tooltip(Tooltip.create(Component.translatable("capella.tooltip.save"))).build());
+            return;
+        }
         addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> onClose()).bounds(right - 46, y, 46, FOOTER).build());
         int gx = right - 46 - 2 - 68;
         buildButton = addRenderableWidget(Button.builder(Component.translatable("capella.button.place"), b -> placeHere())
@@ -416,8 +452,8 @@ public final class GeneratorScreen extends Screen {
             return;
         }
         presetId = p.id();
-        lastPreset = presetId;
         params = p.params(params.seed());
+        remember();
         shownType = params.get(Params.TYPE); // the preset's own type and sizes: not a type change to reset
         paramsChanged();
         rememberScroll();
@@ -432,15 +468,16 @@ public final class GeneratorScreen extends Screen {
         rebuildWidgets();
     }
 
-    private void setShowAll(boolean all) {
+    private void setShowAll(boolean on) {
         rememberScroll();
-        showAll = all;
+        all = on;
+        if (done == null) showAll = on;
         rebuildWidgets();
     }
 
     private void rememberScroll() {
         presetScroll = presets.scroll();
-        if (showAll) {
+        if (all) {
             settingsScroll = settings.scroll();
         }
     }
@@ -463,14 +500,14 @@ public final class GeneratorScreen extends Screen {
             shownType = type;
             dirty = true;
             changedAt = System.currentTimeMillis();
-            lastParams = params.copy();
+            remember();
             rememberScroll();
             rebuildWidgets();
             return;
         }
         dirty = true;
         changedAt = System.currentTimeMillis();
-        lastParams = params.copy();
+        remember();
         if (params.bool(Params.GATEHOUSE) != shownGate) {
             // The gate's own settings appear and disappear with the gatehouse.
             rememberScroll();
@@ -520,7 +557,7 @@ public final class GeneratorScreen extends Screen {
     private void adopt(VariationGrid.Tile tile) {
         params = tile.params.copy();
         shownType = params.get(Params.TYPE);
-        lastParams = params.copy();
+        remember();
         sound(SoundEvents.UI_STONECUTTER_TAKE_RESULT, 1.15f, 0.7f);
         gridMode = false;
         if (tile.building != null) {
@@ -814,6 +851,11 @@ public final class GeneratorScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (done != null) done.accept(presetId, params.copy());
+        leave();
+    }
+
+    private void leave() {
         closed = true;
         closeViews();
         grid.close();
