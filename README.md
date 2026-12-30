@@ -132,6 +132,13 @@ Press **H** to open the generator.
   (*Subtle* or *Wild*); click one to use it, right-click to pick several and save them together.
 - **Save...** writes native Axiom `.bp` blueprints with thumbnails, `.schem` (WorldEdit),
   14erEdit and/or `.nbt`. Blueprints appear in `config/axiom/blueprints/Capella`.
+- The **Save** dialog also takes your own folder for everything, and **Copies** for a batch with new seeds.
+- **Undo / Redo** (Ctrl+Z, Ctrl+Y) step through the settings. Drag the preview to turn or tilt it; scroll over it to turn.
+- **Keep...** saves the settings as a preset of your own (`config/capella/presets/`), or pastes one a friend copied as text.
+- **Place...** puts a ghost in the world: right-click sets it down, **R** turns, arrows nudge, Page Up/Down raise and lower,
+  Enter builds, Backspace cancels, **H** goes back to change it. The list on screen follows your key bindings.
+- **Fit** (on by default) carries walls and floors down to uneven ground, up to 24 blocks. Never for bridges or harbours.
+  Commands do not do this.
 - **Y − / +** beside Build here adjusts placement by −64 to +64 blocks; scroll over the control
   to change it, or click its value to reset. The offset is remembered between sessions.
 - **Build here** (creative only) puts the west door on the block you are looking at, with the
