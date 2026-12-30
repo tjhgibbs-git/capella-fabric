@@ -79,12 +79,17 @@ public final class Ruin {
     static void settle(RuinGrid g, RuinProfile r) {
         crumbs(g);
         while (true) {
-            // One look is enough for the masonry: anything that leaned on a fallen block hangs further still, and falls with it.
+            // Mostly one look is enough: what leaned on a fallen block hangs further still, and falls with it. But what was built on
+            // bare posts has no measure of its own for those, and is only found adrift once its neighbour has gone: so look again.
+            int fell = 0;
             short[] now = g.hang(g.is, false), braced = g.hang(g.is, true);
             for (int i = g.ground * g.sx * g.sz; i < now.length; i++)
                 if (RuinGrid.solid(g.is[i]) && (now[i] == RuinGrid.FAR || now[i] > g.hang[i] + r.slack
-                        || g.braced[i] != RuinGrid.FAR && braced[i] > g.braced[i] + r.slack)) g.is[i] = RuinGrid.AIR;
-            if (loose(g) + adrift(g) == 0) return;
+                        || g.braced[i] != RuinGrid.FAR && braced[i] > g.braced[i] + r.slack)) {
+                    g.is[i] = RuinGrid.AIR;
+                    fell++;
+                }
+            if (fell + loose(g) + adrift(g) == 0) return;
         }
     }
 
