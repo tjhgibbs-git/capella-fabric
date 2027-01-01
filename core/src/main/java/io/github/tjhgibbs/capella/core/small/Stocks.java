@@ -160,6 +160,20 @@ final class Stocks {
                 int run = draw > 0.75 ? 4 : 3;
                 for (int j = 0; j < run; j++) piece(st + j, j, k, side, i < 0, (draw - 0.3) / 0.7);
             }
+            if (lines.beam >= 11) pillars(k, i + 1 < lower.length ? lower[i + 1] : depth);
+        }
+    }
+
+    /** Pillars down the middle of a broad hull carry the deck above, and now and then planks are stacked against one. */
+    private void pillars(int k, int above) {
+        for (int st = 4; st < lines.length - 4; st += 2 * RIB) {
+            boolean free = half(st, k) >= 5;
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int v = k; v < above - 1; v++) free &= m.air(x(st + a), base + v, zc + b);
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) free &= !m.air(x(st + a), base + k - 1, zc + b);
+            if (!free || m.air(x(st), base + above - 1, zc)) continue;
+            for (int v = k; v < above - 1; v++) spine(st, v, 0, "y");
+            double draw = yard.chance("pillar", st, k, 0);
+            if (draw < 0.45) for (int a = 1; a <= 2; a++) set(st + a, k, 0, draw < 0.2 ? "minecraft:barrel" : wood.planks());
         }
     }
 
