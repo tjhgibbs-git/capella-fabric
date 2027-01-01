@@ -202,3 +202,20 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![lighthouse-oilstore](../images/pr-quality/lighthouses/lighthouse-oilstore.jpg) | ![lighthouse-keepers-loft](../images/pr-quality/lighthouses/lighthouse-keepers-loft.jpg) | ![timberlighthouse-kitchen](../images/pr-quality/lighthouses/timberlighthouse-kitchen.jpg) |
 | **Pharos upper stages** | **Pharos hall** | **Large timber lighthouse** |
 | ![pharos-stages](../images/pr-quality/lighthouses/pharos-stages.jpg) | ![pharos-hall](../images/pr-quality/lighthouses/pharos-hall.jpg) | ![timberlighthouse-largest](../images/pr-quality/lighthouses/timberlighthouse-largest.jpg) |
+
+## Docks
+
+| Before | After |
+|---|---|
+| ![Fishing jetty before](../images/pr-quality/docks/fishingjetty-before.jpg) | ![Fishing jetty after](../images/pr-quality/docks/fishingjetty-after.jpg) |
+| ![Jetty before](../images/pr-quality/docks/jetty-before.jpg) | ![Jetty after](../images/pr-quality/docks/jetty-after.jpg) |
+| ![Berthed jetty before](../images/pr-quality/docks/berthedjetty-before.jpg) | ![Berthed jetty after](../images/pr-quality/docks/berthedjetty-after.jpg) |
+| ![Quay before](../images/pr-quality/docks/quay-before.jpg) | ![Quay after](../images/pr-quality/docks/quay-after.jpg) |
+| ![Harbour mole before](../images/pr-quality/docks/harbourmole-before.jpg) Far tower not fully drawn in this pair | ![Harbour mole after](../images/pr-quality/docks/harbourmole-after.jpg) |
+| ![Grand quay before](../images/pr-quality/docks/grandquay-before.jpg) | ![Grand quay after](../images/pr-quality/docks/grandquay-after.jpg) |
+
+| Along the jetty | Quay cellar | Mole from the water | Mole at night |
+|---|---|---|---|
+| ![jetty-walk](../images/pr-quality/docks/jetty-walk.jpg) | ![quay-cellar](../images/pr-quality/docks/quay-cellar.jpg) | ![harbourmole-water](../images/pr-quality/docks/harbourmole-water.jpg) | ![harbourmole-night](../images/pr-quality/docks/harbourmole-night.jpg) |
+| **Grand quay from the water** | **Its deck** | **The canal** | **The vaults** |
+| ![grandquay-water](../images/pr-quality/docks/grandquay-water.jpg) | ![grandquay-deck](../images/pr-quality/docks/grandquay-deck.jpg) | ![grandquay-canal](../images/pr-quality/docks/grandquay-canal.jpg) | ![grandquay-vaults](../images/pr-quality/docks/grandquay-vaults.jpg) |
