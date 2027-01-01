@@ -30,7 +30,7 @@ final class Breaches {
             int ix = x + dx * (n + 1), iz = z + dz * (n + 1);
             if (n > THICKEST || !g.in(ix, y, iz) || outside[iz * g.sx + ix] || !g.floor(ix, g.foot, iz)) continue;
             int i = (z + dz) * g.sx + x + dx;
-            found.add(new double[]{Hash.hash(seed, "ruin-breach", x, z, d) + 0.6 * scars.scar[i], x, z, d, n});
+            found.add(new double[]{Hash.hash(seed, "ruin-breach", x, z, d) + 0.6 * scars.scar[i] - (stair(g, x, z, dx, dz, n) ? 9 : 0), x, z, d, n});
         }
         found.sort((a, b) -> Double.compare(b[0], a[0]));
         for (double[] f : found) {
@@ -42,6 +42,15 @@ final class Breaches {
             ways.add(new int[]{x, z});
             carve(g, x, z, RuinGrid.SIDES[d][0], RuinGrid.SIDES[d][2], (int) f[4], seed);
         }
+    }
+
+    /** Whether a hole here would take the foot of the way up with it. Such a place is the last to be chosen. */
+    private static boolean stair(RuinGrid g, int x, int z, int dx, int dz, int deep) {
+        for (int n = 1; n <= deep + 1; n++) for (int s = -3; s <= 3; s++) for (int y = g.foot; y < g.foot + 5; y++) {
+            int cx = x + dx * n + dz * s, cz = z + dz * n + dx * s;
+            if (g.in(cx, y, cz) && g.kept[g.at(cx, y, cz)] && g.stands(cx, y, cz)) return true;
+        }
+        return false;
     }
 
     private static void carve(RuinGrid g, int x, int z, int dx, int dz, int deep, double seed) {
