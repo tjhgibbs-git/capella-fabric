@@ -924,11 +924,7 @@ public final class SmallChurch {
                 }
             }
         }
-        // Ladder up the north inner wall, through hatches in the floors.
-        int lx = x0 + 2, lz = -(th - 2);
-        for (int y = 0; y < ht - 1; y++) {
-            m.set(lx, y, lz, "minecraft:ladder", "facing", "south");
-        }
+        ladder(x0, th, ht, s2);
         // Angle buttresses at the corners that stand free.
         for (int sz : new int[]{-1, 1}) {
             towerButtress(x0, sz * th, -1, 0, s1, s2);
@@ -964,7 +960,8 @@ public final class SmallChurch {
             int lo = i == 0 ? ph + 4 : s1 + 2;
             int hi = (i == 0 ? s1 : s2) - 2;
             if (i == 0 && hi - lo >= 2) window(fc, 0, 1, lo, hi, st.glassPlain, false);
-            if (!east || free) {
+            // In the smallest tower the ladder goes up the middle of the north wall, so that one stays blind.
+            if ((!east || free) && !(i == 1 && th < 3)) {
                 if (s2 - 2 - (s1 + 2) >= 2) window(fc, 0, 1, s1 + 2, s2 - 2, st.glassPlain, false);
             }
             belfryOpenings(fc, th, s2 + 2, ht - 3);
@@ -984,6 +981,18 @@ public final class SmallChurch {
             case SADDLEBACK -> saddleback(x0, x1, th, ht);
             default -> spire(x0 + th, th, ht, th * 2 + 2, false);
         }
+    }
+
+    /**
+     * The ladder on the north inner wall, through a hatch in every floor and out under the sky or into the roof. It climbs in
+     * the corner as far as the bells; there, in a small tower, the corner is an opening with nothing to fix a ladder to, so the
+     * last one goes up the solid pier between the two lights.
+     */
+    private void ladder(int x0, int th, int ht, int bells) {
+        int corner = x0 + 2, pier = th < 5 ? x0 + th : corner, z = -(th - 2);
+        for (int y = 0; y <= bells; y++) m.set(corner, y, z, "minecraft:ladder", "facing", "south");
+        // The smallest tower has room for the ladder or the bell over it, not both.
+        for (int y = bells + 1; y < (th < 3 ? bells + 3 : ht); y++) m.set(pier, y, z, "minecraft:ladder", "facing", "south");
     }
 
     /** A saddleback: a steep little gabled roof on the tower, its gables east and west with a cross on each. */
