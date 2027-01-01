@@ -12,7 +12,7 @@ Slipway, great slip, boat hall, arsenal, boathouse, warehouse and granary. Pictu
 | Granary | As the warehouse; three dormers unevenly spaced | As the warehouse, with a weighing beam by the cart door and casks in the upper loft. Two dormers a side, evenly set |
 
 Looked at in game: smallest and largest slipway and warehouse, smallest boat hall, smallest and largest boathouse; every stage of the hull; one, two, three, four and six halls;
-quays from 1 to 9; sandstone; every preset ruined.
+quays 1, 2, 4, 5, 6 and 9; sandstone; every preset ruined.
 
 Tests added to `DockyardTest`: `theBoathouseIsWalkedToTheLoft` (every length, odd widths, quays 1 to 9, every roof), `everyFloorOfAStoreHoldsSomething` (and no floor repeats the one below),
 `theHoldIsLitAndLoaded`. `everyLanternIsHeld` now includes the boathouse.
