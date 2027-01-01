@@ -323,8 +323,8 @@ final class FamilyHouses extends Houses {
         m.set(9, 0, 1, "bookshelf");
         box(8, 8, 0, 0, -2, 1, "green_carpet");
         // Children in the loft, one each side of the stack.
-        for (int z : new int[]{-2, 2}) bed(7, 4, z, "east", "yellow");
-        m.set(7, 4, 1, "barrel", "facing", "up");
+        for (int z : new int[]{-2, 2}) bed(8, 4, z, "east", "yellow");
+        m.set(9, 4, 0, "barrel", "facing", "up");
         switch (layout) {
             case REAR_ELL -> weaving(4, 5);
             case MANOR -> sittingRoom(4, 5, "green", "spruce");
@@ -365,9 +365,9 @@ final class FamilyHouses extends Houses {
         roof(5, 17, 0, 6, 3, true, Params.HouseRoof.GABLE, "dark_oak", wall, false);
         wingFrame(8, 5, 0, 3, wall, "dark_oak", wall);
         breast(FIELDSTONE, 14, 7, "south", 2, 9, false);
-        flue(BRICK, 4, 6, 1, 2, main.top(5, 0) + 2);
+        flue(BRICK, 4, 6, 1, 3, main.top(5, 0) + 2);
         hearth(BRICK, 5, 0, 1, "south");
-        hearth(BRICK, 5, 0, 2, "north");
+        hearth(BRICK, 5, 0, 3, "north");
         for (int k = 0; k < storeys; k++) {
             int y = 5 * k, lid = k == top ? y + 2 : y + 3;
             for (int z : new int[]{-4, 4})
@@ -379,7 +379,7 @@ final class FamilyHouses extends Houses {
                 continue;
             }
             hearth(BRICK, 5, y, 1, "south");
-            hearth(BRICK, 5, y, 2, "north");
+            hearth(BRICK, 5, y, 3, "north");
             // The stairs are shut off, a passage runs down the back, and the rooms open off it.
             screen(1, 7, y, lid, -4, -4, wall);
             screen(7, 7, y, lid, -3, 7, wall);
@@ -483,7 +483,7 @@ final class FamilyHouses extends Houses {
             m.set(1, y + 1, k == 3 ? 6 : 7, "candle", "candles", "2", "lit", "true");
             box(4, 6, y, y, 4, 5, dyes[2 * k - 1] + "_carpet");
             m.set(6, y, 7, "chest", "facing", "north");
-            if (k == 1) m.stairs(3, y, 3, "dark_oak_stairs", "west", false);
+            if (k == 1) m.stairs(3, y, 4, "dark_oak_stairs", "west", false);
         }
         // Under the roof: apples, sacks and trunks, and a seat in the dormer.
         int y = plate + 1;

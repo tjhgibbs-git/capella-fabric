@@ -73,7 +73,7 @@ final class GreatHouses extends Houses {
         for (int s : new int[]{-1, 1}) {
             int a = s < 0 ? -15 : 9, b = s < 0 ? -9 : 15;
             box(9, 9, 0, 3, a, b, PLASTER);
-            box(9, 9, 5, 9, a, b, PLASTER);
+            box(9, 9, 5, 8, a, b, PLASTER);
             opening(9, 9, 0, 1, s * 11, s * 11);
             opening(9, 9, 5, 6, s * 11, s * 11);
         }
@@ -170,6 +170,8 @@ final class GreatHouses extends Houses {
         m.set(1, 1, 15, "lantern");
         for (int x = 11; x <= 14; x++) for (int y = 0; y <= (x == 12 ? 1 : 2); y++) m.set(x, y, 9, "bookshelf");
         m.set(13, 0, 12, "lectern", "facing", "west");
+        table(12, 0, 14, 2);
+        m.set(12, 1, 14, "candle", "candles", "4", "lit", "true");
         m.set(15, 0, 15, "cartography_table");
         m.set(15, 1, 15, "lantern");
         // Four chambers over the wings; a gallery over the hall.
@@ -182,6 +184,8 @@ final class GreatHouses extends Houses {
             m.set(x + 2, 6, s * 14, "lantern");
             box(x - 2, x + 1, 5, 5, s * 12, s * 12 + 1, dye + "_carpet");
             m.set(x - 3, 5, s * 15, "bookshelf");
+            m.set(x + 2, 5, s * 10, "chest", "facing", s < 0 ? "north" : "south");
+            m.stairs(x - 3, 5, s * 13, "dark_oak_stairs", "west", false);
         }
         box(7, 9, 5, 5, -2, 6, "red_carpet");
         m.set(11, 5, -2, "bookshelf");
@@ -255,11 +259,11 @@ final class GreatHouses extends Houses {
             m.stairs(x, 3, 13, "dark_oak_stairs", "south", true);
         }
         // Chambers over the street, joined by a passage along the back.
-        box(0, 8, 5, plate, 2, 2, PLASTER);
-        box(0, 8, 5, plate, 9, 9, PLASTER);
+        box(0, 8, 5, plate - 1, 2, 2, PLASTER);
+        box(0, 8, 5, plate - 1, 9, 9, PLASTER);
         opening(7, 7, 5, 6, 2, 2);
         opening(8, 8, 5, 6, 9, 9);
-        for (int x : new int[]{14, 18}) box(x, x, 5, plate, -7, -1, PLASTER);
+        for (int x : new int[]{14, 18}) box(x, x, 5, plate - 1, -7, -1, PLASTER);
         raiseRoofs();
         for (int z : dormers) dormer(street, -1, 4, z, PLASTER);
         loftFloor(0, 21, plate, -7, -1);
@@ -406,6 +410,18 @@ final class GreatHouses extends Houses {
         bed(1, 5, -1, "blue");
         m.set(1, 5, -3, "barrel", "facing", "up");
         m.set(1, 6, -3, "lantern");
+        m.stairs(2, 5, -6, "spruce_stairs", "west", false);
+        m.stairs(6, 5, -6, "spruce_stairs", "east", false);
+        box(3, 5, 5, 5, -6, -5, "blue_carpet");
+        m.set(8, 5, -1, "chest", "facing", "west");
+        m.slab(8, 5, 0, "spruce_slab", true);
+        m.set(8, 6, 0, "decorated_pot");
+        m.set(6, 5, 1, "bookshelf");
+        m.set(8, 5, 17, "chest", "facing", "west");
+        box(4, 6, 5, 5, 12, 15, "green_carpet");
+        m.slab(6, 5, 17, "spruce_slab", true);
+        m.stairs(5, 5, 17, "spruce_stairs", "west", false);
+        m.set(6, 6, 17, "candle", "candles", "2", "lit", "true");
         bed(1, 5, 11, "green");
         bed(1, 5, 15, "green");
         m.set(1, 5, 13, "barrel", "facing", "up");

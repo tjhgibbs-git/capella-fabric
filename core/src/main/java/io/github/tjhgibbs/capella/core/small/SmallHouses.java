@@ -219,6 +219,11 @@ final class SmallHouses extends Houses {
             box(8, 9, 0, 0, -3, -3, "barrel", "facing", "up");
             m.set(8, 1, -3, "barrel", "facing", "south");
             m.set(1, 0, 3, "crafting_table");
+            // Lobster pots and coiled line in the middle of the store, and the week's catch in salt.
+            for (int x = 5; x <= 6; x++) m.set(x, 0, 0, "composter");
+            m.set(5, 1, 0, "composter");
+            m.slab(4, 0, 0, "bamboo_mosaic_slab", false);
+            casks(5, 6, 0, -1, -1);
             m.set(2, 0, 3, "loom", "facing", "north");
             m.set(4, 0, -3, "barrel", "facing", "up");
             for (int x = 4; x <= 6; x++) m.slab(x, 0, 3, "spruce_slab", true);

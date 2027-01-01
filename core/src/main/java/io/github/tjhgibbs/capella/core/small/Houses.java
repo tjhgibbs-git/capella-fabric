@@ -159,11 +159,11 @@ public class Houses {
         return false;
     }
 
-    /** Inside another walled roof's attic or rooms. */
+    /** Inside another walled roof's attic or rooms. Over a wall the two share, neither closes the other. */
     boolean enclosed(int i, int x, int y, int z) {
         for (int j = 0; j < roofs.size(); j++) {
             Roof s = roofs.get(j);
-            if (j != i && !s.open() && s.walls(x, z) && y <= s.top(x, z)) return true;
+            if (j != i && !s.open() && x > s.x0() && x < s.x1() && z > s.z0() && z < s.z1() && y <= s.top(x, z)) return true;
         }
         return false;
     }
