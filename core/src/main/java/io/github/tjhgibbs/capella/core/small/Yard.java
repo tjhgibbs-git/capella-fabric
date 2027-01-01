@@ -20,6 +20,8 @@ abstract class Yard {
     final BuildingParams p;
     final Mason m;
     final Style s;
+    /** The wall stone without its odd blocks, which read as patches on fronts and gables as broad as these. */
+    final Style.Mix wall;
     final double seed;
     final int q, l, w, h;
     final boolean furnish, crane;
@@ -35,6 +37,7 @@ abstract class Yard {
         this.p = p;
         this.m = m;
         s = Style.of(p.get(Params.STONE));
+        wall = s.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
         seed = p.seed();
         q = p.integer(Params.QUAY_HEIGHT);
         l = p.integer(Params.LENGTH);
@@ -57,7 +60,7 @@ abstract class Yard {
     // ---- Materials ----------------------------------------------------------------------------
 
     void stone(int x, int y, int z) {
-        m.set(x, y, z, s.wall.block(seed, x, y, z, 0));
+        m.set(x, y, z, wall.block(seed, x, y, z, 0));
     }
 
     void trim(int x, int y, int z) {

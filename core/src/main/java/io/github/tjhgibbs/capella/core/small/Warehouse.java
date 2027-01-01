@@ -486,7 +486,7 @@ final class Warehouse extends Yard {
                 if (!edge) m.clear(x, y, z);
                 else if (corner && (y - q) % 2 == 0) trim(x, y, z);
                 else if (x == a || z == z0 || y >= eaves) stone(x, y, z);
-                else m.set(x, y, z, s.wall.block(seed, x, y, z, 0));
+                else m.set(x, y, z, wall.block(seed, x, y, z, 0));
             }
         }
         // The stair goes on past the loft for two more turns, to a lookout over the roofs.
