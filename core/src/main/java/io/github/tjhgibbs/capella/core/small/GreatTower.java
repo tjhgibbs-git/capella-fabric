@@ -93,10 +93,13 @@ public final class GreatTower {
         int fill = v.intern(Blockstates.makeState("minecraft:bedrock"));
         g.forInside((x, y, z) -> v.setId(x, y, z, fill, RasterPass.STRUCTURE));
         Volume dressed = Detailer.detail(v, 0, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.GRAND);
-        g.forInside((x, y, z) -> {
+        Cell restore = (x, y, z) -> {
             if (plain.isAirAt(x, y, z)) dressed.setId(x, y, z, 0, RasterPass.NONE);
             else dressed.set(x, y, z, plain.at(x, y, z), plain.passAt(x, y, z));
-        });
+        };
+        g.forInside(restore);
+        // Nor over the walk, at head height.
+        for (int x = g.x0; x <= g.x1; x++) for (int z = -g.h; z <= g.h; z++) for (int y = 0; y < 3; y++) restore.at(x, g.lines.getLast() + y, z);
         Volume out = Detailer.rotate(dressed, Math.floorMod(turns, 4));
         Normalize.normalizeVolume(out);
         return out;

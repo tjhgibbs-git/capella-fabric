@@ -30,6 +30,8 @@ final class GreatTowerBells {
             for (int u = -p[n]; u <= p[n]; u++) for (int v = -p[n]; v <= p[n]; v++) {
                 if (Math.hypot(u, v) > p[n] + 0.5) continue;
                 boolean shell = Math.hypot(Math.abs(u) + 1, v) > p[n] + 0.5 || Math.hypot(u, Math.abs(v) + 1) > p[n] + 0.5;
+                // The lip is thick: nothing of it hangs by a corner.
+                shell |= n == 0 && above > 0 && Math.hypot(u, v) > above - 0.5;
                 boolean covered = above >= 0 && Math.hypot(u, v) <= above + 0.5;
                 if (!covered && above >= 0) {
                     m.stairs(cx + u, y, cz + v, "minecraft:waxed_exposed_cut_copper_stairs", Math.abs(u) >= Math.abs(v) ? Mason.dir(-u, 0) : Mason.dir(0, -v), false);
