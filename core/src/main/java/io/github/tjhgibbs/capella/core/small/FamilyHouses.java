@@ -365,7 +365,7 @@ final class FamilyHouses extends Houses {
         roof(5, 17, 0, 6, 3, true, Params.HouseRoof.GABLE, "dark_oak", wall, false);
         wingFrame(8, 5, 0, 3, wall, "dark_oak", wall);
         breast(FIELDSTONE, 14, 7, "south", 2, 9, false);
-        flue(BRICK, 4, 6, 1, 2, main.top(5, 6) + 2);
+        flue(BRICK, 4, 6, 1, 2, main.top(5, 0) + 2);
         hearth(BRICK, 5, 0, 1, "south");
         hearth(BRICK, 5, 0, 2, "north");
         for (int k = 0; k < storeys; k++) {
@@ -419,7 +419,7 @@ final class FamilyHouses extends Houses {
             lamp(3, y - 1, -2);
             lamp(3, y - 1, 4);
         }
-        window(8, 1, -8, "north", 1, 2);
+        for (int k = 0; k < storeys; k++) for (int x : new int[]{1, 8}) window(x, 5 * k + 1, -8, "north", 2, 2);
         window(11, 1, 6, "south", 1, 2);
         window(13, 1, 0, "north", 3, 2);
         window(17, 1, 1, "east", 1, 2);

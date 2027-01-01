@@ -34,7 +34,8 @@ final class GreatHouses extends Houses {
 
     /**
      * An H on the ground: a hall range between two cross wings, brick below and close timbering above, with a storeyed porch
-     * in the middle and tall stacks against the flanks. Everything mirrors about z = 0 but the stair.
+     * in the middle and tall stacks against the flanks. Everything mirrors about z = 0 but the stair. The roof is a third storey:
+     * a long gallery over the hall and servants' and lumber rooms over the wings, reached by the great stair or a ladder behind the books.
      */
     private void manor() {
         String slate = "deepslate_tile";
@@ -57,10 +58,11 @@ final class GreatHouses extends Houses {
             posts(new int[]{4, 12}, new int[]{s * 3, s * 7}, 5, 8);
             int top = north.top(6, -12) + 1;
             breast(BRICK, 6, s * 17, s < 0 ? "north" : "south", 5, top, true);
+            hearth(BRICK, 6, 5, s * 16, s < 0 ? "north" : "south");
         }
         breast(BRICK, 13, 0, "east", 5, north.top(6, -12) + 1, true);
+        hearth(BRICK, 12, 5, 0, "east");
 
-        flight(5, -7, 4);
         // Ways through: porch to hall, hall to wings, and the same again upstairs.
         opening(4, 4, 0, 2, -1, 1);
         opening(4, 4, 5, 6, 0, 0);
@@ -76,6 +78,20 @@ final class GreatHouses extends Houses {
             opening(9, 9, 5, 6, s * 11, s * 11);
         }
         raiseRoofs();
+
+        for (int s : new int[]{-1, 1}) {
+            loftFloor(0, 15, 9, s < 0 ? -15 : 9, s < 0 ? -9 : 15);
+            // Each wing is two rooms up here too: servants to the front, lumber behind.
+            int a = s < 0 ? -15 : 9, b = s < 0 ? -9 : 15;
+            for (int z = a; z <= b; z++) for (int y = 10; y < 10 + 12 && m.air(9, y, z); y++) m.set(9, y, z, PLASTER);
+            way(9, 10, s * 12, "west");
+        }
+        loftFloor(5, 11, 9, -8, 8);
+        loftFloor(1, 4, 9, -1, 1);
+        steps(5, -7, "east", 0, 4, true);
+        steps(5, -7, "east", 5, 4, false);
+        // Behind the books in the library, past the chamber over it to the lumber room.
+        for (int y = 0; y <= 9; y++) m.set(10, y, 13, "ladder", "facing", "east");
 
         for (int s : new int[]{-1, 1}) {
             String flank = s < 0 ? "north" : "south";
@@ -110,7 +126,6 @@ final class GreatHouses extends Houses {
         hangingLantern(2, 3, 0);
         for (int z : new int[]{-3, 3}) {
             hangingLantern(8, 3, z);
-            m.set(8, 9, z, POST, "axis", "x");
             box(5, 11, 9, 9, z, z, POST, "axis", "x");
             hangingLantern(8, 8, z);
         }
@@ -118,7 +133,9 @@ final class GreatHouses extends Houses {
             hangingLantern(x, 3, s * 12);
             box(x, x, 9, 9, s < 0 ? -15 : 9, s < 0 ? -9 : 15, POST, "axis", "z");
             hangingLantern(x, 8, s * 12);
+            lamp(x, 10, s * 12);
         }
+        for (int z : new int[]{-3, 3}) lamp(8, 10, z);
         if (furnished) furnishManor();
     }
 
@@ -174,11 +191,30 @@ final class GreatHouses extends Houses {
         m.slab(1, 5, 0, "dark_oak_slab", true);
         m.stairs(2, 5, 0, "dark_oak_stairs", "east", false);
         m.set(1, 6, 0, "candle", "candles", "2", "lit", "true");
+        // The long gallery: a runner between benches and books, with a table of curiosities in the middle.
+        box(8, 8, 10, 10, -5, 5, "red_carpet");
+        for (int z : new int[]{-4, 4}) for (int k = 0; k <= 1; k++) {
+            m.stairs(6, 10, z + k, "dark_oak_stairs", "west", false);
+            m.set(10, 10, z + k, "bookshelf");
+        }
+        m.slab(8, 10, 0, "dark_oak_slab", true);
+        m.set(8, 11, 0, "decorated_pot");
+        for (int s : new int[]{-1, 1}) {
+            for (int x : new int[]{1, 4}) bed(x, 10, s * 13, "east", s < 0 ? "brown" : "gray");
+            m.set(3, 10, s * 13, "barrel", "facing", "up");
+            m.set(3, 11, s * 13, "candle", "candles", "2", "lit", "true");
+            m.set(8, 10, s * 13, "chest", "facing", "west");
+            casks(13, 15, 10, s * 13, s * 13);
+            m.set(12, 10, s * 13, "chest", "facing", s < 0 ? "south" : "north");
+        }
+        m.set(13, 10, 10, "hay_block", "axis", "x");
+        m.set(14, 10, -11, "white_wool");
+        m.set(15, 10, -11, "brown_wool");
     }
 
     /**
      * A long front on the street with the taproom at the door, and a carriageway beside it through to a cobbled yard.
-     * Lodgings open off a timber gallery on the north side of the yard, stables stand on the south.
+     * Lodgings open off a timber gallery on the north side of the yard, stables stand on the south. Those who cannot pay for a room sleep behind the dormers.
      */
     private void inn() {
         String tile = "brick";
@@ -206,6 +242,7 @@ final class GreatHouses extends Houses {
         posts(new int[]{14, 18}, new int[]{-8, 0}, 5, 8);
         posts(new int[]{22}, new int[]{-6, -2}, 5, 8);
         breast(FIELDSTONE, 4, -9, "north", 5, street.top(4, 5) + 2, false);
+        hearth(FIELDSTONE, 4, 5, -8, "north");
         breast(FIELDSTONE, 23, -4, "east", 5, lodging.top(18, -4) + 2, false);
 
         // Carriageway: cobbles underfoot, joists and braces over.
@@ -217,7 +254,6 @@ final class GreatHouses extends Houses {
             m.stairs(x, 3, 9, "dark_oak_stairs", "north", true);
             m.stairs(x, 3, 13, "dark_oak_stairs", "south", true);
         }
-        flight(4, 7, 0, 4, -1);
         // Chambers over the street, joined by a passage along the back.
         box(0, 8, 5, plate, 2, 2, PLASTER);
         box(0, 8, 5, plate, 9, 9, PLASTER);
@@ -226,6 +262,19 @@ final class GreatHouses extends Houses {
         for (int x : new int[]{14, 18}) box(x, x, 5, plate, -7, -1, PLASTER);
         raiseRoofs();
         for (int z : dormers) dormer(street, -1, 4, z, PLASTER);
+        loftFloor(0, 21, plate, -7, -1);
+        loftFloor(0, 8, plate, 0, 17);
+        steps(4, 7, "east", 0, 4, true);
+        steps(2, 7, "east", 5, 4, false);
+        // Three common bedrooms, a dormer to each, and the linen over the lodgings.
+        for (int z : new int[]{0, 10}) {
+            for (int x = -1; x <= 9; x++) for (int y = 10; y < 22 && m.air(x, y, z) && y < street.top(x, z); y++) m.set(x, y, z, FLOOR);
+            way(4, 10, z, "north");
+        }
+        for (int z = -7; z <= -1; z++) for (int y = 10; y < 22 && m.air(10, y, z); y++) m.set(10, y, z, FLOOR);
+        way(10, 10, -4, "west");
+        // And down again at the far end, into the last of the lodgings.
+        for (int y = 5; y <= plate; y++) m.set(21, y, -3, "ladder", "facing", "west");
 
         door(0, 0, "west");
         window(0, 1, -6, "west", 3, 2);
@@ -269,6 +318,9 @@ final class GreatHouses extends Houses {
             box(0, 8, plate, plate, z, z, POST, "axis", "x");
             hangingLantern(4, plate - 1, z);
         }
+        for (int z : new int[]{-4, 5, 14}) lamp(5, 10, z);
+        for (int x : new int[]{13, 18}) lamp(x, 10, -4);
+        for (int x : new int[]{12, 16, 20}) lamp(x, 5, -3);
         if (furnished) furnishInn();
     }
 
@@ -373,5 +425,40 @@ final class GreatHouses extends Houses {
         m.set(10, 1, 13, "hay_block", "axis", "z");
         m.set(22, 0, 12, "barrel", "facing", "up");
         m.set(22, 0, 13, "barrel", "facing", "up");
+        coach(13, 6);
+        // Under the roof: pallets in rows, a chest to each room.
+        for (int z : new int[]{-6, -2, 3, 12, 16}) {
+            bed(2, 10, z, "east", "brown");
+            if (z != 3) bed(5, 10, z, "east", "gray");
+            m.set(4, 10, z, "barrel", "facing", "up");
+            m.set(4, 11, z, "candle", "candles", "2", "lit", "true");
+        }
+        for (int z : new int[]{-4, 14}) m.set(7, 10, z, "chest", "facing", "west");
+        for (int x = 12; x <= 15; x++) m.set(x, 10, -6, x % 2 == 0 ? "white_wool" : "yellow_wool");
+        for (int x = 12; x <= 14; x++) m.slab(x, 11, -6, "spruce_slab", false);
+        casks(16, 19, 10, -2, -2);
+        m.set(18, 10, -6, "chest", "facing", "south");
+    }
+
+    /** A coach stood in the yard with its pole down: something to hide behind. (x, z) is its hind wheel on the north side. */
+    private void coach(int x, int z) {
+        for (int w : new int[]{x, x + 4}) for (int k : new int[]{z, z + 2}) m.set(w, 0, k, "stripped_dark_oak_log", "axis", "z");
+        for (int i = 0; i <= 4; i++) for (int k = 0; k <= 2; k++) m.slab(x + i, 1, z + k, "dark_oak_slab", false);
+        for (int i = 1; i <= 3; i++) for (int k = 0; k <= 2; k++) {
+            boolean corner = i != 2 && k != 1, door = i == 2 && k != 1;
+            if (i == 2 && k == 1) {
+                m.slab(x + i, 1, z + k, "dark_oak_slab", true);
+                m.set(x + i, 2, z + k, "red_carpet");
+            } else {
+                m.set(x + i, 1, z + k, door ? "mangrove_planks" : "red_terracotta");
+                m.set(x + i, 2, z + k, corner ? "red_terracotta" : "glass_pane");
+            }
+            m.slab(x + i, 3, z + k, "dark_oak_slab", false);
+        }
+        // The driver's box in front, trunks strapped on behind.
+        for (int k = 0; k <= 2; k++) m.stairs(x + 4, 1, z + k, "dark_oak_stairs", "west", false);
+        for (int k = 0; k <= 2; k++) m.set(x, 1, z + k, "barrel", "facing", "west");
+        for (int i = 5; i <= 6; i++) m.set(x + i, 0, z + 1, "spruce_log", "axis", "x");
+        m.set(x + 4, 0, z + 1, "spruce_log", "axis", "x");
     }
 }

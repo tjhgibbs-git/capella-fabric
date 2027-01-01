@@ -17,7 +17,7 @@ final class SmallHouses extends Houses {
 
     /**
      * Round logs notched over one another at the corners, on a fieldstone footing. A fieldstone chimney stands against the
-     * north gable, a wood store leans on the south one, and a ladder climbs to a sleeping loft under the ridge.
+     * north gable, a wood store leans on the south one, a back door faces the front, and a ladder climbs to a sleeping loft under the ridge.
      */
     private void cabin() {
         shutters = true;
@@ -50,6 +50,7 @@ final class SmallHouses extends Houses {
 
         porch(porch, bark, FLOOR, "spruce_planks");
         door(0, 0, "west");
+        door(8, 0, "east");
         for (int z : new int[]{-5, 4}) {
             window(0, 1, z, "west", 2, 2);
             window(8, 1, z, "east", 2, 2);
@@ -61,7 +62,7 @@ final class SmallHouses extends Houses {
             m.stairs(x, 3, 8, roof + "_stairs", "north", false);
             m.slab(x, 2, 9, roof + "_slab", true);
             if (x == 1 || x == 7) box(x, x, 0, 1, 9, 9, bark);
-            else for (int y = 0; y <= (x == 5 ? 1 : x == 6 ? 0 : 2); y++) m.set(x, y, 8, x == 3 && y == 1 || x == 5 && y == 0 ? "birch_log" : bark, "axis", "z");
+            if (x < 7) for (int y = 0; y <= (x == 5 ? 1 : x == 6 ? 0 : 2); y++) m.set(x, y, 8, x == 3 && y == 1 || x == 5 && y == 0 ? "birch_log" : bark, "axis", "z");
         }
         // Chopping block.
         m.set(3, 0, 11, bark, "axis", "y");
@@ -70,16 +71,27 @@ final class SmallHouses extends Houses {
         for (int y = 0; y <= 3; y++) m.set(1, y, 0, "ladder", "facing", "north");
         for (int x = 2; x <= 7; x++) m.set(x, 4, 1, trapdoor, "facing", "south", "half", "bottom", "open", "true");
         hangingLantern(4, 2, 4);
+        lamp(4, 4, 4);
         // A lantern on a chain from the ridge.
         for (int y = main.top(4, -3) - 1; y > 3; y--) if (m.air(4, y, -3)) m.set(4, y, -3, "iron_chain", "axis", "y");
         hangingLantern(4, 3, -3);
         if (furnished) {
             box(3, 5, 0, 0, -4, -3, "brown_carpet");
             m.stairs(2, 0, -4, "spruce_stairs", "west", false);
-            m.stairs(6, 0, -4, "spruce_stairs", "east", false);
             m.set(7, 0, -6, "crafting_table");
             m.set(7, 1, -6, "lantern");
             m.set(1, 0, -6, "barrel", "facing", "up");
+            // Logs for the fire, and the bench where tools are ground and handles cut.
+            m.set(2, 0, -6, bark, "axis", "z");
+            m.set(2, 1, -6, "birch_log", "axis", "z");
+            m.slab(7, 0, -4, "spruce_slab", true);
+            m.set(7, 1, -4, "candle", "candles", "2", "lit", "true");
+            m.slab(7, 0, -3, "spruce_slab", true);
+            m.set(7, 0, -2, "grindstone", "face", "floor", "facing", "west");
+            m.stairs(6, 0, -2, "spruce_stairs", "west", false);
+            m.stairs(1, 0, -3, "spruce_stairs", "west", false);
+            m.set(1, 0, 3, "chest", "facing", "east");
+            m.set(1, 0, 4, "barrel", "facing", "up");
             table(4, 0, 5, 2);
             m.set(7, 0, 6, "barrel", "facing", "up");
             m.set(7, 0, 2, "bookshelf");
@@ -128,7 +140,7 @@ final class SmallHouses extends Houses {
 
     /**
      * Gable to the sea. Nets and barrels are kept behind rubble walls on the ground; the family lives in the limewashed
-     * storey above, up a stone stair against the south side, with a hoist in the gable.
+     * storey above, up a stone stair against the south side or a ladder from the store. Gear is hoisted to a loft in the gable.
      */
     private void fisherCottage() {
         shutters = true;
@@ -142,7 +154,17 @@ final class SmallHouses extends Houses {
         for (int x : new int[]{0, 10}) for (int z : new int[]{-4, 4}) box(x, x, 5, 7, z, z, wall);
         Roof main = roof(0, 10, -4, 4, 8, true, mainRoof, slate, wall, false);
         breast(FIELDSTONE, 11, 0, "east", 5, main.top(5, 0) + 2, false);
+        hearth(FIELDSTONE, 10, 5, 0, "east");
         raiseRoofs();
+        // From the store to the living room, in the corner.
+        m.clear(1, 4, -3);
+        for (int y = 0; y <= 4; y++) m.set(1, y, -3, "ladder", "facing", "south");
+        // The loft over the seaward half, on a beam, its ladder against the post that carries it.
+        loftFloor(1, 4, 8, -3, 3);
+        box(5, 5, 8, 8, -3, 3, POST, "axis", "z");
+        box(5, 5, 5, 7, 2, 2, POST);
+        for (int y = 5; y <= 8; y++) m.set(6, y, 2, "ladder", "facing", "east");
+        for (int z = -3; z <= 3; z++) if (z != 2) rail(5, 9, z, "west");
 
         // The outside stair: solid rubble, a landing over a little store, and a parapet up its edge.
         for (int i = 0; i <= 4; i++) {
@@ -176,8 +198,8 @@ final class SmallHouses extends Houses {
         window(10, 6, -3, "east", 1, 2);
         window(10, 6, 3, "east", 1, 2);
         if (mainRoof != Params.HouseRoof.HIP) {
-            // Hoist beam over a loft light.
-            light(0, 10, 0, "west", 1, 1);
+            // Hoist beam over the door gear is swung in by.
+            door(0, 9, 0, "west");
             for (int x = -2; x <= 0; x++) m.set(x, 11, 0, POST, "axis", "x");
             m.set(-2, 10, 0, "iron_chain", "axis", "y");
             m.set(-2, 9, 0, "iron_chain", "axis", "y");
@@ -185,6 +207,9 @@ final class SmallHouses extends Houses {
         }
         hangingLantern(3, 3, 0);
         hangingLantern(7, 3, 0);
+        lamp(2, 5, 2);
+        lamp(7, 5, 0);
+        lamp(3, 9, 0);
         if (furnished) {
             // Crab pots by the door and under the landing.
             m.set(-1, 0, -3, "barrel", "facing", "up");
@@ -195,19 +220,27 @@ final class SmallHouses extends Houses {
             m.set(8, 1, -3, "barrel", "facing", "south");
             m.set(1, 0, 3, "crafting_table");
             m.set(2, 0, 3, "loom", "facing", "north");
-            m.set(1, 0, -3, "barrel", "facing", "up");
+            m.set(4, 0, -3, "barrel", "facing", "up");
             for (int x = 4; x <= 6; x++) m.slab(x, 0, 3, "spruce_slab", true);
             m.set(5, 1, 3, "lantern");
             table(2, 5, 0, 2);
             m.set(2, 6, 0, "lantern");
-            m.set(9, 5, 0, "smoker", "facing", "west");
-            m.set(9, 5, -1, "barrel", "facing", "up");
+            m.set(9, 5, 3, "smoker", "facing", "north");
+            m.set(9, 5, -3, "barrel", "facing", "up");
             bed(6, 5, -3, "cyan");
             m.set(8, 5, -3, "barrel", "facing", "up");
             m.set(8, 6, -3, "lantern");
             m.set(1, 5, 3, "bookshelf");
-            m.set(1, 5, -3, "bookshelf");
-            box(4, 7, 5, 5, 0, 1, "cyan_carpet");
+            m.set(3, 5, 3, "chest", "facing", "north");
+            box(6, 8, 5, 5, -1, 1, "cyan_carpet");
+            m.stairs(5, 5, 1, "spruce_stairs", "west", false);
+            m.stairs(5, 5, -1, "spruce_stairs", "west", false);
+            // Floats, coils of line and spare nets in the loft, and a bed for the boy.
+            bed(2, 9, 2, "east", "light_blue");
+            m.set(1, 9, 2, "barrel", "facing", "up");
+            casks(3, 4, 9, -2, -2);
+            m.set(2, 9, -2, "brown_wool");
+            m.slab(1, 9, -2, "bamboo_mosaic_slab", false);
         }
     }
 }
