@@ -56,6 +56,8 @@ public final class Piece {
     public Base base = Base.ARCADED;
     /** Steps from ground doors down (or up) to the land. */
     public boolean steps = true;
+    /** Left where it floats, but held up: piles and footings carried down, or posts put under it, to the bed of the water or the land. */
+    public boolean stilts;
     /** What is different about its doors from the ones it comes with. */
     public final List<Door> doors = new ArrayList<>();
     /** Doors that are gone keep their ids, so that nothing once joined to one is joined to the next: new ids start here. */
@@ -118,6 +120,7 @@ public final class Piece {
             case BRIDGES -> fit = Fit.FLOAT;
             // The level comes from the water they were put on, not from the sea bed under it.
             case DOCKS, SHIPS, DOCKYARDS -> {
+                stilts = t.group != Params.Group.SHIPS;
                 fit = Fit.FLOAT;
                 autoY = false;
                 steps = false;
@@ -147,6 +150,7 @@ public final class Piece {
         if (was.margin != now.margin) margin = now.margin;
         if (was.base != now.base) base = now.base;
         if (was.steps != now.steps) steps = now.steps;
+        if (was.stilts != now.stilts) stilts = now.stilts;
         if (was.autoY != now.autoY) autoY = now.autoY;
     }
 
@@ -182,6 +186,7 @@ public final class Piece {
                 .put("fit", fit.name()).put("margin", margin).put("edge", edge.name()).put("base", base.name())
                 .put("steps", steps).put("locked", locked);
         // Left out of buildings as they come, so older projects read and compare as they were.
+        if (stilts) o.put("stilts", true);
         if (!doors.isEmpty()) o.raw("doors", doors.stream().map(Door::toJson).toList().toString());
         if (nextId() > 1) o.put("nextDoor", nextId());
         return o.toString();
@@ -208,6 +213,7 @@ public final class Piece {
         p.edge = JsonOut.choice(o, "edge", Edge.class, Edge.AUTO);
         p.base = JsonOut.choice(o, "base", Base.class, Base.ARCADED);
         p.steps = JsonOut.bool(o, "steps", true);
+        p.stilts = JsonOut.bool(o, "stilts", false);
         p.locked = JsonOut.bool(o, "locked", false);
         if (o.get("doors") instanceof List<?> l) for (Object d : l) {
             Door door = p.doors.size() < MAX_DOORS && d instanceof Map<?, ?> ? Door.read(io.github.tjhgibbs.capella.core.util.Json.object(d)) : null;

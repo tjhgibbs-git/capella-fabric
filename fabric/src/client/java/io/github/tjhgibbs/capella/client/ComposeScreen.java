@@ -561,6 +561,12 @@ public final class ComposeScreen extends Screen {
                 touched();
             }), ROW);
         }
+        if (piece.fit == Piece.Fit.FLOAT && piece.type().group != Params.Group.SHIPS) {
+            row(right, CycleButton.onOffBuilder(piece.stilts).withTooltip(v -> tip("stilts.tip")).create(0, 0, w, ROW - 2, tr("stilts"), (b, v) -> {
+                piece.stilts = v;
+                touched();
+            }), ROW);
+        }
         right.header(tr("building"));
         List<Param<?>> shown = new ArrayList<>(Params.basic(params.get(Params.TYPE)));
         for (Param<?> p : new Param<?>[]{Params.ROOFING, Params.FLOODLIGHTS}) if (!shown.contains(p) && Params.applies(p, params.get(Params.TYPE))) shown.add(p);

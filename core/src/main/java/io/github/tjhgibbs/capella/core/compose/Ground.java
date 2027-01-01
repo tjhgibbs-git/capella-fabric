@@ -17,7 +17,9 @@ public final class Ground {
     public static final byte LOG = 1, LEAVES = 2;
 
     public final int x0, z0, w, l;
-    private final int[] y, top;
+    /** What {@link #water} says of a dry column. */
+    public static final int DRY = Integer.MIN_VALUE;
+    private final int[] y, top, water;
     private final String[] surface, soil, rock;
     /** Tree blocks standing in the rectangle, by {@link #cell}. */
     public final Map<Long, Byte> trees = new HashMap<>();
@@ -29,6 +31,8 @@ public final class Ground {
         l = z1 - z0 + 1;
         y = new int[w * l];
         top = new int[w * l];
+        water = new int[w * l];
+        java.util.Arrays.fill(water, DRY);
         surface = new String[w * l];
         soil = new String[w * l];
         rock = new String[w * l];
@@ -64,11 +68,17 @@ public final class Ground {
         this.rock[i] = firm(rock);
     }
 
+    /** Says that still water stands over this column's ground, up to and including {@code level}. */
+    public void flood(int x, int z, int level) {
+        water[i(x, z)] = level;
+    }
+
     /** Copies a sampled strip into this one. */
     public void copy(Ground part) {
         for (int z = part.z0; z < part.z0 + part.l; z++) for (int x = part.x0; x < part.x0 + part.w; x++) {
             int from = part.i(x, z);
             set(x, z, part.y[from], part.top[from], part.surface[from], part.soil[from], part.rock[from]);
+            flood(x, z, part.water[from]);
         }
         trees.putAll(part.trees);
     }
@@ -95,6 +105,11 @@ public final class Ground {
     /** Highest plant (or the ground itself). */
     public int top(int x, int z) {
         return top[i(x, z)];
+    }
+
+    /** The highest block of still water over the ground, or {@link #DRY}. */
+    public int water(int x, int z) {
+        return water[i(x, z)];
     }
 
     public String surface(int x, int z) {

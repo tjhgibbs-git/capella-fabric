@@ -774,9 +774,9 @@ public final class Doors {
         return !passable(k);
     }
 
-    /** Whether there is a floor to step on to behind the wall. */
+    /** Whether there is a floor to step on to behind the wall, and not a hearth. */
     private boolean stands(int d, int c, int y, int in) {
-        return in < reach(d) && clear(d, c, y, in) && at(d, c, y - 1, in) == 1 && (at(d, c, y - 1, in + 1) == 1 || at(d, c, y, in + 1) != 0);
+        return in < reach(d) && clear(d, c, y, in) && !v.get(x(d, c, in), y, z(d, c, in)).contains("candle") && at(d, c, y - 1, in) == 1 && (at(d, c, y - 1, in + 1) == 1 || at(d, c, y, in + 1) != 0);
     }
 
     /** Whether a way through a castle's wall would come out in the open at the far side. */

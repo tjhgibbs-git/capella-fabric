@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.material.Fluids;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -105,6 +106,7 @@ final class ComposeSite {
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
                 Ground c = land.get(chunk(x >> 4, z >> 4));
                 out.set(x, z, c.y(x, z), c.top(x, z), c.surface(x, z), c.soil(x, z), c.rock(x, z));
+                out.flood(x, z, c.water(x, z));
             }
             for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) out.trees.putAll(land.get(chunk(cx, cz)).trees);
             return out;
@@ -128,7 +130,7 @@ final class ComposeSite {
             if (x >> 4 == cx && z >> 4 == cz) tops[(z & 15) << 4 | x & 15] = Math.max(tops[(z & 15) << 4 | x & 15], BlockPos.getY(k));
         }
         for (int z = cz << 4; z < (cz << 4) + 16; z++) for (int x = cx << 4; x < (cx << 4) + 16; x++) {
-            int y = Math.max(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), tops[(z & 15) << 4 | x & 15]), plant = min;
+            int y = Math.max(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15), tops[(z & 15) << 4 | x & 15]), plant = min, water = Ground.DRY;
             for (; y > min; y--) {
                 BlockState s = original(chunk, p.set(x, y, z));
                 if (s.isAir() || s.is(Blocks.BARRIER) || s.is(Blocks.LIGHT)) continue;
@@ -138,10 +140,13 @@ final class ComposeSite {
                 boolean ground = !log && !leaves && !fluid && !s.canBeReplaced() && s.isSolid() && !s.is(Blocks.SNOW) && !s.is(Blocks.BARRIER) && !s.is(Blocks.MUSHROOM_STEM)
                         && !s.is(Blocks.RED_MUSHROOM_BLOCK) && !s.is(Blocks.BROWN_MUSHROOM_BLOCK) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO);
                 if (ground) break;
+                // Still water, whether or not something grows in it.
+                if (s.getFluidState().isSourceOfType(Fluids.WATER)) water = Math.max(water, y);
                 if (!fluid) plant = Math.max(plant, y);
             }
             String surface = name(original(chunk, p.set(x, y, z)), "minecraft:stone");
             g.set(x, z, y, plant, surface, name(original(chunk, p.set(x, y - 2, z)), surface), name(original(chunk, p.set(x, y - 6, z)), "minecraft:stone"));
+            g.flood(x, z, water);
         }
         return g;
     }

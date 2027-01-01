@@ -128,6 +128,7 @@ final class PieceBuilder {
             if (linked.contains(s.id())) for (int d = 0; d < 4; d++) crossed[d] |= Sockets.DIRS[d][0] == s.dx() && Sockets.DIRS[d][1] == s.dz();
         }
         if (p.fit != Piece.Fit.FLOAT) earthworks(margin);
+        else if (p.stilts) stilts();
         List<Socket> sockets = new ArrayList<>();
         for (Socket s : local) sockets.add(s.at(p.x, y + shiftAt(s.x() + v.originX, s.z() + v.originZ), p.z));
         Set<String> hung = new HashSet<>();
@@ -281,6 +282,42 @@ final class PieceBuilder {
         }
         if (p.fit == Piece.Fit.DRAPE) walkSteps(body);
         lamps(body);
+    }
+
+    /**
+     * Carries a floating building down to whatever is under it. What was made to stand in the water goes on down as it is,
+     * pile by pile; anything else gets posts of its own, along its edges and under its floor.
+     */
+    private void stilts() {
+        Params.BuildingType type = p.type();
+        if (type.group == Params.Group.SHIPS) return;
+        boolean timber = type.group == Params.Group.HOUSES;
+        int x0 = v.width, x1 = -1, z0 = v.length, z1 = -1;
+        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) if (contact[z * v.width + x]) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            z0 = Math.min(z0, z);
+            z1 = Math.max(z1, z);
+        }
+        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
+            int i = z * v.width + x;
+            if (high[i] < 0) continue;
+            int foot = y - v.originY + shift[i] + low[i], land = ground.y(ox + x, oz + z);
+            String s = v.get(x, low[i], z);
+            if (type.harbour()) {
+                // Only what goes well under the water: not steps, ladders, or a boat in its berth.
+                if (low[i] > v.originY - 3 || !Sea.holds(s)) continue;
+                for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, s, Layer.MASONRY);
+            } else if (contact[i] && post(x, x0, x1) && post(z, z0, z1)) {
+                for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, timber ? "minecraft:spruce_log[axis=y]" : style.wall.block(seed, ox + x, yy, oz + z, 0), Layer.MASONRY);
+            }
+        }
+    }
+
+    private static boolean post(int at, int from, int to) {
+        int n = Math.max(1, Math.round((to - from) / 5f));
+        for (int k = 0; k <= n; k++) if (at == from + Math.round(k * (to - from) / (float) n)) return true;
+        return false;
     }
 
     /** Lanterns under the ceilings of a building that comes without a single light: somewhere to live, not only to look at. */

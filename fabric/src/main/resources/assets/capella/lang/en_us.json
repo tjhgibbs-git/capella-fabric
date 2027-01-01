@@ -580,6 +580,8 @@
   "capella.compose.base.plain": "Plain",
   "capella.compose.base.buttressed": "Buttresses",
   "capella.compose.base.arcaded": "Blind arches",
+  "capella.compose.stilts": "Stilts to the bottom",
+  "capella.compose.stilts.tip": "Carry its piles down to the sea floor, however deep, or stand it on posts where it floats over land or water.",
   "capella.compose.steps": "Steps to doors",
   "capella.compose.steps.tip": "Run steps from its ground doors to the land. A door you connect something to gets none.",
   "capella.compose.reseed": "New seed",

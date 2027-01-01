@@ -196,6 +196,9 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
 - **Meeting the land.** Each building is a *terrace* (a level yard, cut in and built up), a *foundation*, *draped* (walls that
   step with the slope) or *floating*. Its edge is an earth bank, a wall, or whichever suits the drop. Walls hold back cuts
   as well as fills. A tall walled terrace gets a parapet, corner look-outs and, where no link crosses it, a vaulted undercroft.
+- **Water.** Buildings take the water as they find it: stairs, slabs and posts under the real surface are waterlogged, those above it
+  are dry, and rooms below it stay dry. *Stilts to the bottom* carries the piles of a jetty, boathouse or quay down to the sea floor, however
+  deep; on any other *floating* building it puts posts under the floor. New docks and dockyards have it on.
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
   arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, open
   a doorway where they arrive, and keep their piers off other buildings and paths.
