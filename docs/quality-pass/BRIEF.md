@@ -30,7 +30,7 @@ Never run Gradle, start, stop or restart a client, or kill processes you did not
 1. Look at every building of the group in game first, as it is. Save the sheets as your *before*. List what is wrong, worst first.
 2. Fix in that order. Look again after every change; do not trust the code. Aim for real improvement, not touch-ups, but keep what already works.
 3. Check the smallest, largest and an odd/even width, other stones (sandstone at least), two or three seeds, and the settings that apply.
-   Also `ruin=ruined` once per building, and a turned one is covered by tests.
+   Also `ruination=ruined` (an unknown setting is ignored without a word) once per building, and a turned one is covered by tests.
 4. Add or extend tests for what you fixed (reachability on foot with `Walker`, nothing floating). Do not weaken or delete a test to pass; if one
    pins behaviour you deliberately changed, update it and say so.
 5. Keep saved settings readable: new settings need defaults, a `Params` entry, the lists that say which types they apply to, and en_us.json strings.
