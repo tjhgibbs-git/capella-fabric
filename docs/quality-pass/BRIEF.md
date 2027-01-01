@@ -55,4 +55,4 @@ Do not open or edit the pull request, and post nothing on GitHub.
 
 ## One section each
 Every section of the preset list has its own agent, several at a time. Keep to your own buildings, even in a file you share. Commit and rebase often
-there, and resolve conflicts by keeping both sides' work. `run.sh` lets three jobs run at once and the clients serve one building at a time, so a wait is normal.
+there, and resolve conflicts by keeping both sides' work. `run.sh` lets two jobs run at once and the clients serve one building at a time, so a wait is normal.

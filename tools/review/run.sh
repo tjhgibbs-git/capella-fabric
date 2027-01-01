@@ -3,9 +3,9 @@
 # tools/review/run.sh test [Class ...]        core's tests, or some of them, without Gradle (compile first)
 # tools/review/run.sh audit|plan|function|hash ...   see Review.java
 cd "$(dirname "$0")/../.."
-# At most three of these at once on one machine, however many checkouts are at work.
+# At most two of these at once on one machine, however many checkouts are at work.
 while :; do
-  for slot in 1 2 3; do
+  for slot in 1 2; do
     exec 9>"/tmp/capella-slot-$slot"
     flock -n 9 && break 2
   done
