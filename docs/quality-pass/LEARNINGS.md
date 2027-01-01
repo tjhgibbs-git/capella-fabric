@@ -85,3 +85,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - Line walls after cutting: what is outside paint or rough core shows inside otherwise (`LighthouseRooms.line`).
 - A low house against a tower spoiled its ruin; `TowerFall` now takes the tower's height alone when told of an `annex`.
 - Look at night as well: the lamp of a lighthouse could hardly be seen behind its bars.
+
+### Docks ([docks.md](docks.md))
+- `Wares` sets out cargo, boats, lamp posts and bollards on open decks with a lane round each; `VaultRooms.fit` furnishes any vaulted bay from its walls inwards.
+- One dark timber along every edge (`Wharf.dark`) did more for the outline of the jetties than any detail.
+- `ingame.py` now loads the land before it digs: the far end of anything over 80 long used to stand on dry ground.
+- At night lower the lamps to what they should light: over water a lantern at the crown of a vault lights nothing.

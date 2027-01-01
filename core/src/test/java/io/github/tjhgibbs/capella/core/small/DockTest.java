@@ -115,6 +115,9 @@ class DockTest {
         int crossing = 0;
         for (int x = 0; x < 129; x++) if (k.seen.contains(Walker.key(x, -6, 0))) crossing++;
         assertTrue(crossing >= 2, "a way under the canal");
+        int boat = 0;
+        for (int x = 60; x < 129; x++) for (int z = -2; z <= 2; z++) if (k.m.is(x, 0, z, "minecraft:spruce_planks")) boat++;
+        assertTrue(boat >= 8, "a boat in the canal");
     }
 
     @Test

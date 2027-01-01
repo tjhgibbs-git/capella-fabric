@@ -413,7 +413,8 @@ final class Undercroft {
         int xa = xs[i] + 1, xb = xs[i + 1] - 1, za = zs[r] + 1, zb = zs[r + 1] - 1, xc = (xs[i] + xs[i + 1]) / 2, zc = (zs[r] + zs[r + 1]) / 2;
         // Lamps burn in every other bay, over the steps and low over the canal; the bays between borrow their light.
         if (top >= 3 && (wet[i][r] ? i % 2 == 1 : stair[i][r] || Math.floorMod(i + r, 2) == 0)) lamp(xc, zc, wet[i][r] ? 3 : Math.max(3, top - 1));
-        if (wet[i][r] && i == nc - 2 && zb - za >= 4) k.wares.moor(xs[i] - 2, za + 1);
+        // A boat lies where the canal runs longest without a bridge.
+        if (wet[i][r] && i % 3 == 2 && i > nc - 5 && i < nc - 1 && zb - za >= 4) k.wares.moor(xs[i] - 2, za + 1);
         if (cellarAt >= 0 && (i == cellarAt + 1 || i == cellarAt + 2) && overCellar(i, r)) cellarGoods(i, xa, xb, za, zb);
         if (!k.furnish || wet[i][r] || stair[i][r] || gate[i][r] || xb - xa < 3 || zb - za < 3) return;
         VaultRooms.Use[] all = VaultRooms.Use.values();

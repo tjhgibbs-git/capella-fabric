@@ -170,7 +170,6 @@ final class Wares {
     boolean moor(int x, int z) {
         if (!k.furnish || k.d < 2) return false;
         for (int a = x - 1; a <= x + 7; a++) for (int b = z - 1; b <= z + 1; b++) {
-            if (k.deck(a, b)) return false;
             for (int y = -2; y <= 2; y++) if (!m.air(a, y, b)) return false;
         }
         YardGear.skiff(m, x, z, s.timber.replace("_planks", ""));
