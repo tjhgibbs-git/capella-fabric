@@ -131,3 +131,21 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![cog-hold](../images/pr-quality/ships/cog-hold.jpg) | ![caravel-poop](../images/pr-quality/ships/caravel-poop.jpg) | ![carrack-berths](../images/pr-quality/ships/carrack-berths.jpg) | ![greatship-mess](../images/pr-quality/ships/greatship-mess.jpg) |
 | **Galley** | **Great cabin** | **Side lights** | **Armoury** |
 | ![greatship-galley](../images/pr-quality/ships/greatship-galley.jpg) | ![greatship-greatcabin](../images/pr-quality/ships/greatship-greatcabin.jpg) | ![greatship-sidelights](../images/pr-quality/ships/greatship-sidelights.jpg) | ![greatship-armoury](../images/pr-quality/ships/greatship-armoury.jpg) |
+
+## Dockyards
+
+| Before | After |
+|---|---|
+| ![Slipway before](../images/pr-quality/dockyards/slipway-before.jpg) | ![Slipway after](../images/pr-quality/dockyards/slipway-after.jpg) |
+| ![Great slip's hold before](../images/pr-quality/dockyards/greatslip-before.jpg) | ![Great slip's hold after](../images/pr-quality/dockyards/greatslip-after.jpg) |
+| ![Boat hall before](../images/pr-quality/dockyards/boathall-before.jpg) | ![Boat hall after](../images/pr-quality/dockyards/boathall-after.jpg) |
+| ![Arsenal before](../images/pr-quality/dockyards/arsenal-before.jpg) | ![Arsenal after](../images/pr-quality/dockyards/arsenal-after.jpg) |
+| ![Boathouse upstairs before](../images/pr-quality/dockyards/boathouse-before.jpg) | ![Boathouse upstairs after](../images/pr-quality/dockyards/boathouse-after.jpg) |
+| ![Warehouse floor before](../images/pr-quality/dockyards/warehouse-before.jpg) | ![Warehouse floor after](../images/pr-quality/dockyards/warehouse-after.jpg) |
+| ![Granary floor before](../images/pr-quality/dockyards/granary-before.jpg) | ![Granary floor after](../images/pr-quality/dockyards/granary-after.jpg) |
+
+| Sail loft | Treadwheel | Weighing beam |
+|---|---|---|
+| ![boathouse-loft](../images/pr-quality/dockyards/boathouse-loft.jpg) | ![warehouse-treadwheel](../images/pr-quality/dockyards/warehouse-treadwheel.jpg) | ![granary-ground-floor](../images/pr-quality/dockyards/granary-ground-floor.jpg) |
+| **Paired dormers** | **Largest warehouse** | **Ship in frame** |
+| ![granary-dormers](../images/pr-quality/dockyards/granary-dormers.jpg) | ![warehouse-largest](../images/pr-quality/dockyards/warehouse-largest.jpg) | ![slipway-largest-frames](../images/pr-quality/dockyards/slipway-largest-frames.jpg) |
