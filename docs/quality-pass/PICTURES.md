@@ -166,3 +166,21 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | Guardroom | Kitchen | Stable aisle | Tie beams |
 |---|---|---|---|
 | ![barracks-guardroom](../images/pr-quality/garrison/barracks-guardroom.jpg) | ![barracks-kitchen](../images/pr-quality/garrison/barracks-kitchen.jpg) | ![stables-aisle](../images/pr-quality/garrison/stables-aisle.jpg) | ![stables-tiebeams](../images/pr-quality/garrison/stables-tiebeams.jpg) |
+
+## Houses
+
+| Before | After |
+|---|---|
+| ![Townhouse before](../images/pr-quality/houses/townhouse-before.jpg) | ![Townhouse after](../images/pr-quality/houses/townhouse-after.jpg) |
+| ![Cottage before](../images/pr-quality/houses/cottage-before.jpg) | ![Cottage after](../images/pr-quality/houses/cottage-after.jpg) |
+| ![Farmhouse before](../images/pr-quality/houses/farmhouse-before.jpg) | ![Farmhouse after](../images/pr-quality/houses/farmhouse-after.jpg) |
+| ![Cabin before](../images/pr-quality/houses/cabin-before.jpg) | ![Cabin after](../images/pr-quality/houses/cabin-after.jpg) |
+| ![Fisherman's cottage before](../images/pr-quality/houses/fishercottage-before.jpg) | ![Fisherman's cottage after](../images/pr-quality/houses/fishercottage-after.jpg) |
+| ![Manor attic before](../images/pr-quality/houses/manorhouse-before.jpg) | ![Manor long gallery after](../images/pr-quality/houses/manorhouse-after.jpg) |
+| ![Inn yard before](../images/pr-quality/houses/coachinginn-before.jpg) | ![Inn yard after](../images/pr-quality/houses/coachinginn-after.jpg) |
+
+| Townhouse kitchen | Cottage hall | Farmhouse hall |
+|---|---|---|
+| ![townhouse-kitchen](../images/pr-quality/houses/townhouse-kitchen.jpg) | ![cottage-hall](../images/pr-quality/houses/cottage-hall.jpg) | ![farmhouse-hall](../images/pr-quality/houses/farmhouse-hall.jpg) |
+| **Manor library** | **Manor from the street** | **Inn bedroom** |
+| ![manorhouse-library](../images/pr-quality/houses/manorhouse-library.jpg) | ![manorhouse-outside](../images/pr-quality/houses/manorhouse-outside.jpg) | ![coachinginn-attic](../images/pr-quality/houses/coachinginn-attic.jpg) |
