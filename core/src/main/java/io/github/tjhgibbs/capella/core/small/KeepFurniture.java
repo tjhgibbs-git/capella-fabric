@@ -325,14 +325,13 @@ final class KeepFurniture {
         int high = Math.min(3, q.tall() - 2), line = 3, reach = k.rz1 - k.mb;
         for (int side : new int[]{-1, 1}) {
             int z = side > 0 ? k.mb + line : k.ma - line;
-            for (int x = k.x0; x <= k.x1; x++) {
-                if (k.sa >= 0 && x >= k.sa && x <= k.sb) continue;
-                int mid = x <= fx ? (k.x0 + fx) / 2 : (bx + k.x1) / 2;
-                if (x == mid || x == mid + 1 && reach > 6) {
-                    b.put(x, y + 2, z, s.timber);
-                    continue;
-                }
-                for (int dy = 0; dy < high; dy++) b.put(x, y + dy, z, x == mid - 1 || x == mid + 2 ? s.timberLog : s.timber);
+            for (int[] room : new int[][]{{k.x0, fx}, {bx, k.x1}}) {
+                int mid = (room[0] + room[1]) / 2, wide = reach > 6 ? 2 : 1;
+                // No boards where either post of the doorway would stand in a way.
+                if (!b.free(mid - 1, y, z) || !b.free(mid + wide, y, z)) continue;
+                for (int x = room[0]; x <= room[1]; x++) for (int dy = 0; dy < high; dy++)
+                    if (x < mid || x >= mid + wide) b.put(x, y + dy, z, x == mid - 1 || x == mid + wide ? s.timberLog : s.timber);
+                if (high > 2) for (int x = mid; x < mid + wide; x++) b.put(x, y + 2, z, s.timber);
             }
             for (int[] room : new int[][]{{k.x0, fx}, {bx, k.x1}}) {
                 int c = room[0] == k.x0 ? fx : bx, z2 = z + side * 2;
