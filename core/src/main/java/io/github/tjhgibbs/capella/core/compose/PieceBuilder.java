@@ -299,19 +299,36 @@ final class PieceBuilder {
             z0 = Math.min(z0, z);
             z1 = Math.max(z1, z);
         }
-        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
+        List<int[]> posts = type.harbour() ? List.of() : posts(x0, x1, z0, z1);
+        for (int[] at : posts) {
+            int i = at[1] * v.width + at[0], x = ox + at[0], z = oz + at[1];
+            for (int yy = y - v.originY + shift[i] + low[i] - 1; yy > ground.y(x, z); yy--) out.put(x, yy, z, timber ? "minecraft:spruce_log[axis=y]" : style.wall.block(seed, x, yy, z, 0), Layer.MASONRY);
+        }
+        if (type.harbour()) for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
             int i = z * v.width + x;
             if (high[i] < 0) continue;
             int foot = y - v.originY + shift[i] + low[i], land = ground.y(ox + x, oz + z);
             String s = v.get(x, low[i], z);
-            if (type.harbour()) {
-                // Only what goes well under the water: not steps, ladders, or a boat in its berth.
-                if (low[i] > v.originY - 3 || !Sea.holds(s)) continue;
-                for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, s, Layer.MASONRY);
-            } else if (contact[i] && post(x, x0, x1) && post(z, z0, z1)) {
-                for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, timber ? "minecraft:spruce_log[axis=y]" : style.wall.block(seed, ox + x, yy, oz + z, 0), Layer.MASONRY);
-            }
+            // Only what goes well under the water: not steps, ladders, or a boat in its berth.
+            if (low[i] > v.originY - 3 || !Sea.holds(s)) continue;
+            for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, s, Layer.MASONRY);
         }
+    }
+
+    /** Where posts go: about every five blocks, and under every outer corner that has none near it. */
+    private List<int[]> posts(int x0, int x1, int z0, int z1) {
+        List<int[]> posts = new ArrayList<>();
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) if (touches(x, z) && post(x, x0, x1) && post(z, z0, z1)) posts.add(new int[]{x, z});
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+            if (!touches(x, z) || touches(x - 1, z) && touches(x + 1, z) || touches(x, z - 1) && touches(x, z + 1)) continue;
+            int cx = x, cz = z;
+            if (posts.stream().allMatch(p -> Math.abs(p[0] - cx) > 2 || Math.abs(p[1] - cz) > 2)) posts.add(new int[]{x, z});
+        }
+        return posts;
+    }
+
+    private boolean touches(int x, int z) {
+        return x >= 0 && z >= 0 && x < v.width && z < v.length && contact[z * v.width + x];
     }
 
     private static boolean post(int at, int from, int to) {
