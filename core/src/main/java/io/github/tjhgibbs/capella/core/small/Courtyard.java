@@ -103,6 +103,7 @@ public final class Courtyard {
         if (c.terrace) c.parapets();
         else {
             c.roof();
+            c.trusses();
             for (String side : new String[]{"west", "north", "east", "south"}) c.dormer(side);
         }
         c.westDoor();
@@ -311,9 +312,11 @@ public final class Courtyard {
             lo = ps[k];
             hi = ps[k + 1];
         }
+        // Three sorts of storey: dwarf walls and tracery below, colonnettes and a balustrade, then plain arches on a breastwork.
+        boolean colonnettes = floor % 2 == 1;
         double v = middle ? q.u : a, sign = middle || q.u >= 0 ? 1 : -1;
         if (!middle || floor > 0) {
-            if (floor == 0) stone(s.trim, x, y0, z);
+            if (!colonnettes) stone(s.trim, x, y0, z);
             else rail(x, y0, z);
         }
         if (hi - lo > 2.5) {
@@ -321,8 +324,7 @@ public final class Courtyard {
             else if (hi - v < 1.5 * q.t) stair(s.trim, x, y0 + head, z, along(q, sign), true);
         }
         // Tracery: a mullion down the middle of a bay wide enough to divide.
-        // Upper walks have a colonnette in every wide bay, and nothing but a balustrade between.
-        boolean tracery = hi - lo >= 4 && (floor > 0 || p.get(Params.TRACERY) != Params.Tracery.LANCET && h >= 6 && !middle);
+        boolean tracery = hi - lo >= 4 && (colonnettes || floor == 0 && p.get(Params.TRACERY) != Params.Tracery.LANCET && h >= 6 && !middle);
         if (tracery && Math.abs(v - (lo + hi) / 2) < 0.5) {
             for (int y = 1; y < head; y++) rail(x, y0 + y, z);
         }
@@ -388,7 +390,7 @@ public final class Courtyard {
         if (Math.abs(nearestPier(q)) < 1.5 * q.t && in <= (tall ? 1 : 0)) {
             if (tall && in == 0) stair(s.trim, x, crown - 1, z, foot, true);
             else m.slab(x, crown - 1, z, s.trim.slab(seed, x, crown - 1, z, 0), true);
-        } else if (midWalk(q) && bayMiddle(q, true)) lamp(x, crown - 1, z);
+        } else if (midWalk(q) && bayMiddle(q, piers(q).length > 3)) lamp(x, crown - 1, z);
     }
 
     /** Where two walks meet: on a square plan a groined bay of its own with a lamp at the boss. */
@@ -411,6 +413,8 @@ public final class Courtyard {
     }
 
     private void lamp(int x, int y, int z) {
+        // In a tall walk it comes down on a chain to where it lights the floor.
+        for (int drop = y % h - 5; y < top && drop > 0; drop--) m.set(x, y--, z, "minecraft:iron_chain", "axis", "y");
         m.set(x, y, z, "minecraft:lantern", "hanging", "true");
     }
 
@@ -420,7 +424,7 @@ public final class Courtyard {
             m.set(x, y0 + h - 1, z, s.timber);
             if (q.d < q.t + 1) m.stairs(x, y0 + h - 2, z, s.timberStairs, outward(q), true);
             else if (q.d >= walk) m.stairs(x, y0 + h - 2, z, s.timberStairs, inward(q), true);
-        } else if (midWalk(q) && Math.abs(q.u) < q.half + 0.6 && bayMiddle(q, true)) lamp(x, y0 + h - 2, z);
+        } else if (midWalk(q) && Math.abs(q.u) < q.half + 0.6 && bayMiddle(q, piers(q).length > 3)) lamp(x, y0 + h - 2, z);
     }
 
     // ---- Top -----------------------------------------------------------------------------------
@@ -430,7 +434,8 @@ public final class Courtyard {
         Spot q = spot(x, z);
         double last = walk + 1 + q.t;
         if (q.d < -1 || q.d >= last + 1) return -1;
-        return Math.max(0, (int) Math.floor(Math.min(q.d + 1, last - q.d + 2 * EPS)));
+        // The near half block keeps the ridge in one line on a slant, where cells fall between whole steps.
+        return Math.max(0, (int) Math.floor(Math.min(q.d + 1, last - q.d + 2 * EPS) + 0.49));
     }
 
     /** The side a roof tile climbs towards, or null where nothing beside it stands higher. */
@@ -475,6 +480,20 @@ public final class Courtyard {
                 if (c == null || c[0] != -d[0] || c[1] != -d[1] || n < r - 1) from = Math.min(from, base + n);
             }
             for (int yy = Math.max(top, from); yy < y; yy++) if (m.air(x, yy, z)) stone(s.roof, x, yy, z);
+        }
+    }
+
+    /** Collars on braces at every pier line of the loft, a lamp under every other one. */
+    private void trusses() {
+        for (int x = 0; x <= 2 * hx; x++) for (int z = (int) -hz; z <= hz; z++) {
+            Spot q = spot(x, z);
+            if (!inWalk(q) || Math.abs(q.u) >= q.half + 0.6) continue;
+            int pier = pierAt(q);
+            int beam = top + 3;
+            if (pier < 0 || top + 1 + rise(x, z) <= beam) continue;
+            if (m.air(x, beam, z)) m.set(x, beam, z, s.timber);
+            else if (m.air(x, beam - 1, z)) m.stairs(x, beam - 1, z, s.timberStairs, q.d - q.t < walk + 1 - q.d ? outward(q) : inward(q), true);
+            if (pier % 2 == 1 && midWalk(q) && m.is(x, beam, z, s.timber) && m.air(x, beam - 1, z)) lamp(x, beam - 1, z);
         }
     }
 
@@ -611,7 +630,11 @@ public final class Courtyard {
             int y0 = f * h;
             if (x < 0) {
                 int lx = 2 * (int) hx - 1;
-                for (int y = y0; y < y0 + h; y++) m.set(lx, y, 0, "minecraft:ladder", "facing", "west");
+                for (int y = y0; y < y0 + h; y++) {
+                    m.set(lx, y, 0, "minecraft:ladder", "facing", "west");
+                    // No window behind the rungs.
+                    if (y % h < h - 1) stone(s.wall, lx + 1, y, 0);
+                }
                 continue;
             }
             for (int i = 0; i < h; i++) {
@@ -621,7 +644,7 @@ public final class Courtyard {
                 stair(s.trim, x, y, z, "south", false);
                 for (int yy = y + 1; yy <= Math.min(y + 3, y0 + h + 1); yy++) m.clear(x, yy, z);
                 // Nothing hangs in the way of someone climbing.
-                for (int yy = y + 1; yy <= y + 3; yy++) if (m.is(x - 1, yy, z, "minecraft:lantern")) m.clear(x - 1, yy, z);
+                for (int yy = y + 1; yy <= y + 3; yy++) if (m.is(x - 1, yy, z, "minecraft:lantern") || m.is(x - 1, yy, z, "minecraft:iron_chain")) m.clear(x - 1, yy, z);
                 if (i >= h - 4) rail(x - 1, y0 + h, z);
             }
             // The well's near end; where a flight carries on up, its own foot stands there.
