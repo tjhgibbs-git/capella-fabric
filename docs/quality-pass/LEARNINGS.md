@@ -55,3 +55,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - Off the grid make ways two wide and climb by half blocks; build one-wide spirals after the turn, as `GothicBridge.turret` does for any list of floors.
 - Look at slender piers from outside: an arch order one block larger had eaten them, and the arches hung in the air unnoticed.
 - `BridgeHouses` has a timber-framed house seven deep with a stair walkable in any direction; `BridgeTower` a gate tower to put on any pier.
+
+### Ships ([ships.md](ships.md))
+- If furniture will not go where it should, look at what reserved the floor first: ways kept down the middle had emptied every cabin.
+- A row of `stripped_*_log` shows sawn ends at every corner; `stripped_*_wood` does not (`ShipHull.lay`).
+- Open stairs need an upside-down stair under each tread, or they read as loose steps.
+- `ShipFittings` has tables, charts, pike racks, canvas, cable, a hooded hearth and more, each with a way round it.
