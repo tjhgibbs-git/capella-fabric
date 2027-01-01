@@ -334,7 +334,9 @@ final class GothicBridge {
 
     /** Order offset for slice z: faces one larger where there is room, ribs one smaller. */
     private int order(Tier t, Arch ar, int z) {
-        if (z == z0 || z == z1) return t.top - t.crown >= 4 ? 1 : 0;
+        // A larger order is cut out of the piers beside it: a slender one would be gone, and the arches left hanging.
+        boolean slender = t.piers.stream().anyMatch(pier -> pier[1] - pier[0] < 2);
+        if (z == z0 || z == z1) return t.top - t.crown >= 4 && !slender ? 1 : 0;
         if (round) return 0;
         int d = Math.min(z - z0, z1 - z);
         return ar.width() >= 7 && d >= 2 && (d - 2) % 3 == 0 ? -1 : 0;

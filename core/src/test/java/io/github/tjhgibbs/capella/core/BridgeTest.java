@@ -256,4 +256,26 @@ class BridgeTest {
             }
         }
     }
+
+    /** What hangs in the faces of a stacked arcade stands on something: an arch head comes down to a post, never ends in the air. */
+    @Test void upperArcadesStandOnTheirPosts() {
+        for(int[] cs:new int[][]{{81,9,40,3,12},{49,5,20,2,9},{65,17,48,3,16},{129,11,40,3,8}}) {
+            var p=Presets.get("arcadedviaduct").params(1).set(Params.LENGTH,cs[0]).set(Params.WIDTH,cs[1]).set(Params.HEIGHT,cs[2]).set(Params.BRIDGE_TIERS,cs[3]).set(Params.BRIDGE_TIER_HEIGHT,cs[4]);
+            Volume v=Bridge.build(p,0);
+            int z=-cs[1]/2;
+            for(int g:Bridge.galleryLevels(p)) {
+                int posts=0; boolean was=true;
+                for(int x=0;x<cs[0];x++) {
+                    boolean post=true;
+                    for(int y=g+1;y<=g+3;y++) post&=!v.isAirAt(x,y,z)&&!v.keyAt(x,y,z).contains("_slab");
+                    if(post&&!was) posts++;
+                    was=post;
+                    // A stretch of arch that ends over nothing has air on both sides and below.
+                    for(int y=g+3;y<g+7;y++) if(!v.isAirAt(x,y,z)&&v.isAirAt(x,y-1,z)&&x>0&&x<cs[0]-1)
+                        assertFalse(v.isAirAt(x-1,y,z)&&v.isAirAt(x+1,y,z),Arrays.toString(cs)+" hangs at "+x+","+y);
+                }
+                assertTrue(posts>=3,Arrays.toString(cs)+" gallery "+g+": "+posts+" posts");
+            }
+        }
+    }
 }
