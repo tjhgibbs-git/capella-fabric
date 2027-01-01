@@ -33,3 +33,5 @@ things were left out of what it counts, because they are new and not part of the
 - Quays 2, 3, 4, 6 and 8 high were walked by tests or seen only as presets, not each looked at.
 - The cranes and the inside of the sheds are as they were; `HarbourKit` is shared with the yards.
 - Ruined fishing jetty, jetty, stone quay and grand quay were tested, not looked at.
+- The audit still counts one room of the mole out of reach. It is the closed space under the roof of the light tower, above the ceiling of the lamp house, and was left shut.
+- In `harbourmole-before` and `-after` the game had not drawn most of the distant light tower, so its battlements seem to float. `harbourmole-water` shows it whole.
