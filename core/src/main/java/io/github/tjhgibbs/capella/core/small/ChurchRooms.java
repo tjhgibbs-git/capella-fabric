@@ -101,6 +101,10 @@ final class ChurchRooms {
         });
         for (int y = 0; y < RINGING; y++) m.set(cx - in, y, -in, "minecraft:ladder", "facing", "south");
         lantern(cx, RINGING - 2, 0);
+        // The lobby: a bench to wait on across from the ladder, and the dole cupboard with the loaves for the poor.
+        for (int x = cx - 1; x <= cx + 1; x++) if (m.air(x, 0, in)) m.stairs(x, 0, in, st.timberStairs, "south", false);
+        if (m.air(cx + in, 0, -in)) m.set(cx + in, 0, -in, "minecraft:barrel", "facing", "south");
+        if (m.air(cx + in, 1, -in)) m.set(cx + in, 1, -in, "minecraft:barrel", "facing", "south");
         if (!c.flatTop() && in >= 2) {
             // Inside the spire: its mast on crossed sills, and whatever was carried up here to be out of the way.
             int top = ht;
