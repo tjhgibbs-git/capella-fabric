@@ -58,7 +58,7 @@ public final class SmallChurch {
         // A compact chapel keeps to one moulding course: no drip moulds, shafts or carved panels.
         Volume v = Detailer.detail(plain, turns, Kits.small(spec.stone()), spec.seed(), 0, List.of(),
                 new Detailer.Options(false, false, false, !b.compact, !b.compact, !b.compact, false, true));
-        undress(v, plain, Math.floorMod(turns, 4), spec.kind() != Kind.TOWER);
+        undress(v, plain, Math.floorMod(turns, 4));
         Normalize.normalizeVolume(v);
         // Explicit excavation cells survive sparse exports, which normally skip air.
         // Apply after masonry detail so negative-space cells cannot be mistaken for stone.
@@ -83,7 +83,7 @@ public final class SmallChurch {
      * no plain wall for the timber and the furniture to stand against. Nor does it get the west front, which is drawn to match
      * on both sides of the door: panels cut wherever there is room for one would spoil that.
      */
-    private static void undress(Volume v, Volume plain, int turns, boolean front) {
+    private static void undress(Volume v, Volume plain, int turns) {
         // The way west, turned as the church is.
         int wx = new int[]{-1, 0, 1, 0}[turns], wz = new int[]{0, -1, 0, 1}[turns];
         int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ;
@@ -108,7 +108,7 @@ public final class SmallChurch {
             // On a face looking west: cut into it, or standing a block out from it.
             boolean west = was != null ? !plain.contains(x + wx, y, z + wz) || out[v.index(x + wx, y, z + wz)]
                     : out[v.index(x, y, z)] && plain.contains(x - wx, y, z - wz) && !plain.isAirAt(x - wx, y, z - wz);
-            if (west && front) {
+            if (west) {
                 if (was == null) v.setId(x, y, z, 0, RasterPass.NONE);
                 else v.set(x, y, z, was, RasterPass.DECORATION);
                 continue;
@@ -1023,6 +1023,11 @@ public final class SmallChurch {
 
     // ---- tower --------------------------------------------------------------------------------
 
+    /** The course a tower's bell floor is laid in. */
+    static int bellFloor(int ht) {
+        return Math.max((int) Math.round(ht * 0.4) + 4, ht - Math.max(6, (int) Math.round(ht * 0.26)));
+    }
+
     /**
      * A west tower (or a free-standing one): two-thick walls in three stages divided by string
      * courses, angle buttresses, a louvred belfry with a bell, and a spire, pyramid or parapet.
@@ -1031,8 +1036,7 @@ public final class SmallChurch {
         int th = (t - 1) / 2;
         int x1 = x0 + t - 1;
         int s1 = (int) Math.round(ht * 0.4);
-        int belfry = Math.max(6, (int) Math.round(ht * 0.26));
-        int s2 = Math.max(s1 + 4, ht - belfry);
+        int s2 = bellFloor(ht);
         if (!free) s2 = Math.max(s2, naveRidge + 1);
         for (int x = x0; x <= x1; x++) {
             for (int z = -th; z <= th; z++) {

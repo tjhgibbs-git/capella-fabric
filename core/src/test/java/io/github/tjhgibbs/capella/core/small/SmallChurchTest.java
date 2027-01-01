@@ -102,6 +102,25 @@ class SmallChurchTest {
         assertTrue(kinds.containsAll(List.of("ringing chamber", "clock chamber", "belfry", "tower top", "loft", "vestry", "crypt", "pulpit", "chancel")), kinds.toString());
     }
 
+    /** The bell tower on its own is climbed to its top at every size, in the finished building. */
+    @Test
+    void theBellTowerIsClimbedToTheTop() {
+        List<String> lost = new ArrayList<>();
+        for (int width : new int[]{5, 7, 9, 11, 13}) for (int height : new int[]{12, 16, 21, 22, 28, 35, 48})
+            for (TowerCap cap : List.of(TowerCap.SPIRE, TowerCap.SADDLEBACK, TowerCap.FLAT)) {
+                SmallChurch.Spec spec = new SmallChurch.Spec(Kind.TOWER, width, width, height, Belfry.TOWER, cap, false, false, Stone.LIMESTONE, 3);
+                Volume v = SmallChurch.build(spec, 0);
+                Walker.World w = (x, y, z) -> x < 0 || x >= width || Math.abs(z) > width / 2 ? "minecraft:stone"
+                        : !v.contains(x, y, z) || v.isAirAt(x, y, z) ? "" : v.keyAt(x, y, z);
+                int roof = Math.max(16, height), top = -1;
+                // The smallest is one block across inside: a ladder from the door to the bell, and nowhere to step off it.
+                if (width == 5) while (w.at(2, top + 1, 0).contains("ladder")) top++;
+                else for (long k : climb(w, 1)) top = Math.max(top, (int) (k >> 20 & 0xfffff) - 512);
+                if (top < (width == 5 ? SmallChurch.bellFloor(roof) + 1 : roof)) lost.add(top + " of " + roof + " " + spec);
+            }
+        assertTrue(lost.isEmpty(), lost.size() + ": " + String.join("\n", lost));
+    }
+
     /** There is room to stand at every step from the lawn through the porch to the side door. */
     @Test
     void theWayInThroughThePorchIsClear() {
