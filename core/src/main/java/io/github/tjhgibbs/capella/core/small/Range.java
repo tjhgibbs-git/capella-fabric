@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.raster.Volume;
@@ -20,6 +21,8 @@ abstract class Range {
     final int[] posts;
     final boolean furnish;
     final String liningStairs, bed;
+    /** The stone suite's walling and roofing without the blocks that read as patches on a broad face. */
+    final Style.Mix wall, roofing;
 
     Range(BuildingParams clamped) {
         p = clamped;
@@ -32,9 +35,16 @@ abstract class Range {
         z0 = -w / 2;
         z1 = z0 + w - 1;
         n = storeys(h);
-        int nb = Math.max(1, (int) Math.round((l - 1) / 4.0));
+        // An odd number of bays, set out alike from both ends, so that the long sides have a middle.
+        int nb = Math.max(3, (l - 1) / 4);
+        if (nb % 2 == 0) nb = l >= 18 && l <= 20 ? nb + 1 : nb - 1;
         posts = new int[nb + 1];
-        for (int i = 0; i <= nb; i++) posts[i] = (int) Math.round(i * (l - 1) / (double) nb);
+        for (int i = 0; i <= nb / 2; i++) {
+            posts[i] = (int) Math.round(i * (l - 1) / (double) nb);
+            posts[nb - i] = l - 1 - posts[i];
+        }
+        wall = s.wall.without("stone", "mossy_stone_bricks", "chiseled_sandstone", "mud_bricks");
+        roofing = s.roof.without("cobbled_deepslate", "granite");
         furnish = p.bool(Params.FURNISHINGS);
         liningStairs = s.lining.replace("_planks", "_stairs");
         bed = s.carpet.replace("_carpet", "_bed");
@@ -62,8 +72,17 @@ abstract class Range {
         return false;
     }
 
+    /** Where a bay's window goes; the far half mirrors the near one. */
+    int mid(int b) {
+        int nb = posts.length - 1;
+        return 2 * b < nb ? (posts[b] + posts[b + 1]) / 2 : l - 1 - mid(nb - 1 - b);
+    }
+
     void stone(int x, int y, int z) {
-        m.set(x, y, z, s.wall.block(seed, x, y, z, 0));
+        // As on the keeps and curtain walls: calm, with broad weathered patches, thicker toward the ground.
+        double weather = y <= 1 ? 0.5 : y <= 4 ? 0.3 : y <= 8 ? 0.12 : 0;
+        m.set(x, y, z, Hash.noise3(seed, "castle-masonry", x, y, z, 5) < 0.36 + weather
+                ? wall.block(seed, x, y, z, weather * 0.4) : s.wall.blocks().get(1));
     }
 
     void trim(int x, int y, int z) {
@@ -164,6 +183,44 @@ abstract class Range {
             }
         }
         return top;
+    }
+
+    /**
+     * A stair doubling back on itself in a corner, seven long and two deep, to every storey: at the front against the
+     * north wall, or mirrored at the far end against the south one. Flights are open underneath. Row C rails the well.
+     */
+    void switchback(boolean far) {
+        boolean handrails = p.bool(Params.HANDRAILS);
+        for (int i = 0; i + 1 < n; i++) {
+            int y = level(i);
+            boolean out = i % 2 == 0;
+            int row = stairZ(far, out ? 1 : 2);
+            String up = out != far ? "east" : "west", down = out != far ? "west" : "east";
+            for (int k = 0; k <= 4; k++) {
+                int x = stairX(far, out ? 2 + k : 6 - k);
+                m.stairs(x, y + k, row, s.timberStairs, up, false);
+                if (k > 0) m.stairs(x, y + k - 1, row, s.timberStairs, down, true);
+            }
+            for (int k = 3; k <= 5; k++) m.clear(stairX(far, k), y + 4, row);
+            // Guard the cut where the next storey's floor is safe to stand over it.
+            if (handrails) m.set(stairX(far, out ? 3 : 5), y + 5, row, s.timberTrapdoor, "facing", down, "open", "true", "half", "bottom");
+        }
+        if (handrails) for (int i = 1; i < n; i++)
+            for (int k = 2; k <= 6; k++) m.set(stairX(far, k), level(i), stairZ(far, 3), s.timberTrapdoor, "facing", far ? "north" : "south", "open", "true", "half", "bottom");
+    }
+
+    int stairX(boolean far, int k) {
+        return far ? l - 1 - k : k;
+    }
+
+    int stairZ(boolean far, int row) {
+        return far ? z1 - row : z0 + row;
+    }
+
+    /** Whether a cell belongs to the well of a {@link #switchback}. */
+    boolean inStair(boolean far, int x, int z) {
+        int k = far ? l - 1 - x : x, row = far ? z1 - z : z - z0;
+        return k >= 1 && k <= 7 && (row == 1 || row == 2);
     }
 
     /** Tie beams on the inner bay lines at eaves level, each with a king post to the ridge. */

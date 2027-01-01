@@ -64,6 +64,14 @@ final class TowerRoom {
         radius = far;
     }
 
+    private boolean heated;
+
+    /** For a room that has a fire already. */
+    TowerRoom heated() {
+        heated = true;
+        return this;
+    }
+
     static long key(int x, int z) {
         return (long) (x + 4096) << 20 | z + 4096;
     }
@@ -282,6 +290,7 @@ final class TowerRoom {
 
     /** A hooded fireplace standing out from the wall: three blocks of flat wall, off the ways. */
     private void hearth() {
+        if (heated) return;
         Slot best = null;
         double least = 1e9;
         for (Slot a : slots()) {
