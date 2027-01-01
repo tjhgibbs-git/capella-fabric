@@ -87,6 +87,12 @@ final class GabledKeepRooms {
     void fit(List<Masses.Mass> tiers, Role[] low, Role[] high) {
         end = 1;
         int used = 0;
+        // The point of a lower roof can stand up inside the block built over it.
+        for (Masses.Mass t : tiers.subList(1, tiers.size())) {
+            for (int x = t.x0 + t.thick; x <= t.x1 - t.thick; x++) for (int z = t.z0 + t.thick; z <= t.z1 - t.thick; z++) {
+                for (int y = t.y0; y < t.top; y++) m.clear(x, y, z);
+            }
+        }
         for (int t = 0; t < tiers.size(); t++) {
             a = tiers.get(t);
             next = t + 1 < tiers.size() ? tiers.get(t + 1) : null;

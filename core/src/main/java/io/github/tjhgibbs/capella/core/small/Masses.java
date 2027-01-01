@@ -600,7 +600,11 @@ public final class Masses {
                     }
                 }
                 // So steep that its courses would only meet at their edges.
-                if (roof == PartRoof.SPIRE && shell) low--;
+                if (roof == PartRoof.SPIRE && shell) {
+                    low--;
+                    // The point of the roof below may reach up into this one.
+                    for (int y = top; y < low; y++) if (Math.min(Math.min(x - x0, x1 - x), Math.min(z - z0, z1 - z)) >= thick) m.clear(x, y, z);
+                }
                 boolean front = gableFront(x, z);
                 for (int y = Math.max(top, front ? top : low); y <= h[i][j]; y++) {
                     if (front) {
