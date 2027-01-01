@@ -25,10 +25,12 @@ public final class Masses {
     private static final int NONE = Integer.MIN_VALUE;
 
     private final BuildingParams p;
-    private final Mason m;
-    private final Style s;
-    private final double seed;
-    private final boolean furnish;
+    final Mason m;
+    final Style s;
+    final double seed;
+    final boolean furnish;
+    /** The stone without its weathered blocks, for walls seen from inside. */
+    final Style.Mix calm;
     /** Whether caps and collars are lit. */
     private final boolean accents;
 
@@ -37,6 +39,8 @@ public final class Masses {
         seed = p.seed();
         m = new Mason(seed);
         s = Style.of(p.get(Params.STONE)).withRoof(p.get(Params.ROOFING));
+        calm = s.wall.without("mossy_stone_bricks", "cracked_stone_bricks", "andesite", "cracked_deepslate_bricks", "cobbled_deepslate", "chiseled_sandstone", "mud_bricks",
+                "cracked_polished_blackstone_bricks", "diorite", "packed_ice_bricks");
         furnish = p.bool(Params.FURNISHINGS);
         accents = p.get(Params.FLOODLIGHTS) == Params.Floodlights.ACCENTS;
     }
@@ -96,6 +100,8 @@ public final class Masses {
         boolean rich;
         /** How far down solid masonry goes under the floor. */
         int foot = 1;
+        /** Only the walls and roof are built here: {@link GabledKeepRooms} lays it out inside. */
+        boolean shell;
 
         Mass(int x0, int z0, int x1, int z1, int y0, int top) {
             this.x0 = x0;
@@ -168,7 +174,8 @@ public final class Masses {
                 // A corner between a wall and an open side is still a pier.
                 if (!wall && edge < thick && Math.min(x - x0, x1 - x) < thick && Math.min(z - z0, z1 - z) < thick) wall = true;
                 for (int y = y0; y < top; y++) {
-                    if (wall) wall(x, y, z);
+                    if (wall && shell && edge == thick - 1) set(calm, x, y, z);
+                    else if (wall) wall(x, y, z);
                     else m.clear(x, y, z);
                 }
                 if (!wall) floorTile(x, y0 - 1, z, y0 - 1 == lines[0] - 1);
@@ -695,6 +702,7 @@ public final class Masses {
         // ---- Inside ------------------------------------------------------------------------------
 
         private void inside() {
+            if (shell) return;
             int ix0 = x0 + (walls[3] ? thick : 0), ix1 = x1 - (walls[1] ? thick : 0), iz0 = z0 + (walls[0] ? thick : 0), iz1 = z1 - (walls[2] ? thick : 0);
             int w = ix1 - ix0 + 1, l = iz1 - iz0 + 1;
             if (w < 3 || l < 3) return;
@@ -840,6 +848,14 @@ public final class Masses {
         // Two arcs, each struck from beyond the middle.
         double w = half + 0.5, r = w * 1.6, x = Math.abs(c) + (r - w), y = v - spring + 0.5;
         return x * x + y * y <= r * r + 0.2;
+    }
+
+    void set(Style.Mix mix, int x, int y, int z) {
+        m.set(x, y, z, mix.block(seed, x, y, z, 0));
+    }
+
+    static long key(int x, int y, int z) {
+        return ((long) (x + 4096) << 40) | ((long) (y + 4096) << 20) | (z + 4096);
     }
 
     void wall(int x, int y, int z) {
@@ -1185,9 +1201,10 @@ public final class Masses {
         a.roof = p.get(Params.PART_ROOF);
         a.pitch = 1.7;
         a.turrets = p.get(Params.TURRETS);
-        a.doors[3] = true;
+        a.shell = true;
         a.build();
         flyers(a, a.lines[Math.max(1, a.lines.length * 2 / 3)]);
+        List<Mass> all = new ArrayList<>(List.of(a));
         Mass below = a;
         for (int k = 1; k < tiers; k++) {
             int inset = Math.max(4, Math.min(below.x1 - below.x0, below.z1 - below.z0) / 5);
@@ -1204,10 +1221,14 @@ public final class Masses {
             b.pitch = 2;
             b.gable = Window.ROSE;
             b.foot = 0;
+            b.shell = true;
             b.build();
-            below.climbInto(b);
+            all.add(b);
             below = b;
         }
+        GabledKeepFront front = new GabledKeepFront(this);
+        new GabledKeepRooms(this, front).fit(all, GabledKeepRooms.KEEP, GabledKeepRooms.LORD);
+        front.portal(a);
     }
 
     private Window[] keepWindows(int stages) {

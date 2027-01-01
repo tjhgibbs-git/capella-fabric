@@ -50,9 +50,9 @@ class PartsTest {
     }
 
     @Test
-    void everyFloorOfAHallOrKeepIsReachedFromTheWestDoor() {
+    void everyFloorOfAHallIsReachedFromTheWestDoor() {
         for (int[] size : new int[][]{{29, 21, 40}, {41, 41, 100}, {61, 33, 60}, {81, 41, 80}}) for (PartRoof roof : PartRoof.values()) for (int stages : new int[]{2, 4}) {
-            for (BuildingType t : new BuildingType[]{BuildingType.GREAT_HALL, BuildingType.GABLED_KEEP}) {
+            for (BuildingType t : new BuildingType[]{BuildingType.GREAT_HALL}) {
                 BuildingParams p = part(t).set(Params.LENGTH, size[0]).set(Params.WIDTH, size[1]).set(Params.HEIGHT, size[2]).set(Params.PART_ROOF, roof)
                         .set(Params.PART_STAGES, stages).set(Params.PART_TIERS, 1).set(Params.PART_FLOORS, true).set(Params.TURRETS, Turrets.FULL);
                 String tag = t + " " + size[0] + "x" + size[1] + "x" + size[2] + " " + roof + " " + stages;
