@@ -28,7 +28,7 @@ The preset is now 27 broad and 34 high (28 before) so that the hall has its two 
 - `FinishTest`: *both* no longer has exactly as many ladders as *ladder*, since a turret with a stair to its top needs none there.
 
 ## Not done
-- `ruin=ruined` was not seen in game: the review script places the sound building whatever that setting says. The ruin tests pass.
+- Ruined, it was seen in game at one size, seed and stage only (`ruination=ruined`, 27 broad): it stands well. Everything else ruined is left to the tests.
 - In game only 27 broad (34, 41 and 82 high), 13 (20 high) and 20 in sandstone (40 high) were looked at. Other sizes up to 35 by 96 were checked by tests and audit, other stones only by the general tests.
 - The boarded chambers were changed after their last picture, and not looked at again. *Ladder* alone, *none* and the handrails were not judged in game either.
 - No door can be put into the wall of a stair turret or of the forebuilding.

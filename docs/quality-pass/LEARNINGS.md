@@ -28,5 +28,5 @@ Square keep ([keep.md](keep.md)):
 - Put the plan (floors, rooms, stairs, windows) in an object of its own, as `KeepPlan` does, and let builder, furniture and tests all ask it.
 - Reserve ways before windows and furniture are placed (`KeepKit.way` and `keep`, then `put` and `stand` stay off them). `KeepRooms` has newel stairs, groined vaults and wall galleries to borrow.
 - Check even widths and every floor-to-floor height: most blocked doors showed only at 13, 14, 17 or 26 broad.
-- The first picture after placing or after `--keep` may be taken before the land has loaded: repeat it. `ruin=` has no effect in `ingame.py`.
+- The first picture after placing or after `--keep` may be taken before the land has loaded: repeat it.
 - Different rooms on every floor did more for the keep than any detail outside.
