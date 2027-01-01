@@ -122,6 +122,7 @@ final class GabledKeepRooms {
             }
             if (shared) end = -end;
             if (attic) attic(a.top);
+            else if (next == null) wallHeads();
             if (a.turrets != Params.Turrets.NONE) turrets(storeys);
             if (balconies && t == 0 && a.lines.length > 2) balconies(storeys);
         }
@@ -204,6 +205,8 @@ final class GabledKeepRooms {
         for (int x = in.x0; x <= in.x1; x++) for (int z = in.z0; z <= in.z1; z++) {
             if (x >= next.x0 && x <= next.x1 && z >= next.z0 && z <= next.z1) continue;
             m.set(x, y - 1, z, flag(x, z));
+            // The mouldings of the upper block stop where heads would hit them.
+            for (int k = y; k < y + 3; k++) if (!m.air(x, k, z) && (m.get(x, k, z).name.endsWith("_stairs") || m.get(x, k, z).name.endsWith("_wall")) && Style.names(s.trim).contains(m.get(x, k, z).name)) m.clear(x, k, z);
         }
         if (deep < 2) {
             // No room to walk: the haunch of the roof is filled, over the walls too.
@@ -223,6 +226,14 @@ final class GabledKeepRooms {
             if (b.furnish && deep >= 4) for (int c = -1; c <= 1; c += 2) for (int u = 5; u < a.length(side) / 2 - a.thick - 5; u += 6) {
                 fit.piece(a, side, a.length(side) / 2 + c * u, y, u % 12 == 5 ? GabledKeepFittings.CRATES : GabledKeepFittings.BENCH);
             }
+        }
+    }
+
+    /** Under a roof with no room in it the walls go on up to meet it, and leave no ledge. */
+    private void wallHeads() {
+        for (int x = a.x0; x <= a.x1; x++) for (int z = a.z0; z <= a.z1; z++) {
+            if (x >= in.x0 && x <= in.x1 && z >= in.z0 && z <= in.z1) continue;
+            for (int y = a.top; y < a.top + 24 && m.air(x, y, z) && under(x, y, z); y++) b.set(b.calm, x, y, z);
         }
     }
 
