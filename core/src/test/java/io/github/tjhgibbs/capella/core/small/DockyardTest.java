@@ -272,7 +272,7 @@ class DockyardTest {
 
     @Test
     void everyLanternIsHeld() {
-        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "warehouse", "granary")) for (int seed : new int[]{1, 7}) assertLanternsHeld(Presets.get(id).params(seed));
+        for (String id : List.of("slipway", "greatslip", "boathall", "arsenal", "boathouse", "warehouse", "granary")) for (int seed : new int[]{1, 7}) assertLanternsHeld(Presets.get(id).params(seed));
         Random r = new Random(11);
         for (int i = 0; i < 120; i++) assertLanternsHeld(random(r, i));
     }
@@ -361,5 +361,77 @@ class DockyardTest {
                 if (s.key().matches("minecraft:(gravel|sand|red_sand|.*_carpet|.*_button)(\\[.*)?")) assertFalse(m.air(x, y - 1, z), at);
             }
         }
+    }
+
+    private static int cells(Set<Long> seen, int x0, int x1, int y, int h) {
+        int n = 0;
+        for (int x = x0; x <= x1; x++) for (int z = -h; z <= h; z++) if (seen.contains(Walker.key(x, y, z))) n++;
+        return n;
+    }
+
+    /** Dock, rooms and loft of the boathouse are all walked, at every size and quay, and no floor is left out. */
+    @Test
+    void theBoathouseIsWalkedToTheLoft() {
+        int i = 0;
+        for (int l = 15; l <= 31; l++) for (int w = 11; w <= 17; w += 2) {
+            BuildingParams p = of(BuildingType.BOATHOUSE).set(Params.LENGTH, l).set(Params.WIDTH, w).set(Params.QUAY_HEIGHT, 1 + i++ % 9);
+            p.set(Params.HOUSE_ROOF, Params.HOUSE_ROOF.values()[i % Params.HOUSE_ROOF.values().length]);
+            Params.clampSizes(p);
+            Mason m = Harbour.blocks(p);
+            int q = p.integer(Params.QUAY_HEIGHT), h = w / 2;
+            // It has no quay before it: the shore runs up to the foot of the steps.
+            Set<Long> seen = Walker.walk((x, y, z) -> x < 0 && x > -20 && y < 0 && m.air(x, y, z) ? "minecraft:stone" : world(m).at(x, y, z), -q - 1, 0, 0, 1_000_000);
+            assertTrue(cells(seen, 1, l + 2, q, h) > l, "dock: " + p.encode());
+            assertTrue(cells(seen, 1, 7, q + 5, h) > 12, "kitchen: " + p.encode());
+            assertTrue(cells(seen, l - 6, l - 2, q + 5, h) > 12, "room over the water: " + p.encode());
+            assertTrue(cells(seen, 1, l - 2, q + 10, h) > l, "loft: " + p.encode());
+            assertEquals(List.of(), cutOff(m, seen, q, q + 10, "_planks", 12), p.encode());
+        }
+    }
+
+    /** Every floor of a store has goods on it, the lowest rather less for its office, doors and loggia, and no two floors next to each other have the same. */
+    @Test
+    void everyFloorOfAStoreHoldsSomething() {
+        for (String id : List.of("warehouse", "granary")) for (int seed = 1; seed <= 3; seed++) {
+            BuildingParams p = Presets.get(id).params(seed), bare = Presets.get(id).params(seed).set(Params.FURNISHINGS, false);
+            Warehouse store = new Warehouse(p);
+            Mason m = Harbour.blocks(p), empty = Harbour.blocks(bare);
+            Set<String> last = Set.of();
+            for (int i = 0; i <= store.n; i++) {
+                int y = i == store.n ? store.loft : store.level(i), n = 0;
+                Set<String> plan = new HashSet<>();
+                for (int x = store.a + 1; x < store.b; x++) for (int z = 1 - store.hw; z < store.hw; z++) {
+                    if (m.air(x, y, z) || !empty.air(x, y, z)) continue;
+                    n++;
+                    plan.add(x + " " + z + " " + m.get(x, y, z).name);
+                }
+                int area = (store.b - store.a - 1) * (2 * store.hw - 1);
+                // Bins are built with the house and stand there bare or full; what is in them counts, but not the boards.
+                boolean bins = i < store.n && store.stock[i] == Warehouse.Stock.BINS;
+                assertTrue(n * (bins ? 40 : i == 0 ? 18 : 12) >= area, id + " " + seed + " floor " + i + ": " + n + " of " + area);
+                Set<String> same = new HashSet<>(plan);
+                same.retainAll(last);
+                assertTrue(same.size() * 2 < plan.size(), id + " " + seed + " floor " + i + " is the one below again");
+                last = plan;
+            }
+        }
+    }
+
+    /** The hold of a planked ship is lit from end to end and has things in it. */
+    @Test
+    void theHoldIsLitAndLoaded() {
+        BuildingParams p = preset("greatslip").set(Params.HULL_STAGE, HullStage.PLANKED);
+        int lamps = count(p, "lantern") - count(preset("greatslip").set(Params.HULL_STAGE, HullStage.EMPTY), "lantern");
+        assertTrue(lamps >= 6, "lamps aboard: " + lamps);
+        int casks = count(p, "barrel") - count(preset("greatslip").set(Params.HULL_STAGE, HullStage.EMPTY), "barrel");
+        assertTrue(casks >= 6, "casks aboard: " + casks);
+    }
+
+    private static int count(BuildingParams p, String name) {
+        Mason m = Harbour.blocks(p);
+        int[] b = m.bounds();
+        int n = 0;
+        for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) if (m.get(x, y, z) != null && m.get(x, y, z).name.contains(name)) n++;
+        return n;
     }
 }

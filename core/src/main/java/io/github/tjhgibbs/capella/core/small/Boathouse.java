@@ -151,11 +151,11 @@ final class Boathouse extends Houses {
         m.set(3, q, h - 1, "crafting_table");
         for (int x = end - 5; x <= end - 3; x++) m.set(x, q, -h + 1, "stripped_spruce_log", "axis", "x");
         if (berth >= 2 && end - head >= 9) YardGear.skiff(m, head + 2, 0, "minecraft:spruce");
-        // On the other walk a bench with the gear in hand, cable, and oars stood against the wall.
+        // On the other walk a bench with the gear in hand, cable, and gratings stood against the wall.
         m.set(7, q, h - 1, "fletching_table");
         for (int x = 8; x <= 9; x++) m.slab(x, q, h - 1, "spruce_slab", true);
         m.slab(10, q, h - 1, "bamboo_mosaic_slab", false);
-        for (int x = 7; x <= Math.min(10, end - 7); x++) box(x, x, q, q + 1, -h + 1, -h + 1, "spruce_fence");
+        for (int x = 7; x <= Math.min(10, end - 7); x++) box(x, x, q, q + 1, -h + 1, -h + 1, "spruce_trapdoor", "facing", "south", "half", "bottom", "open", "true");
         rooms(end);
         // A chair to watch the boats from.
         m.stairs(end + 1, up, h - 2, "spruce_stairs", "west", false);
@@ -249,10 +249,10 @@ final class Boathouse extends Houses {
             else m.slab(x, y, -out, "bamboo_mosaic_slab", false);
         }
         for (int x = p + 2; x < Math.min(end - 1, p + 6); x++) m.set(x, y, out, "white_wool");
-        // In a broad loft more nets hang over rails down the middle.
+        // In a broad loft more nets lie folded between posts down the middle.
         if (h >= 7) for (int x = p + 3; x + 2 < end - 1; x += 6) for (int i = 0; i < 3; i++) {
-            m.set(x + i, y, 0, i == 1 ? "brown_wool" : "spruce_fence");
-            m.set(x + i, y + 1, 0, i == 1 ? "brown_carpet" : "spruce_fence");
+            m.set(x + i, y, 0, i == 1 ? "brown_wool" : "stripped_spruce_log");
+            if (i == 1) m.set(x + i, y + 1, 0, "brown_carpet");
         }
         m.set(1, y, out, "barrel", "facing", "up");
         m.set(2, y, out, "barrel", "facing", "up");

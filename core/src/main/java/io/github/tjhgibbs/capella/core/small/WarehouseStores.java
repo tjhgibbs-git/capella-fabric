@@ -51,7 +51,8 @@ final class WarehouseStores {
         if (m.air(x, b.level(i) - 1, z)) return false;
         if (i > 0) return !b.walls.landing(x, z);
         int door = b.sideDoorBay();
-        if (door >= 0 && x > b.bays[door] && x < b.bays[door + 1]) return false;
+        // The way in from the side door, and a step to either hand of it.
+        if (door >= 0 && Math.abs(x - (b.bays[door] + b.bays[door + 1]) / 2) <= 2) return false;
         if (b.loggia && x >= b.b - 6) return false;
         return !b.office || x > officeEnd() + 2 || z < officeWall() - 2;
     }
@@ -67,8 +68,17 @@ final class WarehouseStores {
             int x0 = b.bays[k] + 1, x1 = b.bays[k + 1] - 1;
             double draw = b.chance("ground", k, side, 0);
             int depth = in >= 8 ? 3 : 2;
-            put(0, draw, x0, x1, side * (in - depth + 1), side * in, y, 2 + (draw * 10 % 1 < 0.5 ? 1 : 0));
+            int high = 2 + (draw * 10 % 1 < 0.5 ? 1 : 0);
+            // Where a stair or a door takes part of the bay, a shallower stack.
+            for (int deep = depth; deep > 0 && !put(0, draw, x0, x1, side * (in - deep + 1), side * in, y, high); ) deep--;
             if (b.row >= 3 && in >= 7 && draw > 0.25) put(0, (draw * 7) % 1, x0 + 1, x1 - (draw > 0.6 ? 1 : 0), side * (b.row - (b.row >= 4 ? 1 : 0)), side * b.row, y, draw > 0.7 ? 2 : 1);
+        }
+        // What has just been landed waits in both corners of the loggia, out of the rain.
+        if (b.loggia && in >= 5) for (int side : new int[]{-1, 1}) {
+            int x = b.b - 4, z0 = Math.min(side * in, side * (in - 1));
+            boolean room = true;
+            for (int dx = 0; dx < 2; dx++) for (int z = z0; z <= z0 + 1; z++) room &= m.air(x + dx, y, z) && m.air(x + dx, y + 1, z) && !m.air(x + dx, y - 1, z) && !b.stairwell(x + dx - 2, z);
+            if (room) goods.any(b.chance("landed", side, 0, 0), x, x + 1, z0, z0 + 1, y, 2);
         }
         // The balance stands where the carts come in, or as near to there as there is room.
         for (int x = b.a + 5; x < b.b - 7 && in >= 7; x++) for (int side : new int[]{1, -1}) {
@@ -78,12 +88,13 @@ final class WarehouseStores {
         }
     }
 
-    private void put(int i, double draw, int x0, int x1, int za, int zb, int y, int high) {
+    private boolean put(int i, double draw, int x0, int x1, int za, int zb, int y, int high) {
         int z0 = Math.min(za, zb), z1 = Math.max(za, zb);
         while (x0 <= x1 && !free(i, x0, x0, z0, z1)) x0++;
         while (x1 >= x0 && !free(i, x1, x1, z0, z1)) x1--;
-        if (x1 < x0 || !free(i, x0, x1, z0, z1)) return;
+        if (x1 < x0 || !free(i, x0, x1, z0, z1)) return false;
         goods.any(draw, x0, x1, z0, z1, y, high);
+        return true;
     }
 
     /** Heaps two blocks square, about half the places filled: cover at every height, never a straight run. */
@@ -308,7 +319,8 @@ final class WarehouseStores {
         }
         for (int x = x0 - 2; x <= x1 + 2; x++) for (int z = z0 - 2; z <= z1 + 2; z++) if (b.stairwell(x, z)) return false;
         int door = b.sideDoorBay();
-        return y > b.q || door < 0 || x1 <= b.bays[door] || x0 >= b.bays[door + 1];
+        int at = door < 0 ? 0 : (b.bays[door] + b.bays[door + 1]) / 2;
+        return y > b.q || door < 0 || x1 < at - 1 || x0 > at + 1;
     }
 
     /** A rack that stands free, open from side to side. */
