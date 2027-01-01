@@ -574,8 +574,8 @@ public final class ComposeScreen extends Screen {
             if (p == Params.TYPE || !ParamWidgets.shown(p, params)) continue;
             row(right, ParamWidgets.create(p, params, font, 0, 0, w, ROW - 2, () -> {
                 touched();
-                // Switching a gatehouse on brings its own settings with it.
-                if (p instanceof Param.Bool) rebuild = true;
+                // Switching a gatehouse on brings its own settings with it, and another fountain its own sizes.
+                if (p instanceof Param.Bool || p == Params.FOUNTAIN) rebuild = true;
             }), ROW);
         }
         row(right, button("reseed", () -> {

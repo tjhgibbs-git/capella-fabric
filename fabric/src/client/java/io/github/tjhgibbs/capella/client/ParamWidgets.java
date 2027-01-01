@@ -64,7 +64,7 @@ final class ParamWidgets {
         return switch (param) {
             case Param.Num n -> new NumSlider(n, params, x, y, w, h, changed);
             case Param.Int i when i.max() - i.min() <= SMALL_RANGE -> intCycle(i, params, x, y, w, h, changed);
-            case Param.Int i -> new IntSlider(i, Params.range(i, params.get(Params.TYPE)), params, x, y, w, h, changed);
+            case Param.Int i -> new IntSlider(i, Params.range(i, params), params, x, y, w, h, changed);
             case Param.Choice<?> c -> choice(c, params, x, y, w, h, changed);
             case Param.Bool b -> CycleButton.onOffBuilder(params.bool(b))
                     .create(x, y, w, h, label(b, params.get(Params.TYPE)), (btn, v) -> {
@@ -80,6 +80,8 @@ final class ParamWidgets {
                 .withValues(Params.choices(c, type))
                 .create(x, y, w, h, label(c, type), (btn, v) -> {
                     params.set(c, v);
+                    // Each kind of fountain has sizes of its own.
+                    if (c == (Param<?>) Params.FOUNTAIN) Params.clampSizes(params);
                     changed.run();
                 });
     }

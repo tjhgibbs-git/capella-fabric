@@ -568,22 +568,25 @@ public final class Params {
 
     /** Puts the size settings back inside the type's range. */
     public static void clampSizes(BuildingParams bp) {
-        BuildingType t = bp.get(TYPE);
         for (Param.Int p : List.of(LENGTH, WIDTH, HEIGHT)) {
-            int[] r = range(p, t);
+            int[] r = range(p, bp);
             bp.set(p, Math.max(r[0], Math.min(r[1], bp.integer(p))));
         }
-        // Bowls that brim over need a basin wide enough to catch them.
-        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.TIERED) bp.set(WIDTH, Math.max(15, bp.integer(WIDTH)));
-        // A well is no wider than its roof can span, and as high as that roof needs.
-        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.WELL) {
-            bp.set(WIDTH, Math.min(15, bp.integer(WIDTH)));
-            bp.set(HEIGHT, Math.min(14, bp.integer(HEIGHT)));
-        }
-        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.WELL_HOUSE) {
-            bp.set(WIDTH, Math.max(11, Math.min(15, bp.integer(WIDTH))));
-            bp.set(HEIGHT, Math.max(bp.integer(WIDTH) / 2 + 6, Math.min(18, bp.integer(HEIGHT))));
-        }
+    }
+
+    /** The range of a size for this very building: the type's, or less of it where its other choices leave less. */
+    public static int[] range(Param.Int p, BuildingParams bp) {
+        int[] r = range(p, bp.get(TYPE));
+        if (bp.get(TYPE) != BuildingType.FOUNTAIN || p != WIDTH && p != HEIGHT) return r;
+        boolean wide = p == WIDTH;
+        return switch (bp.get(FOUNTAIN)) {
+            case MARKET -> r;
+            // Bowls that brim over need a basin wide enough to catch them.
+            case TIERED -> wide ? new int[]{15, r[1]} : r;
+            // A well is no wider than its roof can span, and as high as that roof needs.
+            case WELL -> wide ? new int[]{9, 15} : new int[]{9, 14};
+            case WELL_HOUSE -> wide ? new int[]{11, 15} : new int[]{13, 18};
+        };
     }
 
     // ---- Enumerations --------------------------------------------------------------------------

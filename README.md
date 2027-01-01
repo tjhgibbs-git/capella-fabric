@@ -101,7 +101,7 @@ Press **H** to open the generator.
   `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
   ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
 - **Fountains and wells** (`marketfountain`, `grandfountain`, `villagewell`, `wellhouse`, a group of their own). The market fountain is a stone column in a basin with a
-  spout on each side; the grand one is a four-lobed pool with bowls that brim over one into the next. Both are 9 to 33 across and take any
+  spout on each side; the grand one is a four-lobed pool with bowls that brim over one into the next. They are up to 33 across and take any
   stone. The water is placed as it would run, so it stays where it is.
   The village well has a jar on a windlass under a small shingled roof; the well house is an arcaded stone one with a pointed roof. Both
   are real shafts with a ladder out. The **Fountain** setting switches between the four.
@@ -202,7 +202,7 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
   step with the slope) or *floating*. Its edge is an earth bank, a wall, or whichever suits the drop. Walls hold back cuts
   as well as fills. A tall walled terrace gets a parapet, corner look-outs and, where no link crosses it, a vaulted undercroft.
 - **Water.** Buildings take the water as they find it: stairs, slabs and posts under the real surface are waterlogged, those above it
-  are dry, and rooms below it stay dry. *Stilts to the bottom* carries the piles of a jetty, boathouse or quay down to the sea floor, however
+  are dry, and rooms below it stay dry behind their doors and windows. *Stilts to the bottom* carries the piles of a jetty, boathouse or quay down to the sea floor, however
   deep; on any other *floating* building it puts posts under the floor. New docks and dockyards have it on.
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
   arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, open

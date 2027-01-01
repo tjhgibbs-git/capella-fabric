@@ -31,6 +31,16 @@ class SeaTest {
         return g;
     };
 
+    /** The same sea frozen over: the ground the game gives is the ice. */
+    private static final Ground.Source ICE = (x0, z0, x1, z1) -> {
+        Ground g = new Ground(x0, z0, x1, z1);
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+            g.set(x, z, LEVEL, LEVEL, x < 0 ? "minecraft:sand" : "minecraft:ice", "minecraft:sand", "minecraft:stone");
+            if (x >= 0) g.flood(x, z, LEVEL, bed(x, z));
+        }
+        return g;
+    };
+
     private static int bed(int x, int z) {
         return x < 0 ? LEVEL : BED + Math.floorMod(x + z, 3);
     }
@@ -45,9 +55,13 @@ class SeaTest {
     }
 
     private static Cells compose(Piece... pieces) {
+        return compose(COAST, pieces);
+    }
+
+    private static Cells compose(Ground.Source land, Piece... pieces) {
         Project p = new Project();
         for (Piece q : pieces) p.add(q);
-        return new Composer().compose(p, COAST).cells();
+        return new Composer().compose(p, land).cells();
     }
 
     private static boolean water(Cells c, int x, int y, int z) {
@@ -104,6 +118,37 @@ class SeaTest {
         // Just inside the door, which is at the placement point.
         for (int x = 7; x < 10; x++) for (int y = LEVEL - 2; y <= LEVEL; y++) assertTrue(room(c, x, y, 0) || !water(c, x, y, 0), "wet inside at " + x + " " + y);
         assertTrue(room(c, 7, LEVEL - 2, 0));
+    }
+
+    @Test
+    void underIceItIsAsInOpenWater() {
+        for (String id : new String[]{"jetty", "slipway", "boathouse"}) {
+            Map<String, Integer> open = new TreeMap<>(), ice = new TreeMap<>();
+            compose(piece(id, 0, LEVEL + 1)).forEach((x, y, z, b) -> open.merge(StateIds.name(b), 1, Integer::sum));
+            compose(ICE, piece(id, 0, LEVEL + 1)).forEach((x, y, z, b) -> ice.merge(StateIds.name(b), 1, Integer::sum));
+            assertEquals(open, ice, id);
+        }
+    }
+
+    /** Every post ends under the floor or the foot of a wall: not under a window sill or a barrel beside the house. */
+    @Test
+    void postsStandUnderTheBuilding() {
+        for (String id : new String[]{"cabin", "fishercottage", "cottage", "townhouse", "farmhouse", "manorhouse", "coachinginn", "stables", "chapel"}) {
+            int floor = LEVEL + 4;
+            Piece p = piece(id, 6, floor);
+            Cells without = compose(p);
+            p.stilts = true;
+            Cells with = compose(p);
+            int[] posts = {0};
+            with.forEach((x, y, z, b) -> {
+                if (y != floor - 3 || b <= StateIds.AIR || without.get(x, y, z) > StateIds.AIR) return;
+                posts[0]++;
+                String foot = StateIds.name(without.get(x, floor - 1, z));
+                if (without.get(x, floor - 1, z) <= StateIds.AIR) foot = StateIds.name(without.get(x, floor, z));
+                assertTrue(Sea.holds(foot) && !foot.contains("barrel") && !foot.contains("trapdoor"), id + " post under " + foot + " at " + x + " " + z);
+            });
+            assertTrue(posts[0] >= 4, id + " stands on " + posts[0]);
+        }
     }
 
     /** The lowest block of the project in each column that reaches the bed. */

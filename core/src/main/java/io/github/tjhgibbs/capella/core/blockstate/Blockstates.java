@@ -422,11 +422,11 @@ public final class Blockstates {
     // ---- waterlogging -------------------------------------------------------------------------
 
     private static final List<String> WATERLOGGABLE_SUFFIXES = List.of("_stairs", "_slab", "_wall", "_fence",
-            "_fence_gate", "_pane", "_trapdoor", "_sign", "_hanging_sign", "_candle");
+            "_pane", "_trapdoor", "_sign", "_hanging_sign", "_candle");
     private static final Set<String> WATERLOGGABLE_EXACT = Set.of(
             "minecraft:iron_bars", "minecraft:iron_chain", "minecraft:ladder", "minecraft:lantern",
             "minecraft:soul_lantern", "minecraft:scaffolding", "minecraft:conduit", "minecraft:campfire",
-            "minecraft:soul_campfire", "minecraft:sea_pickle", "minecraft:end_rod",
+            "minecraft:soul_campfire", "minecraft:sea_pickle",
             "minecraft:lightning_rod", "minecraft:pointed_dripstone", "minecraft:amethyst_cluster",
             "minecraft:hanging_roots", "minecraft:mangrove_roots", "minecraft:light",
             "minecraft:decorated_pot", "minecraft:glow_lichen", "minecraft:icicle", "minecraft:ice_crystal");

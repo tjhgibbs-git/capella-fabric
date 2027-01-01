@@ -106,7 +106,7 @@ final class ComposeSite {
             for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
                 Ground c = land.get(chunk(x >> 4, z >> 4));
                 out.set(x, z, c.y(x, z), c.top(x, z), c.surface(x, z), c.soil(x, z), c.rock(x, z));
-                out.flood(x, z, c.water(x, z));
+                out.flood(x, z, c.water(x, z), c.bed(x, z));
             }
             for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) out.trees.putAll(land.get(chunk(cx, cz)).trees);
             return out;
@@ -137,18 +137,39 @@ final class ComposeSite {
                 boolean log = s.is(BlockTags.LOGS), leaves = s.is(BlockTags.LEAVES);
                 if (log || leaves) g.trees.put(Ground.cell(x, y, z), log ? Ground.LOG : Ground.LEAVES);
                 boolean fluid = !s.getFluidState().isEmpty() && s.getBlock() == s.getFluidState().createLegacyBlock().getBlock();
-                boolean ground = !log && !leaves && !fluid && !s.canBeReplaced() && s.isSolid() && !s.is(Blocks.SNOW) && !s.is(Blocks.BARRIER) && !s.is(Blocks.MUSHROOM_STEM)
-                        && !s.is(Blocks.RED_MUSHROOM_BLOCK) && !s.is(Blocks.BROWN_MUSHROOM_BLOCK) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO);
-                if (ground) break;
+                if (ground(s)) break;
                 // Still water, whether or not something grows in it.
-                if (s.getFluidState().isSourceOfType(Fluids.WATER)) water = Math.max(water, y);
+                if (still(s)) water = Math.max(water, y);
                 if (!fluid) plant = Math.max(plant, y);
             }
             String surface = name(original(chunk, p.set(x, y, z)), "minecraft:stone");
             g.set(x, z, y, plant, surface, name(original(chunk, p.set(x, y - 2, z)), surface), name(original(chunk, p.set(x, y - 6, z)), "minecraft:stone"));
-            g.flood(x, z, water);
+            int bed = y;
+            if (water == Ground.DRY) {
+                // Under ice, or anything one block thick such as a pier, the water goes on.
+                int k = y;
+                while (k > min && original(chunk, p.set(x, k, z)).is(BlockTags.ICE)) k--;
+                boolean ice = k < y;
+                if (!ice) k--;
+                if (k > min && still(original(chunk, p.set(x, k, z)))) {
+                    water = ice ? k + 1 : k;
+                    for (bed = k; bed > min && !ground(original(chunk, p.set(x, bed, z))); ) bed--;
+                }
+            }
+            g.flood(x, z, water, bed);
         }
         return g;
+    }
+
+    private static boolean still(BlockState s) {
+        return s.getFluidState().isSourceOfType(Fluids.WATER);
+    }
+
+    /** Whether a block is land, or as good as: not a plant, a tree or a fluid. */
+    private static boolean ground(BlockState s) {
+        boolean fluid = !s.getFluidState().isEmpty() && s.getBlock() == s.getFluidState().createLegacyBlock().getBlock();
+        return !s.isAir() && !s.is(BlockTags.LOGS) && !s.is(BlockTags.LEAVES) && !fluid && !s.canBeReplaced() && s.isSolid() && !s.is(Blocks.SNOW) && !s.is(Blocks.BARRIER) && !s.is(Blocks.MUSHROOM_STEM)
+                && !s.is(Blocks.RED_MUSHROOM_BLOCK) && !s.is(Blocks.BROWN_MUSHROOM_BLOCK) && !s.is(Blocks.CACTUS) && !s.is(Blocks.BAMBOO);
     }
 
     /** A block to build land from; anything that is not a plain full block falls back. */

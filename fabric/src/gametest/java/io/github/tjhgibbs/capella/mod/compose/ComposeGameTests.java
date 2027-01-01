@@ -82,10 +82,20 @@ public class ComposeGameTests {
     /** A pool with a stony bed: a jetty set down in it stands on the bed, wet below the surface and dry above it, and moves with its water. */
     @GameTest(structure = EMPTY_64, maxTicks = 1200)
     public void aJettyTakesTheWaterItStandsIn(GameTestHelper h) {
+        jetty(h, false);
+    }
+
+    /** The same pool frozen over. */
+    @GameTest(structure = EMPTY_64, maxTicks = 1200)
+    public void aJettyTakesTheWaterUnderIce(GameTestHelper h) {
+        jetty(h, true);
+    }
+
+    private static void jetty(GameTestHelper h, boolean frozen) {
         int surface = 24;
         for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++) {
             int bed = x == 0 || z == 0 || x == 63 || z == 63 ? surface + 1 : 4 + (x / 9 + z / 7) % 4;
-            for (int y = 1; y <= surface; y++) h.getLevel().setBlock(h.absolutePos(new BlockPos(x, y, z)), (y <= bed ? Blocks.STONE : Blocks.WATER).defaultBlockState(), 2);
+            for (int y = 1; y <= surface; y++) h.getLevel().setBlock(h.absolutePos(new BlockPos(x, y, z)), (y <= bed ? Blocks.STONE : frozen && y == surface ? Blocks.ICE : Blocks.WATER).defaultBlockState(), 2);
         }
         BlockState[] before = snapshot(h);
         ComposeSite s = ComposeServer.create(h.getLevel(), "gametest water");
@@ -119,7 +129,7 @@ public class ComposeGameTests {
         for (int x = 1; x < 63; x++) for (int z = 1; z < 63; z++) for (int y = 9; y < 50; y++) {
             BlockPos at = new BlockPos(x, y, z);
             BlockState b = h.getBlockState(at);
-            if (!b.isAir() && !b.is(Blocks.WATER)) built++;
+            if (!b.isAir() && !b.is(Blocks.WATER) && !b.is(Blocks.ICE)) built++;
             if (y <= surface) h.assertTrue(!b.isAir(), "air in the water at " + at.toShortString());
             if (b.hasProperty(BlockStateProperties.WATERLOGGED)) h.assertTrue(b.getValue(BlockStateProperties.WATERLOGGED) == y <= surface, b + " at " + at.toShortString());
         }
