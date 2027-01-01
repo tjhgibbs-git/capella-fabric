@@ -35,17 +35,20 @@ class CourtyardTest {
                 Walker.World w = world(v);
                 Set<Long> seen = Walker.walk(w, 0, 0, 0, 1_000_000);
                 assertTrue(seen.size() > 40, tag + " way in, " + seen.size());
-                boolean ladder = v.palette().stream().anyMatch(s -> s.contains("ladder"));
-                if (ladder) {
+                // The east side has a stair; only the tightest walks make do with a ladder there too.
+                boolean stair = false;
+                for (int x = v.width / 2; x < v.width; x++) for (int z = -v.originZ; z < v.length - v.originZ; z++) stair |= w.at(x, 1, z).contains("half=bottom") && w.at(x, 1, z).contains("facing=south") && w.at(x, 2, z + 1).contains("facing=south");
+                if (!stair) {
                     assertTrue(Math.min(size[0], size[1]) < 29, tag + " has room for a stair");
                     continue;
                 }
-                int levels = floors + (top == Params.CourtTop.TERRACE ? 1 : 0);
+                // The topmost is the terrace, or the loft under the roof.
+                int levels = floors + 1;
                 for (int f = 0; f < levels; f++) {
                     int y = f * size[2], stand = 0, got = 0;
                     StringBuilder missed = new StringBuilder();
                     for (int x = 1; x < v.width; x++) for (int z = -v.originZ; z < v.length - v.originZ; z++) {
-                        if (Double.isNaN(Walker.stand(w, x, y, z)) || w.at(x, y, z).contains("slab")) continue;
+                        if (Double.isNaN(Walker.stand(w, x, y, z)) || w.at(x, y, z).contains("ladder") || w.at(x, y, z).contains("slab")) continue;
                         String below = w.at(x, y - 1, z);
                         // Standing on a hedge or a stair tread is not standing on the floor.
                         if (below.contains("leaves") || below.contains("stairs") || below.contains("grass")) continue;

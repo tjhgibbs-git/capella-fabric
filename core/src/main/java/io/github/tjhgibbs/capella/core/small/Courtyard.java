@@ -258,7 +258,7 @@ public final class Courtyard {
         stone(s.plinth, x, -1, z);
         int pier = pierAt(q);
         double in = q.outer - Math.abs(q.u);
-        boolean corner = in <= (shape == CourtShape.ROUND ? 0.8 : 1.5);
+        boolean square = shape == CourtShape.SQUARE, corner = in <= (square ? 1.5 : 0.9);
         // On a slanting wall every step is an edge already; only the corners and the square-on sides are buttressed between.
         boolean on = corner || q.t < 1.05 && pier >= 0 && pier % 2 == 0 && in > 2.5;
         boolean door = west(q) && Math.abs(q.u) <= 2;
@@ -268,7 +268,7 @@ public final class Courtyard {
         }
         stone(s.plinth, x, 0, z);
         // Two stages: the corners stand broad below and slim down above.
-        int end = corner && shape != CourtShape.ROUND && in > 0.6 ? Math.max(2, top / 2) : top - 2;
+        int end = corner && square && in > 0.6 ? Math.max(2, top / 2) : top - 2;
         for (int y = 1; y < end; y++) stone(y % h == h - 1 ? s.trim : s.wall, x, y, z);
         stair(s.trim, x, end, z, inward(q), false);
     }
@@ -455,7 +455,7 @@ public final class Courtyard {
             Spot q = spot(x, z);
             int y = base + r;
             boolean wall = q.d >= 0 && q.d < q.t;
-            if (r > 0 && (wall || arcade(q))) {
+            if (wall || arcade(q)) {
                 for (int yy = top; yy < y; yy++) stone(s.wall, x, yy, z);
                 // A slit under the eaves at each bay, all the light the loft has but for its dormers.
                 if (bayMiddle(q, false)) m.set(x, top, z, s.glassPlain.block(seed, x, top, z, 0));
@@ -728,7 +728,7 @@ public final class Courtyard {
         m.set(cx, 2, 0, "minecraft:iron_chain", "axis", "y");
     }
 
-    /** An eight-sided basin with a shaft standing in it, water running down all four of its faces. */
+    /** An eight-sided basin, and a shaft in it that carries a bowl and a finial. */
     private void fountain(int r) {
         for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
             int a = Math.abs(x), b = Math.abs(z);
@@ -736,13 +736,11 @@ public final class Courtyard {
             if (Math.max(a, b) == r || a + b == r + 1 || r == 2 && a == 1 && b == 1) stone(s.trim, cx + x, 0, z);
             else m.set(cx + x, 0, z, "minecraft:water", "level", "0");
         }
-        int head = r + 1;
-        for (int y = 0; y < head; y++) stone(y == head - 1 ? s.trim : s.wall, cx, y, 0);
-        m.set(cx, head, 0, "minecraft:water", "level", "0");
-        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            m.set(cx + d[0], head, d[1], "minecraft:water", "level", "1");
-            for (int y = 1; y < head; y++) m.set(cx + d[0], y, d[1], "minecraft:water", "level", "8");
-        }
+        for (int y = 0; y < r; y++) stone(s.wall, cx, y, 0);
+        stone(s.trim, cx, r, 0);
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) stair(s.trim, cx + d[0], r, d[1], Mason.dir(-d[0], -d[1]), true);
+        rail(cx, r + 1, 0);
+        m.slab(cx, r + 2, 0, s.trim.slab(seed, cx, r + 2, 0, 0), false);
     }
 
     /** An old tree with spreading boughs, and a stone seat round it where there is room. */
