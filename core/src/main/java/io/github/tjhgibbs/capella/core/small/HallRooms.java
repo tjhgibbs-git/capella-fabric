@@ -25,6 +25,8 @@ final class HallRooms {
     private final Style s;
     /** The floor inside the walls: {@code ax} to {@code bx}, and {@code half} to each side of the middle. */
     private final int ax, bx, half, top;
+    /** How wide the stairs' shafts are; their walls stand one further in. */
+    private final int shaft;
     private final int[] lines;
     private final boolean floored, stairs, closets, attic;
     /** Level of the tie beams: under the deck of a flat roof, or at the wall head. */
@@ -33,8 +35,6 @@ final class HallRooms {
     private final int gallery;
     private final List<Integer> beams = new ArrayList<>();
     private final Set<Long> kept = new HashSet<>();
-    /** Where the stairs come out at the top. */
-    private final Set<Long> heads = new HashSet<>();
 
     HallRooms(Masses b, Masses.Mass a) {
         this.b = b;
@@ -45,6 +45,7 @@ final class HallRooms {
         bx = a.x1 - a.thick;
         half = (a.z1 - a.z0) / 2 - a.thick;
         top = a.top;
+        shaft = half >= 12 ? 6 : half >= 9 ? 5 : 4;
         lines = a.lines;
         floored = a.floors;
         stairs = corners(a);
@@ -54,7 +55,7 @@ final class HallRooms {
         int over = Math.min(lines[1] - lines[0] - 3, 9) + 1;
         gallery = stairs && !floored && top - over >= 5 ? over : 0;
         // Where the stairs and closets stand, their walls and decks do the work of a beam and its piers.
-        for (int u : a.posts(0)) if (a.x0 + u > (stairs ? ax + 5 : ax) && a.x0 + u < (closets ? bx - 4 : bx)) beams.add(a.x0 + u);
+        for (int u : a.posts(0)) if (a.x0 + u > (stairs ? ax + shaft + 2 : ax) && a.x0 + u < (closets ? bx - 4 : bx)) beams.add(a.x0 + u);
     }
 
     /** Whether there is room for stairs in the corners to either side of the door. */
@@ -65,7 +66,7 @@ final class HallRooms {
     /** Whether the roof leaves room to walk at the wall head. */
     private boolean room() {
         if (a.roof == PartRoof.FLAT) return true;
-        for (int x = ax; x <= ax + 2; x++) for (int z = half - 2; z <= half; z++) for (int y = top; y < top + 3; y++) {
+        for (int x = ax; x <= ax + shaft; x++) for (int z = half - shaft; z <= half; z++) for (int y = top; y < top + 3; y++) {
             // A broad turret comes in over the corner; the stair is cut through its shell.
             boolean turret = a.turrets != Turrets.NONE && Math.hypot(x - a.x0, z - a.z1) <= a.turret()[0] + 0.35;
             if (!m.air(x, y, z) && !turret || a.height(x, z) < top) return false;
@@ -75,7 +76,7 @@ final class HallRooms {
 
     void build(boolean furnish) {
         timbers();
-        if (gallery > 0) deck(ax, ax + 5, gallery, 1);
+        if (gallery > 0) deck(ax, ax + shaft + 2, gallery, 1);
         if (attic && a.roof != PartRoof.FLAT) wallWalk();
         walls();
         if (stairs) corners();
@@ -169,23 +170,29 @@ final class HallRooms {
 
     /** A walk round the wall head, railed towards the hall but for a gap at each tie beam, which is a way over for the bold. */
     private void wallWalk() {
-        deck(ax, ax + 5, top, 1);
+        int west = ax + shaft + 2;
+        deck(ax, west, top, 1);
         deck(bx - 5, bx, top, -1);
         for (int side = -1; side <= 1; side += 2) {
             for (int x = ax; x <= bx; x++) {
                 m.set(x, top - 1, side * half, s.timber);
                 m.set(x, top - 1, side * (half - 1), s.timberLog, "axis", "x");
-                boolean gap = beams.contains(x) && x > ax + 5 && x < bx - 5;
-                if (x < ax + 5 || x > bx - 5 || gap) m.clear(x, top, side * (half - 1));
+                boolean gap = beams.contains(x) && x > west && x < bx - 5;
+                if (x < west || x > bx - 5 || gap) m.clear(x, top, side * (half - 1));
                 else m.set(x, top, side * (half - 1), s.timberFence);
             }
-            m.clear(ax + 5, top, side * half);
+            m.clear(west, top, side * half);
             m.clear(bx - 5, top, side * half);
         }
     }
 
     /** Piers under the beams, and boarding up to the sills. */
     private void walls() {
+        List<String> stone = s.wall.blocks();
+        for (int x = ax - 1; x <= bx + 1; x++) for (int z = -half - 1; z <= half + 1; z++) {
+            if (x >= ax && x <= bx && Math.abs(z) <= half) continue;
+            for (int y = 0; y < top; y++) if (!m.air(x, y, z) && stone.contains(m.get(x, y, z).name)) b.set(b.calm, x, y, z);
+        }
         for (int i = 0; i < (floored ? lines.length - 1 : 1); i++) {
             int f = lines[i], sill = f + (i == 0 ? 3 : 2);
             for (int side = -1; side <= 1; side += 2) for (int x = ax; x <= bx; x++) board(x, f, sill, side * (half + 1));
@@ -197,7 +204,7 @@ final class HallRooms {
             if (stairs || !floored && half >= 5) for (int x : beams) for (int side = -1; side <= 1; side += 2) {
                 for (int y = f; y <= ceil; y++) {
                     if (y == f || y == ceil) b.trim(x, y, side * half);
-                    else if (i == 0) b.wall(x, y, side * half);
+                    else if (i == 0) b.set(b.calm, x, y, side * half);
                     else m.set(x, y, side * half, s.timberLog, "axis", "y");
                 }
             }
@@ -235,19 +242,18 @@ final class HallRooms {
         if (levels.size() < 2) return;
         int head = levels.get(levels.size() - 1);
         int[] floors = levels.stream().mapToInt(Integer::intValue).toArray();
+        int[] fit = NewelStair.fit(shaft);
         for (int side = -1; side <= 1; side += 2) {
+            int z0 = side > 0 ? half - shaft + 1 : -half;
+            new NewelStair(b, ax, z0, fit[0], fit[1], 1, -side).build(floors, true, b.calm, kept);
+            for (int x = ax; x < ax + shaft; x++) for (int z = z0; z < z0 + shaft; z++) foot(x, z);
+            // The rail at the head stands on the shaft's own walls and not on the wall head behind them, where one walks.
+            for (int k = -1; k <= shaft; k++) {
+                if (m.air(ax - 1, head - 1, side * (half + 1 - Math.max(0, k))) || head != top) continue;
+                m.clear(ax - 1, head, side * (half - k));
+                if (k < shaft) m.clear(ax + k, head, side * (half + 1));
+            }
             int cz = side * (half - 1);
-            shaft(ax + 1, cz, 1, -side, 0, head);
-            List<Newel.Exit> exits = new Newel(b, ax + 1, cz, 1, -side).climb(floors, 4, head, (at, floor) -> at == 2 || at == 3 ? 1 : at >= 4 && at <= 6 ? 2 : 0);
-            for (Newel.Exit e : exits) {
-                for (int k = -1; k <= 1; k++) for (int d = 0; d <= 2; d++) keep(e.x() + e.dx() * d + e.dz() * k, e.y(), e.z() + e.dz() * d + e.dx() * k);
-            }
-            Newel.Exit last = exits.get(exits.size() - 1);
-            heads.add(key(last.x(), 0, last.z()));
-            for (int k = -1; k <= 2; k++) {
-                rail(ax + 3, head, side * (half - 1 - k), last);
-                rail(ax + 1 + k, head, side * (half - 3), last);
-            }
             if (!closets) continue;
             shaft(bx - 1, cz, -1, -side, 0, top - 1);
             for (int i = 0; i < lines.length - 1; i++) closet(bx - 1, cz, lines[i], i, side);
@@ -255,15 +261,18 @@ final class HallRooms {
         }
     }
 
-    private void rail(int x, int y, int z, Newel.Exit gap) {
-        if (x != gap.x() || z != gap.z()) m.setIfAir(x, y, z, s.timberFence);
+    /** Fills in under the lowest steps, so there is no pocket there to cut a doorway into from outside. */
+    private void foot(int x, int z) {
+        int y = 0;
+        while (y < 4 && m.air(x, y, z)) y++;
+        if (y < 4) for (int k = 0; k < y; k++) b.set(b.calm, x, k, z);
     }
 
     /** The two walls of a shaft three across that stand clear of the corner. */
     private void shaft(int cx, int cz, int sx, int sz, int from, int to) {
         for (int y = from; y < to; y++) for (int k = -1; k <= 2; k++) {
-            b.wall(cx + 2 * sx, y, cz + sz * k);
-            b.wall(cx + sx * k, y, cz + 2 * sz);
+            b.set(b.calm, cx + 2 * sx, y, cz + sz * k);
+            b.set(b.calm, cx + sx * k, y, cz + 2 * sz);
             if (k == 2) b.trim(cx + 2 * sx, y, cz + 2 * sz);
         }
     }
@@ -326,10 +335,10 @@ final class HallRooms {
 
     /** The screens: a timber front between the stairs, open in the middle and, in a broad hall, at the sides. */
     private void screens() {
-        int wide = half - 4, high = floored ? Math.min(7, lines[1] - 2) : gallery > 0 ? gallery - 1 : 5, x = ax + 3;
+        int wide = half - shaft - 1, high = floored ? Math.min(7, lines[1] - 2) : gallery > 0 ? gallery - 1 : 5, x = ax + shaft;
         for (int z = -wide; z <= wide; z++) for (int y = 0; y < high; y++) {
             int c = Math.abs(z);
-            boolean way = c <= 2 && y < 5 || wide >= 9 && c >= wide - 2 && c < wide && y < 4;
+            boolean way = c <= Math.min(2, wide) && y < 5 || wide >= 9 && c >= wide - 2 && c < wide && y < 4;
             if (way) {
                 if (c == 2 && y == 4) m.stairs(x, y, z, s.timberStairs, Mason.dir(0, z), true);
                 else m.clear(x, y, z);
@@ -350,26 +359,24 @@ final class HallRooms {
             m.stairs(x + 1, gallery - 3, z, s.timberStairs, "west", true);
             m.stairs(x + 2, gallery - 2, z, s.timberStairs, "west", true);
         }
-        for (int z = -half + 2; z <= half - 2; z += 2 * half - 4) m.set(ax + 5, gallery + 1, z, "minecraft:lantern", "hanging", "false");
+        for (int z = -half + 2; z <= half - 2; z += 2 * half - 4) m.set(ax + shaft + 2, gallery + 1, z, "minecraft:lantern", "hanging", "false");
     }
 
-    /** On a flat roof each stair comes up inside a little house. */
+    /** On a flat roof each stair comes up inside a little house, with a door to either side of the landing. */
     private void capHouses() {
-        for (int side = -1; side <= 1; side += 2) {
-            int cz = side * (half - 1);
-            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-                boolean shell = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-                for (int y = top; y < top + 3 && shell; y++) {
-                    boolean door = heads.contains(key(ax + 1 + dx, 0, cz + dz));
-                    if (!door || y == top + 2) b.wall(ax + 1 + dx, y, cz + dz);
-                    else m.clear(ax + 1 + dx, y, cz + dz);
-                }
-                int k = Math.max(Math.abs(dx), Math.abs(dz)), x = ax + 1 + dx, z = cz + dz;
-                if (k == 2) b.stairs(s.roof, x, top + 3, z, Math.abs(dx) == 2 ? Mason.dir(-dx, 0) : Mason.dir(0, -dz), false);
-                else m.set(x, top + 3, z, s.roof.block(b.seed, x, top + 3, z, 0));
-                if (k == 1) b.stairs(s.roof, x, top + 4, z, dx != 0 ? Mason.dir(-dx, 0) : Mason.dir(0, -dz), false);
+        int broad = NewelStair.fit(shaft)[0];
+        for (int side = -1; side <= 1; side += 2) for (int i = -1; i <= shaft; i++) for (int k = -1; k <= shaft; k++) {
+            int x = ax + i, z = side * (half - k), edge = Math.min(Math.min(i, shaft - 1 - i), Math.min(k, shaft - 1 - k));
+            if (edge < 0) for (int y = top; y < top + 3; y++) {
+                boolean door = i == shaft && k >= shaft - broad && k < shaft || k == shaft && i >= shaft - broad && i < shaft;
+                if (!door || y == top + 2) b.wall(x, y, z);
+                else m.clear(x, y, z);
             }
-            b.finial(ax + 1, top + 4, cz);
+            int y = top + 4 + edge;
+            m.set(x, y, z, s.roof.block(b.seed, x, y, z, 0));
+            if (edge >= 0) m.set(x, y - 1, z, s.roof.block(b.seed, x, y - 1, z, 0));
+            boolean alongX = Math.min(i, shaft - 1 - i) <= Math.min(k, shaft - 1 - k);
+            if (edge < (shaft - 1) / 2) b.stairs(s.roof, x, y, z, alongX ? Mason.dir(i < shaft / 2 ? 1 : -1, 0) : Mason.dir(0, k < shaft / 2 ? -side : side), false);
         }
     }
 
@@ -385,7 +392,7 @@ final class HallRooms {
             boolean great = beam - at >= 3 && half >= 5;
             for (int x : xs) for (int r = 0; r < rows; r++) {
                 int c = 2 * r - rows + 1, z = Integer.signum(c) * (Math.abs(c) * (half + 1) / rows);
-                if (!m.is(x, beam, z, s.timberLog) || !m.air(x, at, z) || x < ax + 7 && rows == 1 && gallery > 0) continue;
+                if (!m.is(x, beam, z, s.timberLog) || !m.air(x, at, z) || x < ax + shaft + 4 && rows == 1 && gallery > 0) continue;
                 for (int y = at + 1; y < beam; y++) m.setIfAir(x, y, z, "minecraft:iron_chain", "axis", "y");
                 if (!great) {
                     m.set(x, at, z, "minecraft:lantern", "hanging", "true");
@@ -414,29 +421,25 @@ final class HallRooms {
             int x = beams.get(k) + 1;
             if (m.is(x, top, side * (half - 1), s.timberFence)) m.setIfAir(x, top + 1, side * (half - 1), "minecraft:lantern", "hanging", "false");
         }
-        for (int x : new int[]{ax + 5, bx - 5}) for (int z = -half + 2; z <= half - 2; z += 2 * half - 4) {
+        for (int x : new int[]{ax + shaft + 2, bx - 5}) for (int z = -half + 2; z <= half - 2; z += 2 * half - 4) {
             if (m.is(x, top, z, s.timberFence)) m.setIfAir(x, top + 1, z, "minecraft:lantern", "hanging", "false");
         }
     }
 
     // ---- Furniture -------------------------------------------------------------------------------
 
-    private static long key(int x, int y, int z) {
-        return (long) (x + 4096) << 40 | (long) (y + 512) << 20 | z + 4096;
-    }
-
     private void keep(int x, int y, int z) {
-        kept.add(key(x, y, z));
+        kept.add(Masses.key(x, y, z));
     }
 
     /** Whether something can stand here: on a floor, out of everybody's way. */
     private boolean free(int x, int y, int z) {
-        if (x < ax || x > bx || Math.abs(z) > half || !m.air(x, y, z) || kept.contains(key(x, y, z))) return false;
+        if (x < ax || x > bx || Math.abs(z) > half || !m.air(x, y, z) || kept.contains(Masses.key(x, y, z))) return false;
         var under = m.get(x, y - 1, z);
         if (under == null || under.name.endsWith("_stairs") || under.name.endsWith("_slab")) return false;
         for (int[] d : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int k = -1; k <= 2; k++) {
             var near = m.get(x + d[0], y + k, z + d[1]);
-            if (!stairs && near != null && near.name.equals(s.timberStairs) && !kept.contains(key(x + d[0], -99, z + d[1]))) return false;
+            if (!stairs && near != null && near.name.equals(s.timberStairs) && !kept.contains(Masses.key(x + d[0], -99, z + d[1]))) return false;
         }
         return true;
     }
@@ -455,7 +458,7 @@ final class HallRooms {
     private void seat(int x, int y, int z, String facing) {
         if (!put(x, y, z, s.timberStairs, "facing", facing, "half", "bottom")) return;
         // Remembered, so that it is not taken for part of a flight.
-        kept.add(key(x, -99, z));
+        kept.add(Masses.key(x, -99, z));
     }
 
     private void table(int x, int y, int z) {
@@ -475,7 +478,7 @@ final class HallRooms {
         if (bx - ax < 9) return;
         dining();
         if (gallery > 0) {
-            for (int z = 1; z <= half - 5; z++) for (int side = -1; side <= 1; side += 2) seat(ax + 2, gallery, side * z, "west");
+            for (int z = 1; z <= half - shaft - 2; z++) for (int side = -1; side <= 1; side += 2) seat(ax + 2, gallery, side * z, "west");
         }
         if (floored) for (int i = 1; i < lines.length - 1; i++) {
             if (i == lines.length - 2 && i >= 2 && half >= 5) longGallery(lines[i]);
@@ -518,7 +521,7 @@ final class HallRooms {
             hearth(hearth);
         }
         for (int x = ax; x < front; x++) if (hearth < 0 || Math.abs(x - hearth) > 4) m.setIfAir(x, 0, 0, s.carpet);
-        int from = stairs ? ax + 7 : ax + 3, to = front - 3, mid = (from + to) / 2;
+        int from = stairs ? ax + shaft + 4 : ax + 3, to = front - 3, mid = (from + to) / 2;
         if (half < 5) return;
         for (int side = -1; side <= 1; side += 2) for (int row = half - 2; row >= 4; row -= 5) for (int x = from; x <= to; x++) {
             // A gap half way, for serving and for side doors.
@@ -579,11 +582,11 @@ final class HallRooms {
         List<Integer> cuts = new ArrayList<>();
         if (stairs) for (int k = 1; k < n; k++) {
             int want = ax + (bx - ax) * k / n, best = -1;
-            for (int x : beams) if (x > ax + 7 && x < bx - 7 && (best < 0 || Math.abs(x - want) < Math.abs(best - want))) best = x;
+            for (int x : beams) if (x > ax + shaft + 4 && x < bx - 7 && (best < 0 || Math.abs(x - want) < Math.abs(best - want))) best = x;
             if (best >= 0 && (cuts.isEmpty() || best - cuts.get(cuts.size() - 1) >= 7)) cuts.add(best);
         }
         for (int k = 0; k < cuts.size(); k++) partition(cuts.get(k), f, ceil, (k + storey) % 2 == 0);
-        int from = stairs ? ax + 5 : ax + 1;
+        int from = stairs ? ax + shaft + 2 : ax + 1;
         for (int k = 0; k <= cuts.size(); k++) {
             int x0 = k == 0 ? from : cuts.get(k - 1) + 1, x1 = k == cuts.size() ? closets ? bx - 5 : bx - 3 : cuts.get(k) - 1;
             Room[] kinds = Room.values();
@@ -710,7 +713,7 @@ final class HallRooms {
     private void longGallery(int f) {
         int row = Math.max(3, half / 2 + 1), k = 0;
         for (int x : beams) {
-            if (x < ax + 7 || x > bx - 6) continue;
+            if (x < ax + shaft + 3 || x > bx - 6) continue;
             for (int side = -1; side <= 1; side += 2) {
                 for (int y = f; y < tie; y++) {
                     if (y == f) b.trim(x, y, side * row);
@@ -732,6 +735,6 @@ final class HallRooms {
             }
             k++;
         }
-        for (int x = stairs ? ax + 7 : ax + 3; x <= bx - 5; x++) m.setIfAir(x, f, 0, s.carpet);
+        for (int x = stairs ? ax + shaft + 3 : ax + 3; x <= bx - 5; x++) m.setIfAir(x, f, 0, s.carpet);
     }
 }
