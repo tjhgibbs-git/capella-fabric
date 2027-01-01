@@ -62,7 +62,7 @@ class TownRuinTest {
     @Test
     void milderStatesKeepAWayUpstairs() {
         List<String> wrong = new ArrayList<>();
-        for (String id : new String[]{"townhouse", "farmhouse"}) for (long seed = 1; seed <= 4; seed++) {
+        for (String id : new String[]{"townhouse", "farmhouse", "manorhouse", "coachinginn", "fishercottage"}) for (long seed = 1; seed <= 4; seed++) {
             for (Ruination r : new Ruination[]{Ruination.INTACT, Ruination.WEATHERED, Ruination.BREACHED}) {
                 RuinSurvey s = new RuinSurvey(RuinSurvey.preset(id, seed, r), 0);
                 Set<Long> up = s.floors(3, s.v.height), walked = s.walk();
@@ -91,7 +91,7 @@ class TownRuinTest {
     /** Dry holds stay dry because nothing under the water is ever touched. */
     @Test
     void nothingBelowTheWaterChanges() {
-        for (String id : new String[]{"fishingboat", "cog", "caravel", "quay", "jetty", "warehouse"}) {
+        for (String id : new String[]{"fishingboat", "cog", "caravel", "quay", "jetty", "warehouse", "boathouse"}) {
             RuinSurvey whole = new RuinSurvey(RuinSurvey.preset(id, 3, Ruination.INTACT), 0);
             for (Ruination r : FALLEN) {
                 RuinSurvey s = new RuinSurvey(RuinSurvey.preset(id, 3, r), 0);

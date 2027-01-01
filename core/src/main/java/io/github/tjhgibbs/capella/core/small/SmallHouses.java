@@ -91,12 +91,11 @@ final class SmallHouses extends Houses {
     }
 
     /**
-     * The keeper's house beside a lighthouse: one whitewashed storey running south from the tower's mass at {@code z0} to
+     * The keeper's house beside a lighthouse: one storey running south from the tower's mass at {@code z0} to
      * its own hearth at {@code z1}, {@code cx} on its ridge. The tower is built through its north end afterwards.
      */
-    static Mason keepersHouse(BuildingParams params, int cx, int z0, int z1) {
+    static Mason keepersHouse(BuildingParams params, int cx, int z0, int z1, String wall, String slate) {
         SmallHouses h = new SmallHouses(params);
-        String wall = "white_concrete", slate = "deepslate_tile";
         int a = cx - 4, b = cx + 4, plate = 4;
         h.trapdoor = "dark_oak_trapdoor";
         h.shutters = true;

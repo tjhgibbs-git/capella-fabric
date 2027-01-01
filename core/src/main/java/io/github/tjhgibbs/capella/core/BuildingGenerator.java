@@ -82,7 +82,7 @@ public final class BuildingGenerator {
             return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
                     new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
         }
-        if (params.get(Params.TYPE) == Params.BuildingType.LIGHTHOUSE) return generateLighthouse(params, turns);
+        if (params.get(Params.TYPE).lighthouse()) return generateLighthouse(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.COURTYARD) return generateCourtyard(params, turns);
         if (params.get(Params.TYPE).fortification()) return generateFortification(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.GREAT_TOWER) return generateGreatTower(params, turns);

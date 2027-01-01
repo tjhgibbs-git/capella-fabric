@@ -271,6 +271,8 @@ public final class Params {
             case BOATHOUSE -> new int[][]{{15, 31}, {11, 17}, {9, 9}}[i];
             case TOWNHOUSE, COTTAGE, FARMHOUSE, CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
             case LIGHTHOUSE -> new int[][]{{11, 25}, {11, 25}, {18, 80}}[i];
+            case TIMBER_LIGHTHOUSE -> new int[][]{{11, 21}, {11, 21}, {18, 48}}[i];
+            case PHAROS -> new int[][]{{11, 33}, {11, 33}, {24, 96}}[i];
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[][]{{17, 129}, {5, 17}, {5, 32}}[i];
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}}[i];
@@ -320,6 +322,8 @@ public final class Params {
             case MANOR_HOUSE -> new int[]{17, 33, 10};
             case COACHING_INN -> new int[]{23, 27, 10};
             case LIGHTHOUSE -> new int[]{17, 17, 42};
+            case TIMBER_LIGHTHOUSE -> new int[]{15, 15, 28};
+            case PHAROS -> new int[]{21, 21, 60};
             case CHAPEL -> new int[]{25, 11, 9};
             case PARISH -> new int[]{46, 15, 12};
             case TOWN_CHURCH -> new int[]{66, 29, 16};
@@ -354,7 +358,7 @@ public final class Params {
         if (p == RUINATION) return true;
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.harbour()) return harbour(p, type);
-        if (type == BuildingType.LIGHTHOUSE) return p == TYPE || p == WIDTH || p == HEIGHT || p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE || p == FURNISHINGS || p == LIGHTING;
+        if (type.lighthouse()) return p == TYPE || p == WIDTH || p == HEIGHT || p == LIGHTHOUSE_PAINT && type == BuildingType.LIGHTHOUSE || p == KEEPERS_HOUSE && type != BuildingType.PHAROS || p == FURNISHINGS || p == LIGHTING;
         if (p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE) return false;
         if (p == SHIP_TIMBER && type == BuildingType.STAVE_CHURCH) return true;
         if (harbourOnly(p)) return false;
@@ -486,6 +490,8 @@ public final class Params {
             case BOATHOUSE -> List.of(TYPE, LENGTH, WIDTH, QUAY_HEIGHT, HOUSE_ROOF, LIGHTING, FURNISHINGS);
             case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> List.of(TYPE, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
+            case TIMBER_LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
+            case PHAROS -> List.of(TYPE, WIDTH, HEIGHT, LIGHTING, FURNISHINGS);
             case LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, LIGHTHOUSE_PAINT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
@@ -577,6 +583,8 @@ public final class Params {
         SENTRY_TOWER(Group.TOWERS), TIMBER_WATCHTOWER(Group.TOWERS),
         /** A tapering sea light to climb, with its keeper's house (see small.Lighthouse). */
         LIGHTHOUSE(Group.TOWERS),
+        /** The same to climb: eight-sided and boarded, or a pharos of three stages with an open fire. */
+        TIMBER_LIGHTHOUSE(Group.TOWERS), PHAROS(Group.TOWERS),
         BARRACKS(Group.GARRISON), STABLES(Group.GARRISON),
         SUSPENSION_BRIDGE(Group.BRIDGES), GOTHIC_BRIDGE(Group.BRIDGES),
         STONE_VIADUCT(Group.BRIDGES), TIMBER_TRESTLE(Group.BRIDGES),
@@ -592,6 +600,10 @@ public final class Params {
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES),
         /** Two more small houses and two great ones (see small.SmallHouses, small.GreatHouses). */
         CABIN(Group.HOUSES), FISHER_COTTAGE(Group.HOUSES), MANOR_HOUSE(Group.HOUSES), COACHING_INN(Group.HOUSES);
+
+        public boolean lighthouse() {
+            return this == LIGHTHOUSE || this == TIMBER_LIGHTHOUSE || this == PHAROS;
+        }
 
         /** Set out from the water's surface, not from a floor: see small.Harbour. */
         public boolean harbour() {

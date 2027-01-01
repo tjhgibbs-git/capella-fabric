@@ -96,8 +96,10 @@ Press **H** to open the generator.
   in brick and timber framing, a hall between two wings) and `coachinginn` (an arch through to a galleried
   yard, with taproom, lodgings and stables). House roof and Furnishings apply to all of them.
 - **Lighthouse** (`lighthouse`, with the towers). A round tower that narrows from a broad foot, 18 to 80 blocks to its
-  gallery and 11 to 25 across, with a room on every floor, and a stair, then a ladder, all the way up to the lamp. **Paint** is red
+  gallery and 11 to 25 across, with a room on every floor, and a stair, then a ladder, all the way up to the lamp. **Daymark** is red
   or black bands, a red spiral, white, or bare stone. **Keeper's house** adds or leaves out the cottage at its foot.
+  `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
+  ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
   has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
   porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
