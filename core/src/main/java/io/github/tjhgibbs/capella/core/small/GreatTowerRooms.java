@@ -370,7 +370,7 @@ final class GreatTowerRooms {
                     case RINGING -> {
                         step(x, y, z, s.out());
                         // Boards with the great peals painted on them.
-                        if (s.tall && k % 3 != 2) put(x, y + 2, z, "minecraft:dark_oak_trapdoor", "facing", s.in(), "half", "bottom", "open", "true");
+                        if (s.tall && k % 3 != 2) put(x, y + 2, z, st.timberTrapdoor, "facing", s.in(), "half", "bottom", "open", "true");
                     }
                     case CLOCK -> {
                         if (k % 4 == 0) {
@@ -431,7 +431,7 @@ final class GreatTowerRooms {
                         else {
                             set(x, y, z, st.timberSlab, "type", "bottom");
                             if (s.tall) put(x, y + 1, z, st.timberTrapdoor, "facing", s.in(), "half", "bottom", "open", "true");
-                            if (s.tall && k % 2 == 0) put(x, y + 2, z, "minecraft:dark_oak_trapdoor", "facing", s.in(), "half", "bottom", "open", "true");
+                            if (s.tall && k % 2 == 0) put(x, y + 2, z, st.timberTrapdoor, "facing", s.in(), "half", "bottom", "open", "true");
                         }
                     }
                     case KITCHEN -> {
