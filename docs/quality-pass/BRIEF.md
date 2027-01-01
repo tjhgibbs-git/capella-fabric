@@ -65,5 +65,12 @@ Every section has its own agent, and they work one after another (the first six 
   by name, traps, what looked good or bad in game, limits of the rig. Detail belongs on your own page.
 
 ## Extra for fountains and wells
-The owner asked for **two more presets** in this section, chosen to fill gaps in the present range: a different form, size or use, not a recoloured
-version of one that exists. Each gets its name and description strings, a place in the preset list and the tests, and the same quality and pictures as the rest.
+The owner asked for **three more presets** in this section. Each gets its name and description strings, a place in the preset list and the tests, and the same
+quality and pictures as the rest. None may be a recoloured version of one that exists.
+1. **Palace fountain** (asked for by the owner): a very grand one with many spouts, such as stands before a palace of King Ludwig II of Bavaria. Models: the
+   Latona fountain and the Fama and Fortuna basins at Herrenchiemsee, and the gilded Flora group with its tall jet at Linderhof. A broad, shaped basin with a
+   moulded rim; a stepped centrepiece in pale stone with gilded figures; rings of jets, arcs of water playing inwards, and one tall jet in the middle;
+   smaller basins or corner groups; lit at night. Clearly the largest in the range, symmetrical on both axes, and good from a distance and from the rim.
+   Water must stay where it is put: no flooding of the square, checked in game after the water has run for a while.
+2. **Wall fountain** (suggestion): a small carved one against a wall, its spout pouring into a trough; for streets, courts and the sides of buildings.
+3. **Wash house** (suggestion): a long roofed pool where a village does its washing, open at the sides, with sloping stone edges and benches.
