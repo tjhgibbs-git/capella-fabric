@@ -237,7 +237,8 @@ class DoorsTest {
     void aDoorKeepsItsPlaceWhenTheBuildingGrows() {
         Piece p = piece("greathall", 0);
         Composer.Shape s = Composer.shape(p);
-        Doors.Fit side = places(p, s, Door.Kind.ARCH, 5).stream().filter(f -> f.dz() > 0).findFirst().orElseThrow();
+        // Into the hall itself, not through a window on to the stair behind it.
+        Doors.Fit side = places(p, s, Door.Kind.ARCH, 5).stream().filter(f -> f.dz() > 0 && f.y() == 0).findFirst().orElseThrow();
         Door d = cut(p, side.spot(), Door.Kind.ARCH);
         wallUp(p, s.doors().get(0));
         BuildingParams b = p.building();
@@ -297,6 +298,8 @@ class DoorsTest {
         Project p = new Project();
         Piece a = p.add(piece("greathall", 2));
         Piece b = piece("greathall", 0);
+        // Broad enough for a second door beside the first: in a narrower hall the stairs take the corners.
+        b.params = b.building().set(Params.WIDTH, 27).encode();
         b.x = 60;
         p.add(b);
         // Front to front.
@@ -321,7 +324,7 @@ class DoorsTest {
         Door d = wallUp(moved, front);
         Piece shut = moved.copy();
         shut.door(d.id).at = null;
-        Doors.Fit to = Doors.on(Composer.shape(shut), shut).fit(front.x(), 1, front.z() + 6, front.dx(), front.dz(), Door.Kind.SINGLE);
+        Doors.Fit to = Doors.on(Composer.shape(shut), shut).fit(front.x(), 1, front.z() + 5, front.dx(), front.dz(), Door.Kind.SINGLE);
         assertNotNull(to.spot(), to.problem());
         d.at = to.spot();
         p.replace(moved);

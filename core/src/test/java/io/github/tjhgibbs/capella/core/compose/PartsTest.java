@@ -57,7 +57,10 @@ class PartsTest {
                         .set(Params.PART_STAGES, stages).set(Params.PART_TIERS, 1).set(Params.PART_FLOORS, true).set(Params.TURRETS, Turrets.FULL);
                 String tag = t + " " + size[0] + "x" + size[1] + "x" + size[2] + " " + roof + " " + stages;
                 Set<Long> seen = Walker.walk(world(BuildingGenerator.generate(p).volume()), 0, 0, 0, 500_000);
-                assertEquals(stages, floors(seen, size[0] * size[1] / 4).size(), tag + " floors reached");
+                Set<Integer> reached = floors(seen, size[0] * size[1] / 4);
+                // A hall's stairs go on to the wall head, or out on to a flat roof. Level 1 is its dais and the tops of its tables.
+                if (t == BuildingType.GREAT_HALL) reached.removeIf(y -> y == 1 || y >= Math.min(size[2], 80));
+                assertEquals(stages, reached.size(), tag + " floors reached: " + reached);
             }
         }
     }

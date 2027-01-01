@@ -54,6 +54,8 @@ final class Newel {
             while (twice < floors[i] * 2) {
                 at = (at + 1) % 8;
                 tread(at, ++twice);
+                // Solid under the first turn, so there is no pocket to cut a doorway into from outside.
+                if (twice <= floors[0] * 2 + 7) for (int y = floors[0]; y < Math.floorDiv(twice - 1, 2); y++) b.wall(cx + sx * RING[at][0], y, cz + sz * RING[at][1]);
             }
             for (int guard = 0; ways.of(at, floors[i]) == 0 && guard < 8; guard++) {
                 at = (at + 1) % 8;

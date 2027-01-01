@@ -2,6 +2,7 @@ package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.params.Params.PartRoof;
+import io.github.tjhgibbs.capella.core.params.Params.Turrets;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -26,10 +27,14 @@ final class HallRooms {
     private final int ax, bx, half, top;
     private final int[] lines;
     private final boolean floored, stairs, closets, attic;
+    /** Level of the tie beams: under the deck of a flat roof, or at the wall head. */
+    private final int tie;
     /** Level of the gallery over the screens, or 0. */
     private final int gallery;
     private final List<Integer> beams = new ArrayList<>();
     private final Set<Long> kept = new HashSet<>();
+    /** Where the stairs come out at the top. */
+    private final Set<Long> heads = new HashSet<>();
 
     HallRooms(Masses b, Masses.Mass a) {
         this.b = b;
@@ -45,9 +50,11 @@ final class HallRooms {
         stairs = corners(a);
         closets = stairs && floored && bx - ax >= 34;
         attic = stairs && room();
+        tie = a.roof == PartRoof.FLAT ? top - 2 : top - 1;
         int over = Math.min(lines[1] - lines[0] - 3, 9) + 1;
         gallery = stairs && !floored && top - over >= 5 ? over : 0;
-        for (int u : a.posts(0)) if (a.x0 + u > ax && a.x0 + u < bx) beams.add(a.x0 + u);
+        // Where the stairs and closets stand, their walls and decks do the work of a beam and its piers.
+        for (int u : a.posts(0)) if (a.x0 + u > (stairs ? ax + 5 : ax) && a.x0 + u < (closets ? bx - 4 : bx)) beams.add(a.x0 + u);
     }
 
     /** Whether there is room for stairs in the corners to either side of the door. */
@@ -59,7 +66,9 @@ final class HallRooms {
     private boolean room() {
         if (a.roof == PartRoof.FLAT) return true;
         for (int x = ax; x <= ax + 2; x++) for (int z = half - 2; z <= half; z++) for (int y = top; y < top + 3; y++) {
-            if (!m.air(x, y, z) || a.height(x, z) < top) return false;
+            // A broad turret comes in over the corner; the stair is cut through its shell.
+            boolean turret = a.turrets != Turrets.NONE && Math.hypot(x - a.x0, z - a.z1) <= a.turret()[0] + 0.35;
+            if (!m.air(x, y, z) && !turret || a.height(x, z) < top) return false;
         }
         return true;
     }
@@ -73,8 +82,40 @@ final class HallRooms {
         if (floored && stairs) chimney();
         if (stairs) screens();
         if (attic && a.roof == PartRoof.FLAT) capHouses();
+        if (a.roof != PartRoof.FLAT) eaves();
+        lookouts();
         if (furnish) furnish();
         lamps();
+    }
+
+    /** The turrets at the corners: solid to the wall head, and from there a little round room under the cone. */
+    private void lookouts() {
+        int r = a.turret()[0];
+        if (a.turrets == Turrets.NONE || r < 3) return;
+        double inside = r + 0.35 - 1.3;
+        for (int[] c : new int[][]{{a.x0, a.z0, 1, 1}, {a.x1, a.z0, -1, 1}, {a.x1, a.z1, -1, -1}, {a.x0, a.z1, 1, -1}}) {
+            int head = top + 2 * r + 1, tip = head;
+            while (m.air(c[0], tip, c[1])) tip++;
+            for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+                if (Math.hypot(i, j) > inside) continue;
+                int x = c[0] + c[2] * i, z = c[1] + c[3] * j;
+                for (int y = a.y0; y < top - 1; y++) m.setIfAir(x, y, z, s.wall.block(b.seed, x, y, z, 0.02));
+                if (!attic) for (int y = top - 1; y < tip; y++) m.setIfAir(x, y, z, s.wall.block(b.seed, x, y, z, 0.02));
+                else {
+                    m.set(x, top - 1, z, s.timber);
+                    m.clear(x, head - 1, z);
+                }
+            }
+            if (!attic) continue;
+            for (int i = 1; i <= r; i++) for (int j = Math.max(1, i - 1); j <= Math.min(r, i + 1); j++) {
+                if (Math.hypot(i, j) <= inside || Math.hypot(i, j) > r + 0.35) continue;
+                for (int y = top; y < top + 2; y++) m.clear(c[0] + c[2] * i, y, c[1] + c[3] * j);
+            }
+            for (int y = head; y < tip; y++) m.set(c[0], y, c[1], "minecraft:iron_chain", "axis", "y");
+            m.set(c[0], head - 1, c[1], "minecraft:lantern", "hanging", "true");
+            m.set(c[0] - c[2], top, c[1] - c[3], "minecraft:chest", "facing", Mason.dir(c[2], 0));
+            m.set(c[0] - c[2] * 2, top, c[1], "minecraft:barrel", "facing", "up");
+        }
     }
 
     // ---- Structure -------------------------------------------------------------------------------
@@ -83,15 +124,16 @@ final class HallRooms {
     private void timbers() {
         for (int x : beams) {
             if (floored) for (int i = 1; i < lines.length - 1; i++) for (int z = -half; z <= half; z++) {
+                if (!stairs && flight(x, lines[i] - 2, z)) continue;
                 m.setIfAir(x, lines[i] - 2, z, s.timberLog, "axis", "z");
                 if (half - Math.abs(z) == 0) m.setIfAir(x, lines[i] - 3, z, s.timberLog, "axis", "y");
                 else if (half - Math.abs(z) == 1) m.stairs(x, lines[i] - 3, z, s.timberStairs, Mason.dir(0, Integer.signum(z)), true);
             }
             for (int z = -half; z <= half; z++) {
                 int in = half - Math.abs(z);
-                m.setIfAir(x, top - 1, z, s.timberLog, "axis", "z");
-                if (in < 3) for (int k = 1; k <= 3 - in; k++) m.setIfAir(x, top - 1 - k, z, s.timberLog, "axis", in == 0 ? "y" : "z");
-                if (in == 3) m.stairs(x, top - 2, z, s.timberStairs, Mason.dir(0, Integer.signum(z)), true);
+                m.setIfAir(x, tie, z, s.timberLog, "axis", "z");
+                if (in < 3) for (int k = 1; k <= 3 - in; k++) m.setIfAir(x, tie - k, z, s.timberLog, "axis", in == 0 ? "y" : "z");
+                if (in == 3) m.stairs(x, tie - 1, z, s.timberStairs, Mason.dir(0, Integer.signum(z)), true);
             }
             if (a.roof == PartRoof.FLAT || half < 4) continue;
             int peak = a.height(x, 0), collar = top + Math.max(4, (peak - top) * 11 / 20);
@@ -102,10 +144,16 @@ final class HallRooms {
                 for (int k = 1; k <= 2; k++) if (y - k >= top + 1 + k) m.set(x, y - k, z, s.timberLog, "axis", z == 0 ? "y" : "z");
             }
             if (collar < peak - 2) {
-                for (int z = -half; z <= half; z++) m.setIfAir(x, collar, z, a.height(x, z) > collar ? s.timberLog : "minecraft:air", "axis", "z");
+                for (int z = -half; z <= half; z++) if (a.height(x, z) > collar) m.setIfAir(x, collar, z, s.timberLog, "axis", "z");
                 for (int y = collar + 1; y < peak; y++) m.setIfAir(x, y, 0, s.timberLog, "axis", "y");
             }
         }
+    }
+
+    /** Whether a flight of the stair round the walls runs close under this place. */
+    private boolean flight(int x, int y, int z) {
+        for (int k = 1; k <= 4; k++) if (m.is(x, y - k, z, s.timberStairs)) return true;
+        return m.is(x, y, z, s.timberStairs);
     }
 
     /** A timber deck right across the hall, railed on the side {@code way} faces (1 east, -1 west). */
@@ -146,13 +194,24 @@ final class HallRooms {
                 board(bx + 1, f, sill, z);
             }
             int ceil = floored && i < lines.length - 2 ? lines[i + 1] - 4 : top - 5;
-            if (half >= 5) for (int x : beams) for (int side = -1; side <= 1; side += 2) {
+            if (stairs || !floored && half >= 5) for (int x : beams) for (int side = -1; side <= 1; side += 2) {
                 for (int y = f; y <= ceil; y++) {
                     if (y == f || y == ceil) b.trim(x, y, side * half);
                     else if (i == 0) b.wall(x, y, side * half);
                     else m.set(x, y, side * half, s.timberLog, "axis", "y");
                 }
             }
+        }
+    }
+
+    /** Broaches where a spire leaves the corners of its square open; and where nobody walks there, boards from the wall head to the rafters. */
+    private void eaves() {
+        for (int x = a.x0; x <= a.x1; x++) for (int z = a.z0; z <= a.z1; z++) {
+            int edge = Math.min(Math.min(x - a.x0, a.x1 - x), Math.min(z - a.z0, a.z1 - z));
+            if (a.height(x, z) < top) for (int y = top; y <= top + edge / 2; y++) {
+                if (m.air(x, y, z)) m.set(x, y, z, s.roof.block(b.seed, x, y, z, 0));
+            }
+            else if (!attic && edge == a.thick - 1) for (int y = top; y < top + 12 && m.air(x, y, z); y++) m.set(x, y, z, s.lining);
         }
     }
 
@@ -184,13 +243,15 @@ final class HallRooms {
                 for (int k = -1; k <= 1; k++) for (int d = 0; d <= 2; d++) keep(e.x() + e.dx() * d + e.dz() * k, e.y(), e.z() + e.dz() * d + e.dx() * k);
             }
             Newel.Exit last = exits.get(exits.size() - 1);
+            heads.add(key(last.x(), 0, last.z()));
             for (int k = -1; k <= 2; k++) {
                 rail(ax + 3, head, side * (half - 1 - k), last);
                 rail(ax + 1 + k, head, side * (half - 3), last);
             }
             if (!closets) continue;
-            shaft(bx - 1, cz, -1, -side, 0, floored ? lines[lines.length - 2] + 5 : head);
+            shaft(bx - 1, cz, -1, -side, 0, top - 1);
             for (int i = 0; i < lines.length - 1; i++) closet(bx - 1, cz, lines[i], i, side);
+            if (!attic) for (int x = bx - 3; x <= bx; x++) for (int k = half - 3; k <= half; k++) for (int y = top - 1; y < top + 24 && m.air(x, y, side * k); y++) b.wall(x, y, side * k);
         }
     }
 
@@ -213,7 +274,12 @@ final class HallRooms {
         for (int y = f; y < f + 2; y++) m.clear(cx, y, z);
         b.stairs(s.trim, cx, f + 2, z, Mason.dir(0, side), true);
         for (int d = 0; d <= 2; d++) keep(cx, f, z - side * d);
-        for (int x = cx - 1; x <= cx + 1; x++) for (int dz = -1; dz <= 1; dz++) m.set(x, f + 4, cz + dz, s.timber);
+        // Solid over its ceiling up to the next floor, or to the walk at the wall head.
+        int lid = storey < lines.length - 2 ? lines[storey + 1] - 1 : top - 1;
+        for (int x = cx - 1; x <= cx + 1; x++) for (int dz = -1; dz <= 1; dz++) for (int y = f + 4; y < lid; y++) {
+            if (y == f + 4) m.set(x, y, cz + dz, s.timber);
+            else b.wall(x, y, cz + dz);
+        }
         m.set(cx, f + 3, cz, "minecraft:lantern", "hanging", "true");
         int far = cz + side;
         m.set(cx - 1, f, far, "minecraft:barrel", "facing", "up");
@@ -276,6 +342,7 @@ final class HallRooms {
             else if (y < 5) m.set(x, y, z, s.lining);
             else m.set(x, y, z, s.timberFence);
         }
+        if (floored && high < lines[1] - 2) for (int z = -wide; z <= wide; z++) m.setIfAir(x, high, z, s.timberFence);
         if (gallery == 0) return;
         // The gallery stands out past the screens on brackets.
         for (int z = -half; z <= half; z++) if (!m.air(x, gallery - 2, z) && (Math.abs(z) % 4 == 3 || Math.abs(z) == half)) {
@@ -293,7 +360,7 @@ final class HallRooms {
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
                 boolean shell = Math.abs(dx) == 2 || Math.abs(dz) == 2;
                 for (int y = top; y < top + 3 && shell; y++) {
-                    boolean door = dx == 2 && dz == 0 || dz == -2 * side && dx == 1 || dz == -2 * side && dx == 0;
+                    boolean door = heads.contains(key(ax + 1 + dx, 0, cz + dz));
                     if (!door || y == top + 2) b.wall(ax + 1 + dx, y, cz + dz);
                     else m.clear(ax + 1 + dx, y, cz + dz);
                 }
@@ -309,15 +376,15 @@ final class HallRooms {
     // ---- Lamps -----------------------------------------------------------------------------------
 
     private void lamps() {
-        int rows = half >= 14 ? 3 : half >= 9 ? 2 : 1;
+        int rows = Math.max(1, Math.round((2 * half + 1) / 10f));
         for (int i = 0; i < (floored ? lines.length - 1 : 1); i++) {
             boolean last = !floored || i == lines.length - 2;
-            int f = lines[i], beam = last ? top - 1 : lines[i + 1] - 2, at = Math.min(beam - 1, f + (beam - f >= 12 ? 7 : 5));
+            int f = lines[i], beam = last ? tie : lines[i + 1] - 2, at = Math.min(beam - 1, f + (beam - f >= 12 ? 7 : 5));
             List<Integer> xs = new ArrayList<>(beams);
             if (xs.isEmpty()) continue;
             boolean great = beam - at >= 3 && half >= 5;
             for (int x : xs) for (int r = 0; r < rows; r++) {
-                int z = rows == 1 ? 0 : rows == 2 ? (r == 0 ? -1 : 1) * (half / 2) : (r - 1) * (half * 2 / 3);
+                int c = 2 * r - rows + 1, z = Integer.signum(c) * (Math.abs(c) * (half + 1) / rows);
                 if (!m.is(x, beam, z, s.timberLog) || !m.air(x, at, z) || x < ax + 7 && rows == 1 && gallery > 0) continue;
                 for (int y = at + 1; y < beam; y++) m.setIfAir(x, y, z, "minecraft:iron_chain", "axis", "y");
                 if (!great) {
@@ -392,7 +459,10 @@ final class HallRooms {
     }
 
     private void table(int x, int y, int z) {
-        if (put(x, y, z, s.timberSlab, "type", "top") && Math.floorMod(x + z, 3) == 0) {
+        if (!put(x, y, z, s.timberSlab, "type", "top")) return;
+        // In a broad hall the lamps overhead leave the sides dark.
+        if (half >= 8 && Math.floorMod(x, 8) == 4) on(x, y + 1, z, "minecraft:lantern", "hanging", "false");
+        else if (Math.floorMod(x + Math.abs(z), 3) == 0) {
             on(x, y + 1, z, "minecraft:candle", "candles", Integer.toString(1 + (int) (pick("candle", x, y, Math.abs(z)) * 4)), "lit", "true");
         }
     }
@@ -405,8 +475,7 @@ final class HallRooms {
         if (bx - ax < 9) return;
         dining();
         if (gallery > 0) {
-            for (int z = -2; z <= 2; z++) if (z != 0) seat(ax + 3, gallery, z, "west");
-            put(ax + 4, gallery, 0, "minecraft:lectern", "facing", "west");
+            for (int z = 1; z <= half - 5; z++) for (int side = -1; side <= 1; side += 2) seat(ax + 2, gallery, side * z, "west");
         }
         if (floored) for (int i = 1; i < lines.length - 1; i++) {
             if (i == lines.length - 2 && i >= 2 && half >= 5) longGallery(lines[i]);
@@ -444,7 +513,7 @@ final class HallRooms {
         int hearth = -1;
         if (!floored && half >= 4 && bx - ax >= 18) {
             int want = ax + (front - ax) * 11 / 20, best = want;
-            for (int off = 0; off < 6; off++) for (int sgn = -1; sgn <= 1; sgn += 2) if (best == want && clearOfBeams(want + sgn * off)) best = want + sgn * off + (off == 0 ? 0 : 0);
+            for (int off = 0; off < 6; off++) for (int sgn = -1; sgn <= 1; sgn += 2) if (best == want && clearOfBeams(want + sgn * off)) best = want + sgn * off;
             hearth = best;
             hearth(hearth);
         }
@@ -472,9 +541,9 @@ final class HallRooms {
             if (Math.abs(dx) == 3 && Math.abs(z) == 2) b.trim(x + dx, 0, z);
             else if (kerb) b.stairs(s.trim, x + dx, 0, z, Math.abs(dx) == 3 ? Mason.dir(-dx, 0) : Mason.dir(0, -z), false);
             else {
-                b.plinth(x + dx, -1, z);
+                // Embers in the floor and the fire on them: nothing to stand on, so nobody takes it for a landing.
+                m.set(x + dx, -1, z, Math.abs(dx) <= 1 ? "minecraft:coal_block" : s.plinth.block(b.seed, x + dx, -1, z, 0));
                 if (Math.abs(dx) <= 1 && z == 0) m.set(x + dx, 0, z, "minecraft:campfire", "facing", "east", "lit", "true", "signal_fire", "false");
-                else if (Math.abs(dx) <= 1) m.set(x + dx, 0, z, "minecraft:coal_block");
             }
         }
         for (int dx = -2; dx <= 2; dx += 4) {
@@ -498,7 +567,7 @@ final class HallRooms {
             int y = peak + 5 - Math.abs(z);
             if (z == 0) m.set(x + dx, y, z, s.ridge.block(b.seed, x + dx, y, z, 0));
             else b.stairs(s.roof, x + dx, y, z, Mason.dir(0, -z), false);
-            if (Math.abs(z) == 1 && Math.abs(dx) <= 2) m.set(x + dx, y - 1 + 1 - 1, z, s.roof.block(b.seed, x + dx, y - 1, z, 0));
+            if (Math.abs(z) == 1 && Math.abs(dx) <= 2) m.set(x + dx, y - 1, z, s.roof.block(b.seed, x + dx, y - 1, z, 0));
             if (z == 0 && Math.abs(dx) == 2) m.set(x + dx, y - 1, z, s.timber);
         }
         b.finial(x, peak + 6, 0);
@@ -588,7 +657,7 @@ final class HallRooms {
                     for (int x = x0 + 1; x <= x1 - 1; x += 4) for (int z = 2; z < deep; z++) {
                         if (!put(x, f, side * z, "minecraft:bookshelf")) continue;
                         on(x, f + 1, side * z, "minecraft:bookshelf");
-                        on(x, f + 2, side * z, z == 2 || z == deep - 1 || pick("books", x, f, z) < 0.75 ? "minecraft:bookshelf" : "minecraft:air");
+                        on(x, f + 2, side * z, z == 2 || z == deep - 1 || pick("books", x, f, z) < 0.75 ? "minecraft:bookshelf" : s.timberSlab);
                     }
                     for (int x = x0 + 3; x <= x1 - 1; x += 4) {
                         table(x, f, side * (deep - 1));
@@ -643,11 +712,11 @@ final class HallRooms {
         for (int x : beams) {
             if (x < ax + 7 || x > bx - 6) continue;
             for (int side = -1; side <= 1; side += 2) {
-                for (int y = f; y < top - 1; y++) {
+                for (int y = f; y < tie; y++) {
                     if (y == f) b.trim(x, y, side * row);
                     else m.setIfAir(x, y, side * row, s.timberLog, "axis", "y");
                 }
-                for (int d = -1; d <= 1; d += 2) m.setIfAir(x + d, top - 2, side * row, s.timberStairs, "facing", Mason.dir(-d, 0), "half", "top");
+                for (int d = -1; d <= 1; d += 2) m.setIfAir(x + d, tie - 1, side * row, s.timberStairs, "facing", Mason.dir(-d, 0), "half", "top");
                 // Between one pair and the next: books, a bench, or a figure on a plinth.
                 for (int dx = 2; dx <= 4; dx++) {
                     if (beams.contains(x + dx) || x + dx > bx - 6) break;
