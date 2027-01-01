@@ -1,0 +1,201 @@
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/Canvas.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/Canvas.java
+index 5020035..e91e20e 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/Canvas.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/Canvas.java
+@@ -41,16 +41,17 @@ final class Canvas {
+                 boolean cross = emblem && (b <= thick + Math.max(0, a - arm * 0.3) * flare && a <= arm || a <= thick + Math.max(0, b - arm * 0.3) * flare && b <= arm);
+                 yield wool(cross ? "red" : edge ? "light_gray" : "white");
+             }
+-            case TANNED -> edge ? "minecraft:brown_wool" : "minecraft:terracotta";
++            // Barked with oak and ochre: brown, with a reef band and a hem where the cloth is doubled.
++            case TANNED -> wool(edge || high >= 9 && Math.abs(v * high - Math.round(high * 0.3)) < 0.5 ? "orange" : "brown");
+         };
+     }
+ 
+     private String shaped(String block) {
+-        return block.equals("minecraft:terracotta") ? "minecraft:granite_stairs" : block + "_stairs";
++        return block + "_stairs";
+     }
+ 
+     private String slab(String block) {
+-        return block.equals("minecraft:terracotta") ? "minecraft:granite_slab" : block + "_slab";
++        return block + "_slab";
+     }
+ 
+     // ---- Square sails -------------------------------------------------------------------------
+@@ -116,7 +117,7 @@ final class Canvas {
+     private void furl(int x, int yard, int head, int high) {
+         for (int z = -head; z <= head; z++) {
+             boolean gasket = Math.floorMod(z, 5) == 2;
+-            String c = gasket ? wool("brown") : colour(z / (double) head, 0.5, head, high, false, false);
++            String c = gasket ? wool(cloth == Sailcloth.TANNED ? "orange" : "brown") : colour(z / (double) head, 0.5, head, high, false, false);
+             m.set(x, yard - 1, z, c);
+             if (high > 9) m.stairs(x + 1, yard - 1, z, shaped(c), "west", false);
+             // The bunt hangs heavier than the yardarms.
+@@ -147,7 +148,7 @@ final class Canvas {
+                 int x = mast + ahead - i, y = yard(mast, cross, slope, x) - 1;
+                 while (!m.air(x, y, side)) y--;
+                 boolean gasket = i % 4 == 2;
+-                m.set(x, y, side, gasket || cloth == Sailcloth.TANNED && i % 4 == 0 ? "minecraft:brown_wool" : cloth == Sailcloth.TANNED ? "minecraft:terracotta" : wool("white"));
++                m.set(x, y, side, cloth == Sailcloth.TANNED ? wool(gasket ? "orange" : "brown") : wool(gasket ? "brown" : "white"));
+             }
+             return;
+         }
+@@ -173,7 +174,7 @@ final class Canvas {
+             boolean edge = at[i][y - 1] < 0 || at[i + 1][y] < 0;
+             double stripe = Math.max(2, n / 8.0);
+             boolean red = cloth == Sailcloth.STRIPED && Math.floorMod((int) (i / stripe), 2) == 0 || cloth == Sailcloth.CROSS && cross(i / (double) n, y, low, peak, clew, n);
+-            String c = cloth == Sailcloth.TANNED ? edge ? "minecraft:brown_wool" : "minecraft:terracotta" : wool(red ? "red" : edge && cloth != Sailcloth.STRIPED ? "light_gray" : "white");
++            String c = cloth == Sailcloth.TANNED ? wool(edge ? "orange" : "brown") : wool(red ? "red" : edge && cloth != Sailcloth.STRIPED ? "light_gray" : "white");
+             if (m.air(x, y, side * (1 + f)) || f > 0) m.set(x, y, side * (1 + f), c);
+             int up = at[i][y + 1], down = at[i][y - 1];
+             int from = Math.min(up < 0 ? 0 : up, down < 0 ? f : down) + 1;
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipCastles.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipCastles.java
+index 3227a09..7c240ba 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipCastles.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipCastles.java
+@@ -218,6 +218,8 @@ final class ShipCastles {
+                 for (int n = 0; n < h; n++) {
+                     int x = at + out * (h - n);
+                     m.stairs(x, y + n, z, t.deckStairs(), out > 0 ? "west" : "east", false);
++                    // A string under the treads carries them.
++                    if (n > 0 && m.air(x, y + n - 1, z)) m.stairs(x, y + n - 1, z, t.frameStairs(), out > 0 ? "east" : "west", true);
+                     s.keep(x, y, z);
+                     s.climbs.add(new int[]{x, y + n + 1, z});
+                     for (int q = y + n + 1; q <= y + h + 2; q++) m.clear(x, q, z);
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipHull.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipHull.java
+index d2a710e..aa2c2b7 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipHull.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipHull.java
+@@ -22,6 +22,8 @@ final class ShipHull {
+         rudder();
+         floors();
+         ribs();
++        if (s.type == BuildingType.COG) beams();
++        ports();
+     }
+ 
+     /** Planking of any hull at (x, y): wales run with the sheer, flatter the nearer they are to the water. */
+@@ -35,8 +37,9 @@ final class ShipHull {
+         return t.planks();
+     }
+ 
++    /** Strakes are laid in wood that has no end grain: the ends of the ship and every step in her side would else be a row of sawn logs. */
+     static void lay(Mason m, int x, int y, int z, String block) {
+-        if (block.endsWith("_log")) m.set(x, y, z, block, "axis", "x");
++        if (block.endsWith("_log")) m.set(x, y, z, block.replace("_log", "_wood"), "axis", "x");
+         else m.set(x, y, z, block);
+     }
+ 
+@@ -132,4 +135,27 @@ final class ShipHull {
+             if (hi - lo >= 4 && s.within(x, hi - 1, 0) && m.air(x, hi - 1, 0)) s.log(x, hi - 1, 0, t.wale(), "z");
+         }
+     }
++
++    /** A cog's deck beams run right through her planking and show their heads outside, as the one raised at Bremen does. */
++    private void beams() {
++        int y = s.weather - 2;
++        for (int x = s.l / 6; x < s.l * 5 / 6; x += 4) for (int side = -1; side <= 1; side += 2) {
++            int z = side * (s.lines.half(x, y) + 1);
++            if (m.air(x, y, z)) s.log(x, y, z, t.wale(), "z");
++        }
++    }
++
++    /** Lights in the side for those who live on the berth deck, one between every two frames, under a lid hinged up out of the way. */
++    private void ports() {
++        int berth = s.decks[s.decks.length - 2], y = berth + 1;
++        if (berth < 1) return;
++        for (int x = 6; x < s.l - 6; x += 5) for (int side = -1; side <= 1; side += 2) {
++            int w = s.lines.half(x, y);
++            // Only where the side is one plank thick and runs straight for a little.
++            if (!s.within(x, y, side * (w - 1)) || !m.air(x, y, side * (w - 1)) || s.lines.half(x - 1, y) != w || s.lines.half(x + 1, y) != w) continue;
++            if (!m.air(x, y, side * (w + 1)) || !m.air(x, y + 1, side * (w + 1)) || !s.hull(x, y + 1, side * w)) continue;
++            m.set(x, y, side * w, "minecraft:glass_pane");
++            m.set(x, y + 1, side * (w + 1), t.trapdoor(), "facing", Mason.dir(0, side), "half", "bottom", "open", "false");
++        }
++    }
+ }
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipRig.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipRig.java
+index aa8a9db..81dda20 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipRig.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipRig.java
+@@ -22,7 +22,8 @@ final class ShipRig {
+         if (s.type == BuildingType.CARRACK) carrack();
+         else if (s.type == BuildingType.COG) cog();
+         else caravel();
+-        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, Math.max(4, s.l / (a == s.main ? 8 : 12)));
++        if (s.l >= 25) anchors();
++        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, a == s.main ? Math.max(7, s.l / 7) : Math.max(4, s.l / 11));
+     }
+ 
+     private void cog() {
+@@ -120,6 +121,26 @@ final class ShipRig {
+         s.keep(lx - 1, a.foot(), 0);
+     }
+ 
++    /** A bower anchor hung from a cathead on each bow, ready to let go. */
++    private void anchors() {
++        int y = s.weather, x0 = s.fore.length > 0 ? s.fore[0] + 2 : (int) (s.l * 0.82);
++        for (int side = -1; side <= 1; side += 2) for (int x = x0; x < s.l - 3; x++) {
++            int out = 0;
++            for (int i = -1; i <= 1; i++) for (int q = y - 3; q < y; q++) out = Math.max(out, s.lines.half(x + i, q) + 1);
++            out = Math.max(out, s.side(x) + 1);
++            boolean room = true;
++            for (int i = -1; i <= 1; i++) for (int q = y - 3; q < y; q++) room &= m.air(x + i, q, side * out);
++            for (int z = s.side(x) + 1; z <= out; z++) room &= m.air(x, y, side * z);
++            if (!room) continue;
++            for (int z = s.side(x) + 1; z <= out; z++) s.log(x, y, side * z, t.wale(), "z");
++            m.set(x, y - 1, side * out, "minecraft:iron_chain", "axis", "y");
++            m.set(x, y - 2, side * out, "minecraft:polished_blackstone_wall");
++            m.set(x, y - 3, side * out, "minecraft:polished_blackstone");
++            for (int i = -1; i <= 1; i += 2) m.stairs(x + i, y - 3, side * out, "minecraft:polished_blackstone_stairs", i < 0 ? "west" : "east", false);
++            break;
++        }
++    }
++
+     private static boolean disc(int dx, int dz, int r) {
+         return dx * dx + dz * dz <= (r + 0.35) * (r + 0.35);
+     }
+@@ -150,7 +171,7 @@ final class ShipRig {
+      * @param sides which sides: 0 both, else that one only
+      */
+     private void shrouds(Ship.Mast a, int spread, int head, int dir, int sides) {
+-        int deck = a.foot(), limit = dir > 0 ? s.aft[0] - 2 - a.x() : a == s.main ? a.x() - s.aft[0] - s.storey - 2 : a.x() - s.fore[s.fore.length - 1] - 2;
++        int deck = a.foot(), limit = dir > 0 ? s.aft[0] - 2 - a.x() : a == s.main ? a.x() - s.aft[0] - 2 : a.x() - s.fore[s.fore.length - 1] - 2;
+         // In the waist they stand on channels outside the bulwark, on a castle on the moulding of its deck.
+         int base = deck == s.weather ? deck + 1 : deck;
+         for (int side = -1; side <= 1; side += 2) {
+@@ -171,6 +192,8 @@ final class ShipRig {
+             for (int k = 0; k <= wide; k++) for (int q = z; q <= before; q++) cells.add(new int[]{a.x() + dir * k, y, side * q});
+             before = z;
+         }
++        // Abreast of the castle stairs there has to be room to climb inside them.
++        for (int[] c : cells) for (int[] up : s.climbs) if (c[0] == up[0] && c[2] == up[2] && c[1] >= up[1] && c[1] < up[1] + 3) return false;
+         for (int[] c : cells) if (!m.air(c[0], c[1], c[2])) {
+             // Shields come off for the lowest row.
+             if (c[1] > base || !m.get(c[0], c[1], c[2]).name.endsWith("_trapdoor")) return false;
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipTimbers.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipTimbers.java
+index 6b08c65..4d3eddc 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipTimbers.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipTimbers.java
+@@ -29,7 +29,7 @@ final class ShipTimbers {
+     static ShipTimbers of(Params.ShipTimber t) {
+         return switch (t) {
+             case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "oak", "birch", "spruce_planks", "stripped_spruce_log");
+-            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "birch", "dark_oak_planks", "stripped_oak_log");
++            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "oak", "dark_oak_planks", "stripped_oak_log");
+             // Black as pitch needs the relief the other way about: paler rails on dark sides, and painted castles.
+             case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "mangrove", "birch", "dark_oak_log", "stripped_spruce_log");
+             case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "pale_oak", "mangrove", "spruce_planks", "stripped_spruce_log");
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipWays.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipWays.java
+index a420a69..e205831 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipWays.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/ShipWays.java
+@@ -111,6 +111,7 @@ final class ShipWays {
+                 if (open) m.clear(at, hi - 1, z);
+                 if (beam(at, hi - 2, z, hi)) m.clear(at, hi - 2, z);
+                 if (i >= 0 && i < n) m.stairs(at, lo + i, z, t.deckStairs(), up > 0 ? "east" : "west", false);
++                if (i > 0 && i < n && m.air(at, lo + i - 1, z)) m.stairs(at, lo + i - 1, z, t.frameStairs(), up > 0 ? "west" : "east", true);
+             }
+             // A rail along the well.
+             for (int z : new int[]{side * (z0 + 1), side * (z0 - wide)}) if (rails && open && m.air(at, hi, z) && s.full(at, hi - 1, z)) {

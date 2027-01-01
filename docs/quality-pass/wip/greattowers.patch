@@ -1,0 +1,1564 @@
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/BuildingGenerator.java b/core/src/main/java/io/github/tjhgibbs/capella/core/BuildingGenerator.java
+index 858ade0..7619972 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/BuildingGenerator.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/BuildingGenerator.java
+@@ -210,7 +210,7 @@ public final class BuildingGenerator {
+     private static GeneratedBuilding generateGreatTower(BuildingParams params, int turns) {
+         long t0 = System.nanoTime();
+         Volume volume = GreatTower.build(new GreatTower.Spec(params.integer(Params.WIDTH), params.integer(Params.HEIGHT),
+-                cap(params.get(Params.TOWER_CAP)), params.get(Params.STONE), params.seed()), turns);
++                cap(params.get(Params.TOWER_CAP)), params.get(Params.STONE), params.seed(), params.bool(Params.FURNISHINGS)), turns);
+         if (Finish.apply(volume, params) | Ruin.apply(volume, params, turns, 0)) Normalize.normalizeVolume(volume);
+         long t1 = System.nanoTime();
+         var out = ToBlockVolume.convert(volume, 0, 0, 0);
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/detail/Detailer.java b/core/src/main/java/io/github/tjhgibbs/capella/core/detail/Detailer.java
+index ae1c455..135ca39 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/detail/Detailer.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/detail/Detailer.java
+@@ -123,7 +123,7 @@ public final class Detailer {
+     }
+ 
+     /** The volume turned {@code t} quarter turns clockwise about the origin, as {@code Mason.toVolume} turns. */
+-    static Volume rotate(Volume in, int t) {
++    public static Volume rotate(Volume in, int t) {
+         Box b = in.bounds();
+         int[] xs = {(int) b.min().x(), (int) b.max().x() - 1}, zs = {(int) b.min().z(), (int) b.max().z() - 1};
+         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/kit/WallStair.java b/core/src/main/java/io/github/tjhgibbs/capella/core/kit/WallStair.java
+index 3df4d61..f4a318e 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/kit/WallStair.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/kit/WallStair.java
+@@ -113,6 +113,36 @@ public final class WallStair {
+         next = (next + stations) % ring.size();
+     }
+ 
++    /**
++     * As {@link #rest}, but as long as it takes for a flight of {@code rise} steps to come out in the middle of a wall,
++     * counting only walls of the given {@code sides} (0 to 3, as they are numbered round the shaft).
++     */
++    public void restToArriveMidway(int rise, Set<Integer> sides) {
++        int n = ring.size(), best = Integer.MAX_VALUE, rest = 2;
++        for (int k = 2; k <= Math.max(2, n - 8); k++) {
++            int at = next + k, treads = 0, last = at;
++            while (treads < rise) {
++                if (!ring.get(at % n).corner) {
++                    treads++;
++                    last = at % n;
++                }
++                at++;
++            }
++            Station s = ring.get(last);
++            if (!sides.contains(s.side)) continue;
++            int from = last, length = 0;
++            while (from > 0 && ring.get(from - 1).side == s.side && !ring.get(from - 1).corner) from--;
++            while (!ring.get(from + length).corner) length++;
++            // The hole is three treads long and the landing lies beyond the last.
++            int off = Math.abs(2 * (last - from) - Math.min(2 * length - 4, length + 2));
++            if (off < best) {
++                best = off;
++                rest = k;
++            }
++        }
++        rest(rest);
++    }
++
+     private void headroom(int[] c, int from, int to, Set<Long> open) {
+         for (int y = from; y < from + HEADROOM; y++) {
+             b.clear(c[0], y, c[1]);
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/params/Params.java b/core/src/main/java/io/github/tjhgibbs/capella/core/params/Params.java
+index 0448eea..bbbef62 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/params/Params.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/params/Params.java
+@@ -410,7 +410,7 @@ public final class Params {
+         if (type.fortification()) return type.wall() ? p == LENGTH || p == WALKABLE || p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE : p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS || p == FURNISHINGS;
+         if (p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE) return false;
+         if (p == WALKABLE || p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS) return false;
+-        if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP;
++        if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP || p == FURNISHINGS;
+         if (p == LENGTH) return type != BuildingType.TOWER;
+         if (p == BELFRY) return type == BuildingType.CHAPEL || type == BuildingType.PARISH;
+         if (type.detailedChurch()) return p == FURNISHINGS || type == BuildingType.TOWN_CHURCH && (p == PORCH || p == TOWER_CAP || p == TRACERY);
+@@ -449,7 +449,7 @@ public final class Params {
+ 
+     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
+     private static boolean usable(BuildingType type) {
+-        return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
++        return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.COURTYARD
+                 && type.group != Group.PARTS && type != BuildingType.FOUNTAIN;
+     }
+ 
+@@ -528,7 +528,7 @@ public final class Params {
+             case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
+             case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
+             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
+-            case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
++            case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
+             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
+             case BARRACKS, STABLES -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
+             case SQUARE_KEEP, ROUND_WATCHTOWER, GOTHIC_TURRET -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, STONE);
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTower.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTower.java
+index 0273e4c..3b1cbd5 100644
+--- a/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTower.java
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTower.java
+@@ -1,15 +1,18 @@
+ package io.github.tjhgibbs.capella.core.small;
+ 
++import io.github.tjhgibbs.capella.core.blockstate.BlockState;
++import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
+ import io.github.tjhgibbs.capella.core.detail.Detailer;
+ import io.github.tjhgibbs.capella.core.detail.Kits;
+-import io.github.tjhgibbs.capella.core.hash.Hash;
+ import io.github.tjhgibbs.capella.core.kit.TowerCap;
+ import io.github.tjhgibbs.capella.core.kit.WallStair;
+ import io.github.tjhgibbs.capella.core.params.Params.Stone;
+ import io.github.tjhgibbs.capella.core.raster.Normalize;
++import io.github.tjhgibbs.capella.core.raster.RasterPass;
+ import io.github.tjhgibbs.capella.core.raster.Volume;
+ 
+ import java.util.ArrayList;
++import java.util.HashSet;
+ import java.util.List;
+ import java.util.Set;
+ 
+@@ -34,20 +37,30 @@ import java.util.Set;
+  * threshold at the origin.
+  */
+ public final class GreatTower {
+-    public record Spec(int width, int height, TowerCap cap, Stone stone, long seed) {
++    public record Spec(int width, int height, TowerCap cap, Stone stone, long seed, boolean furnished) {
++        public Spec(int width, int height, TowerCap cap, Stone stone, long seed) {
++            this(width, height, cap, stone, seed, true);
++        }
+     }
+ 
+     /** {min, max} side and height. */
+     public static final int[][] RANGE = {{13, 31}, {40, 160}};
+ 
+     /** Blocks of the wall stair's tread. */
+-    private static final int STAIR = 2;
+-
+-    private final Spec spec;
+-    private final Style st;
+-    private final Mason m;
+-    private final double seed;
+-    private final int w, h, t, x0, x1;
++    static final int STAIR = 2;
++
++    final Spec spec;
++    final Style st;
++    /** The wall stone without its odd light and mossy blocks, which read as spots on faces this large. */
++    private final Style.Mix masonry;
++    final Mason m;
++    final double seed;
++    /** Side, half side and wall thickness; the middle of the plan is (cx, 0). */
++    final int w, h, t, x0, x1, cx;
++    /** From the middle to the inside of the walls, and to the edge of the square inside the stair. */
++    final int a, q;
++    /** Where the stair and the heads of those on it pass: nothing else may stand here. */
++    final Set<Long> way = new HashSet<>();
+     /** Stage lines, bottom to top; the last is the wall top under the parapet. */
+     private final List<Integer> lines = new ArrayList<>();
+ 
+@@ -62,18 +75,39 @@ public final class GreatTower {
+         this.t = w >= 19 ? 3 : 2;
+         this.x0 = 0;
+         this.x1 = w - 1;
++        this.cx = h;
++        this.a = h - t;
++        this.q = a - STAIR;
++        this.masonry = st.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
+     }
+ 
+     /** Built, dressed, normalised and turned; the volume's (0, 0, 0) is the door threshold. */
+     public static Volume build(Spec spec, int turns) {
+         GreatTower g = new GreatTower(spec);
+         g.build();
+-        Volume v = g.m.toVolume(turns);
++        Volume plain = g.m.toVolume(0);
+         List<Detailer.Course> courses = new ArrayList<>();
+         for (int i = 0; i < g.lines.size() - 1; i++) courses.add(new Detailer.Course(g.lines.get(i), false));
+-        v = Detailer.detail(v, turns, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.GRAND);
+-        Normalize.normalizeVolume(v);
+-        return v;
++        // Dressed as a solid block and hollowed again: hoods and shafts inside would stand in the stair.
++        Volume v = g.m.toVolume(0);
++        int fill = v.intern(Blockstates.makeState("minecraft:bedrock"));
++        g.forInside((x, y, z) -> v.setId(x, y, z, fill, RasterPass.STRUCTURE));
++        Volume dressed = Detailer.detail(v, 0, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.GRAND);
++        g.forInside((x, y, z) -> {
++            if (plain.isAirAt(x, y, z)) dressed.setId(x, y, z, 0, RasterPass.NONE);
++            else dressed.set(x, y, z, plain.at(x, y, z), plain.passAt(x, y, z));
++        });
++        Volume out = Detailer.rotate(dressed, Math.floorMod(turns, 4));
++        Normalize.normalizeVolume(out);
++        return out;
++    }
++
++    private interface Cell {
++        void at(int x, int y, int z);
++    }
++
++    private void forInside(Cell c) {
++        for (int x = cx - a; x <= cx + a; x++) for (int z = -a; z <= a; z++) for (int y = 0; y < lines.getLast() - 1; y++) c.at(x, y, z);
+     }
+ 
+     // ---- materials ----------------------------------------------------------------------------
+@@ -82,19 +116,24 @@ public final class GreatTower {
+         return y <= 1 ? 0.2 : y <= 4 ? 0.1 : y <= 8 ? 0.04 : 0;
+     }
+ 
+-    private void wall(int x, int y, int z) {
+-        m.set(x, y, z, st.wall.block(seed, x, y, z, grad(y)));
++    void wall(int x, int y, int z) {
++        m.set(x, y, z, masonry.block(seed, x, y, z, grad(y)));
+     }
+ 
+-    private void trim(int x, int y, int z) {
++    void trim(int x, int y, int z) {
+         m.set(x, y, z, st.trim.block(seed, x, y, z, 0));
+     }
+ 
+-    private void trimStairs(int x, int y, int z, String facing, boolean top) {
++    void trimStairs(int x, int y, int z, String facing, boolean top) {
+         m.stairs(x, y, z, st.trim.stairs(seed, x, y, z, 0), facing, top);
+     }
+ 
+-    private void trimWall(int x, int y, int z) {
++    /** A stair hung upside down as a bracket. */
++    void bracket(String stairs, int x, int y, int z, String facing) {
++        m.stairs(x, y, z, stairs, facing, true);
++    }
++
++    void trimWall(int x, int y, int z) {
+         m.set(x, y, z, st.trim.wall(seed, x, y, z, 0));
+     }
+ 
+@@ -104,7 +143,7 @@ public final class GreatTower {
+      * One face of the tower: {@code (cx, cz)} the middle of its outer layer, {@code (ax, az)} along
+      * it (to the right seen from outside), {@code (nx, nz)} outward.
+      */
+-    private record Face(int cx, int cz, int ax, int az, int nx, int nz) {
++    record Face(int cx, int cz, int ax, int az, int nx, int nz) {
+         int x(int a, int depth) {
+             return cx + a * ax - depth * nx;
+         }
+@@ -126,7 +165,7 @@ public final class GreatTower {
+         }
+     }
+ 
+-    private List<Face> faces() {
++    List<Face> faces() {
+         return List.of(
+                 new Face(x0, 0, 0, -1, -1, 0),     // west, the door
+                 new Face(x0 + h, -h, 1, 0, 0, -1), // north
+@@ -142,16 +181,19 @@ public final class GreatTower {
+         shell(ht);
+         buttresses(ht);
+         List<Face> faces = faces();
+-        int belfryLo = lines.get(lines.size() - 2);
+         for (int i = 0; i < faces.size(); i++) {
+             Face f = faces.get(i);
+             int lo = 0;
+             for (int s = 0; s < lines.size(); s++) {
+                 int hi = lines.get(s);
+                 if (s == 0) {
+-                    if (i == 0) portal(f, hi);
++                    // A west window over the door, and lights to match round the other sides.
++                    if (i == 0) lancets(f, Math.max(3, portal(f, hi) - 1), hi, 1);
++                    else lancets(f, Math.max(3, hi - 12), hi, 1);
+                 } else if (s == lines.size() - 1) {
+                     belfry(f, lo, hi);
++                } else if (s == lines.size() - 2) {
++                    dial(f, lo, hi);
+                 } else if (s % 2 == 1) {
+                     lancets(f, lo, hi, w >= 19 ? 2 : 1);
+                 } else if (hi - lo >= 9) {
+@@ -161,15 +203,7 @@ public final class GreatTower {
+             }
+         }
+         inside(ht);
+-        bells(belfryLo, ht);
+-        switch (spec.cap() == null ? TowerCap.FLAT : spec.cap()) {
+-            case SPIRE -> {
+-                parapet(ht);
+-                spire(x0 + h, h - t + 1, ht, (int) Math.round(Math.max(ht * 0.8, w * 3.0)));
+-            }
+-            case SADDLEBACK -> saddleback(ht);
+-            default -> parapet(ht);
+-        }
++        new GreatTowerCrown(this, ht).build();
+     }
+ 
+     /**
+@@ -212,7 +246,17 @@ public final class GreatTower {
+ 
+     // ---- inside -------------------------------------------------------------------------------
+ 
+-    /** Standing heights: the ground, every stage line, floors about eight apart between, and a flat roof. */
++    /** Where feet go in the belfry. */
++    int belfry() {
++        return lines.get(lines.size() - 2) + 1;
++    }
++
++    /** Whether there is room for a gallery about an open middle. */
++    boolean galleries() {
++        return q >= 3;
++    }
++
++    /** Standing heights: the ground, every stage line, floors about eight apart between, a gallery among the bells and the roof. */
+     private List<Integer> levels(int ht) {
+         List<Integer> fixed = new ArrayList<>(List.of(0));
+         for (int i = 0; i < lines.size() - 1; i++) fixed.add(lines.get(i) + 1);
+@@ -222,87 +266,79 @@ public final class GreatTower {
+             for (int n = 0; n < parts; n++) out.add(from + rise * n / parts);
+         }
+         out.add(fixed.getLast());
+-        if (spec.cap() == null || spec.cap() == TowerCap.FLAT) out.add(ht);
++        if (galleries() && ht - belfry() >= 15) out.add((belfry() + ht) / 2);
++        out.add(ht);
+         return out;
+     }
+ 
+     /**
+-     * One broad stair round the walls from the door to the bells, and out on a flat roof. Whole
+-     * floors, each with something to move round, take turns with galleries about an open middle.
++     * One broad stair round the walls from the door to the roof. Whole floors take turns with galleries about an open middle;
++     * a floor and the gallery over it are one room, and no two rooms are for the same thing (see {@link GreatTowerRooms}).
+      */
+     private void inside(int ht) {
+         List<Integer> levels = levels(ht);
+-        int belfry = lines.get(lines.size() - 2) + 1;
+-        int lo = x0 + t, hi = x1 - t + 1, zlo = -h + t, zhi = h - t + 1, across = hi - lo;
+-        for (int n = 1; n < levels.size(); n++) {
+-            int y = levels.get(n);
+-            if (y < ht) deck(lo, hi, zlo, zhi, y, hollow(n, y, belfry, across));
+-        }
+-        WallStair stair = new WallStair(new Blocks(), lo, zlo, hi, zhi, STAIR, 1);
++        int lo = cx - a, top = levels.indexOf(belfry());
++        boolean[] hollow = new boolean[levels.size()];
++        for (int n = 1; n < levels.size() - 1; n++) hollow[n] = galleries() && (n > top || n < top && n % 2 == 1);
++        List<int[]> units = new ArrayList<>();
++        for (int n = 0; n < top; n++) {
++            if (hollow[n]) units.getLast()[1] = n;
++            else units.add(new int[]{n, n});
++        }
++        GreatTowerRooms rooms = new GreatTowerRooms(this);
++        int face = (lines.get(lines.size() - 3 < 0 ? 0 : lines.size() - 3) + lines.get(lines.size() - 2)) / 2, clock = units.size() - 1;
++        for (int i = 0; i < units.size(); i++) if (levels.get(units.get(i)[0]) <= face) clock = i;
++        List<GreatTowerRooms.Room> kinds = rooms.choose(units.size(), clock);
++        for (int i = 0; i < units.size(); i++) for (int n = Math.max(1, units.get(i)[0]); n <= units.get(i)[1]; n++) deck(levels.get(n), hollow[n], kinds.get(i).boards);
++        for (int n = top; n < levels.size() - 1; n++) deck(levels.get(n), hollow[n], false);
++
++        WallStair stair = new WallStair(new Blocks(), lo, -a, cx + a + 1, a + 1, STAIR, 1);
+         for (int n = 0; n + 1 < levels.size(); n++) {
+             int y = levels.get(n + 1);
+             boolean stone = n % 2 == 0;
++            // Out on the roof the stair comes up clear of its corners.
++            if (y == ht) stair.restToArriveMidway(y - levels.get(n), spec.cap() == TowerCap.SADDLEBACK ? Set.of(1, 3) : Set.of(0, 1, 2, 3));
++            else if (n > 0) stair.rest(2);
+             Set<Long> open = stair.climb(levels.get(n), y, stone ? st.trim.stairs(seed, 0, y, 0, 0) : st.timberStairs,
+                     stone ? st.trim.block(seed, 0, y, 0, 0) : st.timber);
+             stair.guard(open, y, st.trim.wall(seed, 0, y, 0, 0));
+-            stair.rest(2);
+-        }
+-        int cx = x0 + h;
+-        for (int n = 0; n < levels.size(); n++) {
+-            int y = levels.get(n);
+-            if (y >= ht) continue;
+-            if (y != belfry && !hollow(n, y, belfry, across)) cover(cx, y, (across - 1) / 2 - STAIR - 1, n == 0 ? 1 : Hash.hash(seed, "tower-room", n));
+-            // Hung straight from the floor above, clear of the stair on both sides.
+-            int above = (n + 1 < levels.size() ? levels.get(n + 1) : ht) - 2;
+-            for (int s : new int[]{-1, 1}) {
+-                int z = s * ((across - 1) / 2 - STAIR), at = m.air(cx, above, z) ? above : above - 1;
+-                if (m.air(cx, at, z) && !m.air(cx, at + 1, z)) m.set(cx, at, z, "minecraft:lantern", "hanging", "true");
+-            }
++            if (y == ht) hatch = open;
+         }
++        for (int i = 0; i < units.size(); i++) {
++            int[] u = units.get(i);
++            rooms.furnish(kinds.get(i), levels.get(u[0]), levels.get(u[1]), levels.get(u[1] + 1), face);
++        }
++        new GreatTowerBells(this, rooms).build(belfry(), levels.size() - 2 > top ? levels.get(top + 1) : -1, ht);
+     }
+ 
+-    private static boolean hollow(int n, int y, int belfry, int across) {
+-        return n % 2 == 1 && y != belfry && across - 2 * (STAIR + 2) >= 3;
+-    }
++    /** The columns of the stair's way out through the roof. */
++    Set<Long> hatch = Set.of();
+ 
+-    private void deck(int lo, int hi, int zlo, int zhi, int y, boolean hollow) {
++    private void deck(int y, boolean hollow, boolean boards) {
+         int in = STAIR + 1;
+-        for (int x = lo; x < hi; x++) for (int z = zlo; z < zhi; z++) {
+-            int ex = Math.min(x - lo, hi - 1 - x), ez = Math.min(z - zlo, zhi - 1 - z), edge = Math.min(ex, ez);
++        for (int x = cx - a; x <= cx + a; x++) for (int z = -a; z <= a; z++) {
++            int ex = a - Math.abs(x - cx), ez = a - Math.abs(z), edge = Math.min(ex, ez);
+             if (hollow && edge > in) continue;
+-            m.set(x, y - 1, z, hollow ? st.timber : edge < STAIR ? st.floorBorder.block(seed, x, y, z, 0) : st.floorField.block(seed, x, y, z, 0));
++            m.set(x, y - 1, z, hollow || boards ? st.timber : edge < STAIR ? st.floorBorder.block(seed, x, y, z, 0) : st.floorField.block(seed, x, y, z, 0));
+             if (hollow && edge == in) {
+                 trimWall(x, y, z);
+                 m.set(x, y - 2, z, st.timberLog, "axis", ex == in ? "z" : "x");
+-            } else if (!hollow && Math.floorMod(x - x0 - h, 4) == 0) m.set(x, y - 2, z, st.timberLog, "axis", "z");
++            } else if (!hollow && Math.floorMod(x - cx, 4) == 0) m.set(x, y - 2, z, st.timberLog, "axis", "z");
++        }
++        // Where a floor crosses a window, a stone transom hides its edge.
++        for (Face f : faces()) for (int b = -a; b <= a; b++) {
++            int x = f.x(b, t - 1), z = f.z(b, t - 1);
++            BlockState s = m.get(x, y - 1, z);
++            if (s != null && (s.name.contains("glass") || s.name.contains("trapdoor"))) trim(x, y - 1, z);
+         }
+     }
+ 
+-    /** Things to move round, set out from the middle of the floor; none of them does anything. */
+-    private void cover(int cx, int y, int r, double pick) {
+-        if (r < 1) return;
+-        if (pick < 0.34) {
+-            // Seasoning timber in two stacks with a way between.
+-            for (int s : new int[]{-1, 1}) for (int a = -r + 1; a <= r - 1; a++) {
+-                m.set(cx + a, y, s * Math.min(2, r), st.timberLog, "axis", "x");
+-                if (Math.abs(a) < r - 1) m.set(cx + a, y + 1, s * Math.min(2, r), st.timberLog, "axis", "x");
+-            }
+-        } else if (pick < 0.67) {
+-            // Four posts under the floor above, low walls between two pairs of them.
+-            int q = Math.min(2, r);
+-            for (int sx : new int[]{-q, q}) {
+-                for (int sz : new int[]{-q, q}) for (int k = 0; k < 10 && m.air(cx + sx, y + k, sz); k++) m.set(cx + sx, y + k, sz, st.timberLog, "axis", "y");
+-                for (int z = -q + 1; z < q; z++) trimWall(cx + sx, y, z);
+-            }
+-        } else {
+-            // A stone plinth, whatever stood on it long gone.
+-            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+-                if (a == 0 && b == 0) trim(cx, y, 0);
+-                else if (a == 0 || b == 0) trimStairs(cx + a, y, b, Mason.dir(-a, -b), false);
+-                else m.slab(cx + a, y, b, st.trim.slab(seed, cx + a, y, b, 0), false);
+-            }
+-            m.set(cx, y + 1, 0, "minecraft:candle", "candles", "3", "lit", "true");
+-        }
++    private void keep(int x, int y, int z) {
++        way.add(key(x, y, z));
++    }
++
++    static long key(int x, int y, int z) {
++        return ((long) (x + 4096) << 40) | ((long) (y + 512) << 20) | (z + 4096);
+     }
+ 
+     private final class Blocks implements WallStair.Blocks {
+@@ -319,10 +355,12 @@ public final class GreatTower {
+         @Override
+         public void stairs(int x, int y, int z, String name, String facing, boolean top) {
+             m.stairs(x, y, z, name, facing, top);
++            keep(x, y, z);
+         }
+ 
+         @Override
+         public void clear(int x, int y, int z) {
++            keep(x, y, z);
+             m.clear(x, y, z);
+         }
+ 
+@@ -394,7 +432,7 @@ public final class GreatTower {
+      * The great door: a pointed opening through the wall in stepped orders, each layer out from
+      * the door a block wider and a block taller, so the doorway reads as a deep, moulded portal.
+      */
+-    private void portal(Face f, int stageTop) {
++    private int portal(Face f, int stageTop) {
+         int half = w >= 21 ? 2 : 1;
+         int dh = Math.min(stageTop - 4, half * 2 + 4);
+         for (int d = 0; d < t; d++) {
+@@ -402,7 +440,9 @@ public final class GreatTower {
+             int hw = half + extra, top = dh + extra;
+             if (d == t - 1) {
+                 // The inner layer is the door and a tympanum over it.
+-                for (int a = -half; a <= half; a++) for (int y = 0; y <= 1; y++) m.clear(f.x(a, d), y, f.z(a, d));
++                for (int a = -half + 1; a < half; a++) for (int y = 3; y < dh - 1; y++) {
++                    m.set(f.x(a, d), y, f.z(a, d), st.glassPlain.block(seed, f.x(a, d), y, f.z(a, d), 0));
++                }
+                 continue;
+             }
+             for (int a = -hw; a <= hw; a++) {
+@@ -418,12 +458,13 @@ public final class GreatTower {
+                 for (int y = 0; y < top - 2; y++) trimWall(f.x(s * hw, d), y, f.z(s * hw, d));
+             }
+         }
+-        // The doors themselves, at the inner face.
+-        for (int a = -half; a <= half; a++) {
++        // The doors themselves, at the inner face: three leaves, however wide the portal.
++        for (int a = -1; a <= 1; a++) {
+             int x = f.x(a, t - 1), z = f.z(a, t - 1);
+             m.set(x, 0, z, st.door, "facing", f.out(), "half", "lower", "hinge", a < 0 ? "left" : "right");
+             m.set(x, 1, z, st.door, "facing", f.out(), "half", "upper", "hinge", a < 0 ? "left" : "right");
+         }
++        return dh + t;
+     }
+ 
+     /**
+@@ -431,7 +472,8 @@ public final class GreatTower {
+      * a reveal; two lights share a wall-shaft mullion and a hood.
+      */
+     private void lancets(Face f, int lo, int hi, int lights) {
+-        int lw = w >= 23 ? 2 : 1;
++        // A single light is an odd number wide, to stand in the middle of its face.
++        int lw = w < 23 ? 1 : lights == 1 ? 3 : 2;
+         int ys = lo + 3, yh = hi - 3;
+         if (yh - ys < 4) return;
+         int total = lights * lw + (lights - 1);
+@@ -446,7 +488,7 @@ public final class GreatTower {
+                         else m.clear(x, y, z);
+                     }
+                     // A pointed head: the top course stepped in from each side.
+-                    if (lw == 2 && d < t - 1) trimStairs(x, yh, z, f.along(a == from ? -1 : 1), true);
++                    if (lw >= 2 && d < t - 1 && (a == from || a == from + lw - 1)) trimStairs(x, yh, z, f.along(a == from ? -1 : 1), true);
+                 }
+             }
+             if (l + 1 < lights) {
+@@ -464,9 +506,9 @@ public final class GreatTower {
+      * whole group set in a recessed frame one block deep under a pointed head.
+      */
+     private void belfry(Face f, int lo, int hi) {
+-        int lights = w >= 21 ? 3 : 2;
+-        int lw = w >= 17 ? 2 : 1;
+-        int total = lights * lw + (lights - 1);
++        int[] widths = w < 17 ? new int[]{1, 1} : w < 21 ? new int[]{2, 2} : w < 27 ? new int[]{2, 3, 2} : new int[]{3, 3, 3};
++        int total = widths.length - 1;
++        for (int n : widths) total += n;
+         int a0 = -total / 2;
+         int ys = lo + 3, yh = hi - 4;
+         if (yh - ys < 5) return;
+@@ -477,8 +519,9 @@ public final class GreatTower {
+         trimStairs(f.x(a0 - 1, 0), yh + 1, f.z(a0 - 1, 0), f.along(-1), true);
+         trimStairs(f.x(a0 + total, 0), yh + 1, f.z(a0 + total, 0), f.along(1), true);
+         for (int a = a0; a < a0 + total; a++) trimStairs(f.x(a, 0), ys - 1, f.z(a, 0), f.in(), false);
+-        for (int l = 0; l < lights; l++) {
+-            int from = a0 + l * (lw + 1);
++        int from = a0;
++        for (int l = 0; l < widths.length; l++) {
++            int lw = widths[l];
+             for (int a = from; a < from + lw; a++) {
+                 for (int d = 1; d < t; d++) {
+                     int x = f.x(a, d), z = f.z(a, d);
+@@ -487,141 +530,36 @@ public final class GreatTower {
+                         else m.clear(x, y, z);
+                     }
+                 }
+-                if (lw == 2) {
++                if (lw >= 2 && (a == from || a == from + lw - 1)) {
+                     for (int d = 1; d < t; d++) trimStairs(f.x(a, d), yh, f.z(a, d), f.along(a == from ? -1 : 1), true);
+                 }
+             }
+-            if (l + 1 < lights) {
++            if (l + 1 < widths.length) {
+                 int a = from + lw;
+                 for (int y = ys; y <= yh; y++) trimWall(f.x(a, 1), y, f.z(a, 1));
+             }
+-        }
+-    }
+-
+-    // ---- bells --------------------------------------------------------------------------------
+-
+-    private void bells(int lo, int ht) {
+-        int count = w >= 21 ? 3 : w >= 15 ? 2 : 1;
+-        int beamY = lo + Math.max(5, (ht - lo) / 2);
+-        int inner0 = x0 + t + STAIR, inner1 = x1 - t - STAIR; // a frame of its own, inside the stair
+-        for (int x = inner0; x <= inner1; x++) m.set(x, beamY, 0, st.timberLog, "axis", "x");
+-        for (int i = 0; i < count; i++) {
+-            int bx = x0 + h + (2 * i - count + 1) * Math.max(1, (inner1 - inner0) / (count + 1) / 2);
+-            m.set(bx, beamY - 1, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
+-        }
+-        // The frame's posts.
+-        for (int x : new int[]{inner0, inner1}) for (int y = lo + 1; y < beamY; y++) m.set(x, y, 0, st.timberLog, "axis", "y");
+-    }
+-
+-    // ---- tops ---------------------------------------------------------------------------------
+-
+-    /** Battlements: merlons two wide, crenels one, on a course of trim, with a pinnacle mid-face on the bigger towers. */
+-    private void parapet(int ht) {
+-        for (int x = x0; x <= x1; x++) {
+-            for (int z = -h; z <= h; z++) {
+-                boolean edge = x == x0 || x == x1 || Math.abs(z) == h;
+-                if (!edge) continue;
+-                trim(x, ht, z);
+-                int a = x == x0 || x == x1 ? z + h : x - x0;
+-                if (Math.floorMod(a, 3) != 2) {
+-                    wall(x, ht + 1, z);
+-                    m.slab(x, ht + 2, z, st.trim.slab(seed, x, ht + 2, z, 0), false);
+-                }
+-            }
+-        }
+-        if (w >= 19) {
+-            for (Face f : faces()) {
+-                int x = f.x(0, 0), z = f.z(0, 0);
+-                for (int y = ht + 1; y <= ht + 2; y++) wall(x, y, z);
+-                trim(x, ht + 3, z);
+-                trimWall(x, ht + 4, z);
+-            }
+-        }
+-    }
+-
+-    private void saddleback(int ht) {
+-        for (int k = 0; k <= h; k++) {
+-            int y = ht + k, zs = h - k;
+-            for (int x = x0; x <= x1; x++) {
+-                boolean gable = x == x0 || x == x1;
+-                if (zs == 0) {
+-                    if (gable) trim(x, y, 0);
+-                    else m.slab(x, y, 0, st.ridge.slab(seed, x, y, 0, 0), false);
+-                    continue;
+-                }
+-                for (int z : new int[]{-zs, zs}) {
+-                    if (gable) trimStairs(x, y, z, z > 0 ? "north" : "south", false);
+-                    else m.stairs(x, y, z, st.roof.stairs(seed, x, y, z, 0), z > 0 ? "north" : "south", false);
+-                }
+-                if (gable) for (int z = -zs + 1; z <= zs - 1; z++) wall(x, y, z);
+-            }
+-        }
+-        for (int x : new int[]{x0, x1}) {
+-            trimWall(x, ht + h + 1, 0);
++            from += lw + 1;
+         }
+     }
+ 
+     /**
+-     * An octagonal needle spire inside the parapet, a band of trim every eighth course and
+-     * gableted lucarnes on the four cardinal faces near its foot.
++     * A clock face in the middle of the stage under the bells: a dressed ring round a disc of milky glass set back a block,
++     * with the lights of the clock room behind it. The same on all four sides, the hands at ten past ten.
+      */
+-    private void spire(int cx, int r0, int base, int height) {
+-        for (int k = 0; k < height; k++) {
+-            int y = base + k;
+-            for (int dx = -r0; dx <= r0; dx++) {
+-                for (int dz = -r0; dz <= r0; dz++) {
+-                    if (!inSpire(dx, dz, k, r0, height)) continue;
+-                    boolean shell = !inSpire(dx + 1, dz, k, r0, height) || !inSpire(dx - 1, dz, k, r0, height)
+-                            || !inSpire(dx, dz + 1, k, r0, height) || !inSpire(dx, dz - 1, k, r0, height);
+-                    if (!shell) continue;
+-                    int x = cx + dx, z = dz;
+-                    boolean band = k > 4 && k % 8 == 0;
+-                    if (!inSpire(dx, dz, k + 1, r0, height)) {
+-                        String facing = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? "west" : "east") : (dz > 0 ? "north" : "south");
+-                        if (dx == 0 && dz == 0) m.set(x, y, z, st.roof.block(seed, x, y, z, 0));
+-                        else if (band) trimStairs(x, y, z, facing, false);
+-                        else m.stairs(x, y, z, st.roof.stairs(seed, x, y, z, 0), facing, false);
+-                    } else if (band) {
+-                        trim(x, y, z);
+-                    } else {
+-                        m.set(x, y, z, st.roof.block(seed, x, y, z, 0));
+-                    }
+-                }
+-            }
+-        }
+-        // Lucarnes: little gabled openings on the cardinal faces.
+-        if (r0 >= 4) {
+-            int ly = base + 3;
+-            int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+-            for (int[] d : dirs) {
+-                int rr = (int) Math.floor((r0 + 0.49) * (1 - 3.0 / height));
+-                int ex = d[1], ez = d[0]; // along the spire face
+-                for (int s = -1; s <= 1; s++) {
+-                    int x = cx + d[0] * (rr + 1) + ex * s, z = d[1] * (rr + 1) + ez * s;
+-                    for (int y = ly; y <= ly + 2; y++) {
+-                        if (s == 0 && y < ly + 2) m.clear(x, y, z);
+-                        else wall(x, y, z);
+-                    }
+-                    m.clear(x - d[0], ly, z - d[1]);
+-                    m.clear(x - d[0], ly + 1, z - d[1]);
+-                    if (s == 0) trim(x, ly + 3, z);
+-                    else trimStairs(x, ly + 3, z, Mason.dir(-ex * s, -ez * s), false);
+-                }
+-                int x = cx + d[0] * (rr + 1), z = d[1] * (rr + 1);
+-                trimWall(x, ly + 4, z);
++    private void dial(Face f, int lo, int hi) {
++        int r = w >= 27 && hi - lo >= 15 ? 4 : w >= 19 && hi - lo >= 11 ? 3 : 2, y0 = (lo + hi) / 2;
++        for (int b = -r - 1; b <= r + 1; b++) for (int k = -r - 1; k <= r + 1; k++) {
++            double d = Math.hypot(b, k);
++            if (d > r + 1.5) continue;
++            if (d > r + 0.5) {
++                trim(f.x(b, 0), y0 + k, f.z(b, 0));
++                continue;
+             }
++            m.clear(f.x(b, 0), y0 + k, f.z(b, 0));
++            boolean hour = d > r - 0.5 && (b == 0 || k == 0);
++            boolean hand = b == 0 && k == 0 || k > 0 && Math.abs(b) == k && (b < 0 ? k <= r - 2 || r == 2 && k == 1 : d <= r);
++            m.set(f.x(b, 1), y0 + k, f.z(b, 1), hour || hand ? "minecraft:polished_blackstone" : "minecraft:white_stained_glass");
++            for (int n = 2; n < t; n++) m.clear(f.x(b, n), y0 + k, f.z(b, n));
+         }
+-        int top = base + height;
+-        trimWall(cx, top, 0);
+-        trimWall(cx, top + 1, 0);
+-        m.set(cx, top + 2, 0, "minecraft:lightning_rod");
+-    }
+-
+-    private static boolean inSpire(int dx, int dz, int k, int r0, int height) {
+-        if (k >= height) return false;
+-        double r = (r0 + 0.49) * (1 - k / (double) height);
+-        int a = Math.abs(dx), b = Math.abs(dz);
+-        if (a > r || b > r) return false;
+-        return a + b <= r * 1.42;
+     }
+ }
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerBells.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerBells.java
+new file mode 100644
+index 0000000..1cb3f4b
+--- /dev/null
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerBells.java
+@@ -0,0 +1,72 @@
++package io.github.tjhgibbs.capella.core.small;
++
++/**
++ * The bells of a {@link GreatTower}: a frame of oak standing free of the walls, as it must so that the swing does not shake them,
++ * with the great bell in the middle and small ones at the corners. In a tall belfry a gallery goes round at the bell's lip.
++ */
++final class GreatTowerBells {
++    /** Radius of the bell at each height from the lip up, by size. */
++    private static final int[][] PROFILE = {{}, {1, 1, 0}, {2, 1, 1, 0}, {3, 2, 2, 2, 1, 0}};
++    private static final String BRONZE = "minecraft:waxed_exposed_cut_copper";
++
++    private final GreatTower g;
++    private final GreatTowerRooms rooms;
++
++    GreatTowerBells(GreatTower g, GreatTowerRooms rooms) {
++        this.g = g;
++        this.rooms = rooms;
++    }
++
++    static int height(int r) {
++        return PROFILE[r].length;
++    }
++
++    /** A bronze bell whose crown is at {@code top}: hollow, with a flared lip and a clapper. */
++    static void bell(Mason m, int cx, int top, int cz, int r) {
++        int[] p = PROFILE[r];
++        int lip = top - p.length + 1;
++        for (int n = 0; n < p.length; n++) {
++            int y = lip + n, above = n + 1 < p.length ? p[n + 1] : -1;
++            for (int u = -p[n]; u <= p[n]; u++) for (int v = -p[n]; v <= p[n]; v++) {
++                if (Math.hypot(u, v) > p[n] + 0.5) continue;
++                boolean shell = Math.hypot(Math.abs(u) + 1, v) > p[n] + 0.5 || Math.hypot(u, Math.abs(v) + 1) > p[n] + 0.5;
++                boolean covered = above >= 0 && Math.hypot(u, v) <= above + 0.5;
++                if (!covered && above >= 0) {
++                    m.stairs(cx + u, y, cz + v, "minecraft:waxed_exposed_cut_copper_stairs", Math.abs(u) >= Math.abs(v) ? Mason.dir(-u, 0) : Mason.dir(0, -v), false);
++                } else if (shell || above < 0) m.set(cx + u, y, cz + v, BRONZE);
++                else if (u == 0 && v == 0) m.set(cx, y, cz, n == 0 ? "minecraft:polished_blackstone_wall" : "minecraft:iron_chain", n == 0 ? new String[0] : new String[]{"axis", "y"});
++            }
++        }
++    }
++
++    /** {@code up} is where feet go on the gallery, or less than nothing where there is none. */
++    void build(int y, int up, int ht) {
++        int q = g.q, cx = g.cx, p = up > 0 ? q - 1 : q;
++        Mason m = g.m;
++        int r = Math.max(1, Math.min(3, q - 3));
++        int roof = ht - 3;
++        // The lip hangs over the heads of anyone below, or level with the gallery.
++        while (r > 1 && roof - height(r) < y + 3) r--;
++        int beam = Math.min(roof, up > 0 ? up + height(r) + 1 : y + 3 + height(r) + 1);
++        String log = g.st.timberLog;
++        for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
++            for (int k = y; k < beam; k++) m.set(cx + sx * p, k, sz * p, log, "axis", "y");
++            // Braces under the head beams.
++            g.bracket(g.st.timberStairs, cx + sx * (p - 1), beam - 1, sz * p, Mason.dir(sx, 0));
++            g.bracket(g.st.timberStairs, cx + sx * p, beam - 1, sz * (p - 1), Mason.dir(0, sz));
++        }
++        for (int k = -p; k <= p; k++) for (int s : new int[]{-1, 1}) {
++            m.set(cx + k, beam, s * p, log, "axis", "x");
++            if (Math.abs(k) < p) m.set(cx + s * p, beam, k, log, "axis", "z");
++        }
++        for (int k = -p + 1; k < p; k++) m.set(cx + k, beam, 0, log, "axis", "x");
++        bell(m, cx, beam - 1, 0, r);
++        int c = p - 1;
++        if (c > r) for (int s : new int[]{-1, 1}) {
++            for (int k = -p + 1; k < p; k++) m.set(cx + k, beam, s * c, log, "axis", "x");
++            for (int sz : new int[]{-1, 1}) m.set(cx + s * c, beam - 1, sz * c, "minecraft:bell", "attachment", "ceiling", "facing", "north");
++        }
++        rooms.lamps(y, up > 0 ? up : ht);
++        if (up > 0) rooms.lamps(up, ht);
++    }
++}
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerCrown.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerCrown.java
+new file mode 100644
+index 0000000..db83792
+--- /dev/null
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerCrown.java
+@@ -0,0 +1,264 @@
++package io.github.tjhgibbs.capella.core.small;
++
++import io.github.tjhgibbs.capella.core.kit.TowerCap;
++import io.github.tjhgibbs.capella.core.kit.WallStair;
++
++/**
++ * The top of a {@link GreatTower}: battlements carried out a block on corbels, so there is a walk behind them whatever stands
++ * inside, and the walk reached from the stair on foot.
++ *
++ * <ul>
++ *   <li>Flat: a roof with a hood over the stair head and a beacon in the middle.</li>
++ *   <li>Spire: an octagonal needle with a door to the walk in each face, and inside it the carpenters' mast with ladders
++ *       to lookouts high up, as at Salisbury.</li>
++ *   <li>Saddleback: a gabled watch loft between two walks.</li>
++ * </ul>
++ */
++final class GreatTowerCrown {
++    private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
++    /** Between one stage of boards in a spire and the next. */
++    private static final int STAGE = 9;
++
++    private final GreatTower g;
++    private final Mason m;
++    private final Style st;
++    private final double seed;
++    private final int ht, cx, h, a;
++
++    GreatTowerCrown(GreatTower g, int ht) {
++        this.g = g;
++        this.ht = ht;
++        m = g.m;
++        st = g.st;
++        seed = g.seed;
++        cx = g.cx;
++        h = g.h;
++        a = g.a;
++    }
++
++    void build() {
++        TowerCap cap = g.spec.cap() == null ? TowerCap.FLAT : g.spec.cap();
++        parapet(cap == TowerCap.SADDLEBACK);
++        // Under a roof of its own the top floor is boarded.
++        if (cap != TowerCap.FLAT) for (int x = cx - a; x <= cx + a; x++) for (int z = -a; z <= a; z++) {
++            if (!m.air(x, ht - 1, z) && !g.hatch.contains(WallStair.column(x, z))) m.set(x, ht - 1, z, st.timber);
++        }
++        switch (cap) {
++            case SPIRE -> spire(a + 1, (int) Math.round(Math.max(ht * 0.8, g.w * 3.0)));
++            case SADDLEBACK -> saddleback();
++            default -> beacon();
++        }
++    }
++
++    // ---- battlements --------------------------------------------------------------------------
++
++    /** The ring a block outside the walls: merlons in threes and twos from the middle of each face, so both halves match. */
++    private void parapet(boolean gabled) {
++        for (GreatTower.Face f : g.faces()) {
++            boolean gable = gabled && f.nx() != 0;
++            for (int b = -h; b <= h; b++) {
++                // A gable rises straight from the wall; only the ends of the side walks are closed here.
++                if (gable && Math.abs(b) <= a + 1) continue;
++                int x = f.x(b, -1), z = f.z(b, -1);
++                if (!m.air(x, ht, z)) continue;
++                g.trimStairs(x, ht - 1, z, f.in(), true);
++                if (b % 2 == 0) g.trimStairs(x, ht - 2, z, f.in(), true);
++                g.trim(x, ht, z);
++                if (Math.abs(b) % 3 == 2) continue;
++                g.wall(x, ht + 1, z);
++                if (b == 0 && g.w >= 19) {
++                    g.wall(x, ht + 2, z);
++                    g.trim(x, ht + 3, z);
++                    g.trimWall(x, ht + 4, z);
++                } else m.slab(x, ht + 2, z, st.trim.slab(seed, x, ht + 2, z, 0), false);
++            }
++        }
++    }
++
++    // ---- flat ---------------------------------------------------------------------------------
++
++    private void beacon() {
++        // A hood on posts keeps the rain off the stair.
++        int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
++        for (long c : g.hatch) {
++            int x = (int) (c >> 32), z = (int) c;
++            x0 = Math.min(x0, x);
++            x1 = Math.max(x1, x);
++            z0 = Math.min(z0, z);
++            z1 = Math.max(z1, z);
++        }
++        x0--;
++        z0--;
++        x1++;
++        z1++;
++        boolean along = x1 - x0 > z1 - z0;
++        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
++            boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
++            if (corner) for (int y = ht; y < ht + 3; y++) m.set(x, y, z, st.timberLog, "axis", "y");
++            int e = along ? Math.min(z - z0, z1 - z) : Math.min(x - x0, x1 - x);
++            if (e == 0) m.stairs(x, ht + 3, z, st.roof.stairs(seed, x, ht + 3, z, 0), along ? z == z0 ? "south" : "north" : x == x0 ? "east" : "west", false);
++            else {
++                m.set(x, ht + 3, z, st.timber);
++                m.slab(x, ht + 4, z, st.roof.slab(seed, x, ht + 4, z, 0), false);
++            }
++        }
++        // A cresset on a stepped base.
++        int r = a >= 7 ? 2 : 1;
++        for (int u = -r; u <= r; u++) for (int z = -r; z <= r; z++) {
++            int e = Math.max(Math.abs(u), Math.abs(z)), x = cx + u;
++            if (!m.air(x, ht, z)) continue;
++            if (e < r) g.trim(x, ht, z);
++            else if (Math.abs(u) == Math.abs(z)) m.slab(x, ht, z, st.trim.slab(seed, x, ht, z, 0), false);
++            else g.trimStairs(x, ht, z, Math.abs(u) == r ? Mason.dir(-u, 0) : Mason.dir(0, -z), false);
++        }
++        g.trim(cx, ht + 1, 0);
++        m.set(cx, ht + 2, 0, "minecraft:campfire", "lit", "true");
++        for (int[] d : SIDES) {
++            if (r == 2) g.trim(cx + d[0], ht + 1, d[1]);
++            if (r == 2) m.set(cx + d[0], ht + 2, d[1], "minecraft:iron_bars");
++        }
++    }
++
++    // ---- saddleback ---------------------------------------------------------------------------
++
++    private void saddleback() {
++        int eave = a + 1, foot = ht + 3;
++        for (int x = g.x0; x <= g.x1; x++) {
++            boolean gable = x == g.x0 || x == g.x1;
++            for (int z = -eave; z <= eave; z++) if (gable || Math.abs(z) == eave) {
++                for (int y = ht; y < foot; y++) g.wall(x, y, z);
++            }
++            for (int k = 0; k <= eave; k++) {
++                int y = foot + k, zs = eave - k;
++                if (zs == 0) {
++                    if (gable) g.trim(x, y, 0);
++                    else m.slab(x, y, 0, st.ridge.slab(seed, x, y, 0, 0), false);
++                    continue;
++                }
++                for (int z : new int[]{-zs, zs}) {
++                    if (gable) g.trimStairs(x, y, z, z > 0 ? "north" : "south", false);
++                    else m.stairs(x, y, z, st.roof.stairs(seed, x, y, z, 0), z > 0 ? "north" : "south", false);
++                }
++                if (gable) for (int z = -zs + 1; z <= zs - 1; z++) g.wall(x, y, z);
++            }
++        }
++        for (int x : new int[]{g.x0, g.x1}) {
++            g.trimWall(x, foot + eave + 1, 0);
++            // Three stepped lights under the gable.
++            for (int b = -2; b <= 2; b += 2) for (int y = ht + 2; y < foot + Math.min(eave - 3, 4) - Math.abs(b) / 2; y++) {
++                m.set(x, y, b, st.glassPlain.block(seed, x, y, b, 0));
++            }
++        }
++        // Ties across from wall to wall, each with a king post and two lamps.
++        for (int x = g.x0 + 3; x <= g.x1 - 3; x++) {
++            if ((x - cx) % 4 != 0) continue;
++            for (int z = -a; z <= a; z++) m.set(x, foot, z, st.timberLog, "axis", "z");
++            for (int y = foot + 1; y < foot + eave; y++) m.set(x, y, 0, st.timberLog, "axis", "y");
++            for (int s : new int[]{-1, 1}) m.set(x, foot - 1, s * (a - 2), "minecraft:lantern", "hanging", "true");
++        }
++        // A door to the walk on each side.
++        for (int s : new int[]{-1, 1}) {
++            int z = s * eave;
++            for (int b = -1; b <= 1; b++) for (int y = ht; y <= ht + 2; y++) if (b != 0 || y == ht + 2) g.trim(cx + b, y, z);
++            m.set(cx, ht, z, st.door, "facing", Mason.dir(0, s), "half", "lower", "hinge", "left");
++            m.set(cx, ht + 1, z, st.door, "facing", Mason.dir(0, s), "half", "upper", "hinge", "left");
++        }
++        if (!g.spec.furnished()) return;
++        // The watchman's own things, at the end the stair does not come up by.
++        int e = (int) (g.hatch.iterator().next() >> 32) > cx ? -1 : 1, x = cx + e * (h - 1);
++        String bed = st.carpet.replace("_carpet", "_bed");
++        for (int s : new int[]{-1, 1}) {
++            m.set(x, ht, s * 3, bed, "part", "head", "facing", Mason.dir(0, s));
++            m.set(x, ht, s * 2, bed, "part", "foot", "facing", Mason.dir(0, s));
++            m.set(x, ht, s, "minecraft:chest", "facing", Mason.dir(-e, 0));
++        }
++        m.set(x, ht, 0, "minecraft:barrel", "facing", "up");
++        m.set(x, ht + 1, 0, "minecraft:candle", "candles", "4", "lit", "true");
++    }
++
++    // ---- spire --------------------------------------------------------------------------------
++
++    private void spire(int r0, int height) {
++        for (int k = 0; k < height; k++) {
++            int y = ht + k;
++            for (int dx = -r0; dx <= r0; dx++) for (int z = -r0; z <= r0; z++) {
++                if (!in(dx, z, k, r0, height)) continue;
++                boolean shell = !in(dx + 1, z, k, r0, height) || !in(dx - 1, z, k, r0, height) || !in(dx, z + 1, k, r0, height) || !in(dx, z - 1, k, r0, height);
++                if (!shell) continue;
++                int x = cx + dx;
++                boolean band = k > 4 && k % 8 == 0;
++                if (!in(dx, z, k + 1, r0, height)) {
++                    String facing = Math.abs(dx) >= Math.abs(z) ? dx > 0 ? "west" : "east" : z > 0 ? "north" : "south";
++                    if (dx == 0 && z == 0) m.set(x, y, z, st.roof.block(seed, x, y, z, 0));
++                    else if (band) g.trimStairs(x, y, z, facing, false);
++                    else m.stairs(x, y, z, st.roof.stairs(seed, x, y, z, 0), facing, false);
++                } else if (band) g.trim(x, y, z);
++                else m.set(x, y, z, st.roof.block(seed, x, y, z, 0));
++            }
++        }
++        int last = mast(r0, height);
++        for (GreatTower.Face f : g.faces()) {
++            doorway(f, r0);
++            // Lights to see out of from each stage of the mast.
++            for (int y = ht + STAGE; y <= last; y += STAGE) {
++                int d = h - radius(y - ht + 1, r0, height);
++                m.set(f.x(0, d), y + 1, f.z(0, d), "minecraft:iron_bars");
++            }
++        }
++        int top = ht + height;
++        g.trimWall(cx, top, 0);
++        g.trimWall(cx, top + 1, 0);
++        m.set(cx, top + 2, 0, "minecraft:lightning_rod");
++    }
++
++    private static int radius(int k, int r0, int height) {
++        return (int) Math.floor((r0 + 0.49) * (1 - k / (double) height));
++    }
++
++    /** A gableted doorway to the walk, in the middle of a face. */
++    private void doorway(GreatTower.Face f, int r0) {
++        int d = h - r0;
++        for (int b = -1; b <= 1; b++) for (int y = ht; y <= ht + 2; y++) {
++            if (b == 0 && y < ht + 2) m.clear(f.x(b, d), y, f.z(b, d));
++            else g.trim(f.x(b, d), y, f.z(b, d));
++        }
++        for (int s : new int[]{-1, 1}) g.trimStairs(f.x(s, d), ht + 3, f.z(s, d), f.along(-s), false);
++        g.trim(f.x(0, d), ht + 3, f.z(0, d));
++        g.trimWall(f.x(0, d), ht + 4, f.z(0, d));
++    }
++
++    /**
++     * The mast the spire was built round, with a ladder up it and a stage of boards every nine blocks for as long as there is
++     * room to turn round. Returns the top stage.
++     */
++    private int mast(int r0, int height) {
++        int last = ht;
++        while (radius(last + STAGE - ht + 2, r0, height) >= 3) last += STAGE;
++        for (int y = ht; y < last + 5; y++) m.set(cx, y, 0, st.timberLog, "axis", "y");
++        for (int y = ht + STAGE; y <= last; y += STAGE) {
++            for (int dx = -r0; dx <= r0; dx++) for (int z = -r0; z <= r0; z++) {
++                if (in(dx, z, y - 1 - ht, r0, height) && m.air(cx + dx, y - 1, z)) m.set(cx + dx, y - 1, z, st.timber);
++            }
++            m.set(cx - 1, y + 2, 0, "minecraft:lantern", "hanging", "true");
++            m.set(cx - 1, y + 3, 0, st.timberLog, "axis", "x");
++        }
++        for (int y = ht; y <= last && last > ht; y++) m.set(cx + 1, y, 0, "minecraft:ladder", "facing", "east");
++        // Arms from the mast over the lowest room, for its lamps.
++        for (int[] d : SIDES) {
++            if (last > ht && d[0] == 1) continue;
++            int n = Math.max(2, r0 / 2);
++            for (int k = 1; k <= n; k++) m.set(cx + d[0] * k, ht + 4, d[1] * k, st.timberLog, "axis", d[0] != 0 ? "x" : "z");
++            m.set(cx + d[0] * n, ht + 3, d[1] * n, "minecraft:lantern", "hanging", "true");
++        }
++        if (g.spec.furnished() && last > ht) m.set(cx, last, 1, "minecraft:chest", "facing", "south");
++        return last;
++    }
++
++    private static boolean in(int dx, int dz, int k, int r0, int height) {
++        if (k >= height) return false;
++        double r = (r0 + 0.49) * (1 - k / (double) height);
++        int a = Math.abs(dx), b = Math.abs(dz);
++        if (a > r || b > r) return false;
++        return a + b <= r * 1.42;
++    }
++}
+diff --git a/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerRooms.java b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerRooms.java
+new file mode 100644
+index 0000000..e6089da
+--- /dev/null
++++ b/core/src/main/java/io/github/tjhgibbs/capella/core/small/GreatTowerRooms.java
+@@ -0,0 +1,510 @@
++package io.github.tjhgibbs.capella.core.small;
++
++import io.github.tjhgibbs.capella.core.hash.Hash;
++
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.List;
++
++/**
++ * What the storeys of a {@link GreatTower} are for. Real towers were put to every use a strong dry room could have: the parish
++ * chest and the muniments, a chapel of St Michael high up, a watchman's lodging, a gaol, the masons' tracing floor, and the
++ * windlass that lifted everything else. Each room has an island in the middle to fight round and goods along the walls, never
++ * in the way of the stair; a gallery over it belongs to the same room.
++ */
++final class GreatTowerRooms {
++    enum Room {
++        HALL(false), RINGING(true), CLOCK(true), TREASURY(false), WATCH(true), LIBRARY(true), CHAPEL(false), STORE(true), WORKSHOP(true),
++        GAOL(false), ARMOURY(false), KITCHEN(false), WINDLASS(true), OBSERVATORY(false);
++
++        /** Floored in boards rather than stone. */
++        final boolean boards;
++
++        Room(boolean boards) {
++            this.boards = boards;
++        }
++    }
++
++    /** A place against a wall, {@code (dx, dz)} into the room; {@code tall} when there is wall behind it three high. */
++    private record Spot(int x, int z, int dx, int dz, boolean tall) {
++        String in() {
++            return Mason.dir(dx, dz);
++        }
++
++        String out() {
++            return Mason.dir(-dx, -dz);
++        }
++    }
++
++    private final GreatTower g;
++    private final Mason m;
++    private final Style st;
++    private final int cx, a, q;
++
++    GreatTowerRooms(GreatTower g) {
++        this.g = g;
++        m = g.m;
++        st = g.st;
++        cx = g.cx;
++        a = g.a;
++        q = g.q;
++    }
++
++    /**
++     * The uses from the door up: the hall, the clock behind its faces, the ringers next to it, and for the rest first a treasury
++     * and a watch room, then whatever the seed draws, each once before any comes again.
++     */
++    List<Room> choose(int n, int clock) {
++        List<Room> out = new ArrayList<>();
++        for (int i = 0; i < n; i++) out.add(null);
++        out.set(0, Room.HALL);
++        if (clock > 0) out.set(clock, Room.CLOCK);
++        int ring = clock == n - 1 ? n - 2 : n - 1;
++        if (ring > 0) out.set(ring, Room.RINGING);
++        List<Room> pool = new ArrayList<>(List.of(Room.values()).subList(Room.LIBRARY.ordinal(), Room.values().length));
++        pool.sort(Comparator.comparingDouble(r -> Hash.hash(g.seed, "tower-use", r.ordinal())));
++        pool.addAll(0, List.of(Room.TREASURY, Room.WATCH));
++        int free = (int) out.stream().filter(r -> r == null).count();
++        List<Room> use = new ArrayList<>();
++        for (int i = 0; i < free; i++) use.add(pool.get(i % pool.size()));
++        if (free <= pool.size()) use.sort(Comparator.comparingDouble(r -> Hash.hash(g.seed, "tower-order", r.ordinal())));
++        for (int i = 0, k = 0; i < n; i++) if (out.get(i) == null) out.set(i, use.get(k++));
++        return out;
++    }
++
++    // ---- setting things down ------------------------------------------------------------------
++
++    private boolean free(int x, int y, int z) {
++        return m.air(x, y, z) && !g.way.contains(GreatTower.key(x, y, z));
++    }
++
++    boolean put(int x, int y, int z, String name, String... props) {
++        if (!free(x, y, z)) return false;
++        m.set(x, y, z, name, props);
++        return true;
++    }
++
++    /** Only on top of something. */
++    private boolean set(int x, int y, int z, String name, String... props) {
++        return !m.air(x, y - 1, z) && put(x, y, z, name, props);
++    }
++
++    private void log(int x, int y, int z, String axis) {
++        put(x, y, z, st.timberLog, "axis", axis);
++    }
++
++    private void step(int x, int y, int z, String facing) {
++        set(x, y, z, st.timberStairs, "facing", facing, "half", "bottom");
++    }
++
++    private void table(int x, int y, int z) {
++        set(x, y, z, st.timberSlab, "type", "top");
++    }
++
++    private void candles(int x, int y, int z, int n) {
++        set(x, y, z, "minecraft:candle", "candles", String.valueOf(n), "lit", "true");
++    }
++
++    private String stone(int x, int y, int z) {
++        return st.trim.block(g.seed, x, y, z, 0);
++    }
++
++    /** Hangs a lantern four blocks over the floor, on a chain from whatever is above. */
++    void lamp(int x, int y, int z, int top) {
++        int at = y + 4;
++        while (at > y + 2 && !m.air(x, at, z)) at--;
++        int roof = at + 1;
++        while (roof < top && m.air(x, roof, z)) roof++;
++        if (m.air(x, roof, z) || m.get(x, roof, z).name.endsWith("_wall")) return;
++        for (int k = at; k < roof; k++) if (!free(x, k, z)) return;
++        m.set(x, at, z, "minecraft:lantern", "hanging", "true");
++        for (int k = at + 1; k < roof; k++) m.set(x, k, z, "minecraft:iron_chain", "axis", "y");
++    }
++
++    /** Lamps over the corners of the square inside the stair, and between them in a broad tower. */
++    void lamps(int y, int top) {
++        for (int sx : new int[]{-1, 0, 1}) for (int sz : new int[]{-1, 0, 1}) {
++            if (sx == 0 && sz == 0 || q < 7 && (sx == 0 || sz == 0)) continue;
++            lamp(cx + sx * q, y, sz * q, top);
++        }
++    }
++
++    /** The free stretches of wall at a level, each in order along its wall. */
++    private List<List<Spot>> walls(int y) {
++        List<List<Spot>> out = new ArrayList<>();
++        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
++            List<Spot> run = new ArrayList<>();
++            for (int k = -a + 1; k <= a; k++) {
++                int x = cx - d[0] * a + (d[0] == 0 ? k : 0), z = -d[1] * a + (d[1] == 0 ? k : 0);
++                if (k < a && clearOfStair(x, y, z) && !(y == 0 && d[0] == 1 && Math.abs(z) <= 3)) {
++                    boolean tall = free(x, y + 2, z);
++                    for (int n = 0; n < 3; n++) tall &= solid(x - d[0], y + n, z - d[1]);
++                    run.add(new Spot(x, z, d[0], d[1], tall));
++                } else if (!run.isEmpty()) {
++                    out.add(run);
++                    run = new ArrayList<>();
++                }
++            }
++        }
++        return out;
++    }
++
++    private boolean solid(int x, int y, int z) {
++        var s = m.get(x, y, z);
++        return s != null && !s.name.contains("glass") && !s.name.endsWith("_wall") && !s.name.contains("trapdoor");
++    }
++
++    /** Level floor with nobody going up or down within two blocks. */
++    private boolean clearOfStair(int x, int y, int z) {
++        if (!free(x, y, z) || m.air(x, y - 1, z)) return false;
++        for (int i = -2; i <= 2; i++) for (int k = -2; k <= 2; k++) for (int n = 0; n < 2; n++) {
++            if (g.way.contains(GreatTower.key(x + i, y + n, z + k))) return false;
++        }
++        return true;
++    }
++
++    // ---- rooms --------------------------------------------------------------------------------
++
++    /** A room from its floor {@code y} to the floor {@code top} above, with a gallery at {@code up} ({@code y} when it has none). */
++    void furnish(Room room, int y, int up, int top, int face) {
++        boolean gallery = up > y;
++        if (gallery) for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
++            // Posts under the corners of the gallery.
++            for (int k = y; k < up - 1; k++) log(cx + sx * (q - 1), k, sz * (q - 1), "y");
++        }
++        lamps(y, gallery ? up : top);
++        if (gallery) lamps(up, top);
++        if (room == Room.CLOCK) motion(face, y, up, top);
++        if (room == Room.RINGING) ropes(y, top);
++        if (!g.spec.furnished()) return;
++        int c = Math.max(1, Math.min(3, q - (gallery ? 2 : 1)));
++        island(room, y, c);
++        // A broad floor has more to hide behind than what is in the middle.
++        if (q >= 8) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int k = -1; k <= 1; k++) {
++            int x = cx + d[0] * (q - 3) + d[1] * k, z = d[1] * (q - 3) + d[0] * k;
++            stack(room, x, y, z, k == 0 ? 2 : 1);
++        }
++        along(room, y, false);
++        if (gallery) along(room, up, true);
++    }
++
++    private void stack(Room room, int x, int y, int z, int high) {
++        for (int n = 0; n < high; n++) switch (room) {
++            case HALL, CHAPEL, CLOCK -> {
++                if (n == 0) set(x, y, z, stone(x, y, z));
++                else candles(x, y + n, z, 4);
++            }
++            case STORE, KITCHEN, WATCH, ARMOURY -> set(x, y + n, z, "minecraft:barrel", "facing", "up");
++            case LIBRARY, OBSERVATORY -> set(x, y + n, z, "minecraft:bookshelf");
++            case GAOL -> set(x, y + n, z, "minecraft:iron_bars");
++            default -> set(x, y + n, z, st.timber);
++        }
++    }
++
++    private void island(Room room, int y, int c) {
++        switch (room) {
++            case HALL -> {
++                // The old bell, cracked and taken down, on a stepped base.
++                for (int u = -c; u <= c; u++) for (int z = -c; z <= c; z++) {
++                    int edge = Math.max(Math.abs(u), Math.abs(z));
++                    if (edge < c || c == 1) set(cx + u, y, z, stone(cx + u, y, z));
++                    else if (Math.abs(u) != Math.abs(z)) set(cx + u, y, z, st.trim.stairs(g.seed, cx + u, y, z, 0), "facing", Math.abs(u) == c ? Mason.dir(-u, 0) : Mason.dir(0, -z), "half", "bottom");
++                    else set(cx + u, y, z, st.trim.slab(g.seed, cx + u, y, z, 0), "type", "bottom");
++                }
++                GreatTowerBells.bell(m, cx, y + GreatTowerBells.height(Math.max(1, c - 1)), 0, Math.max(1, c - 1));
++            }
++            case RINGING -> {
++                // Boxes for the ringers to stand on, each by its own rope.
++                for (int[] r : ring(c)) {
++                    int ux = Integer.signum(r[0]), uz = Integer.signum(r[1]);
++                    if (c > 1) set(cx + r[0] - ux, y, r[1] - uz, st.timberSlab, "type", "bottom");
++                }
++                if (c > 2) table(cx, y, 0);
++            }
++            case CLOCK -> {
++                // The movement: an iron bedstead with the going train in it, a great wheel and a small one.
++                int half = Math.max(1, c - 1);
++                for (int u : new int[]{-half, half}) for (int z : new int[]{-1, 1}) {
++                    for (int k = 0; k < 3; k++) set(cx + u, y + k, z, "minecraft:iron_bars");
++                    set(cx + u, y + 3, z, "minecraft:polished_blackstone_slab", "type", "bottom");
++                }
++                for (int u = -half + 1; u < half; u++) for (int z : new int[]{-1, 1}) set(cx + u, y, z, "minecraft:polished_blackstone_slab", "type", "bottom");
++                for (int u = -half; u <= half; u++) {
++                    set(cx + u, y, 0, "minecraft:polished_blackstone");
++                    boolean wheel = u == -half || u == half || u == 0;
++                    set(cx + u, y + 1, 0, wheel ? "minecraft:waxed_exposed_cut_copper" : "minecraft:iron_bars");
++                    if (wheel && half > 1 || u == 0) set(cx + u, y + 2, 0, "minecraft:waxed_exposed_cut_copper");
++                }
++            }
++            case TREASURY -> {
++                // A strongroom of iron, its gate on the side away from the door.
++                for (int u = -c; u <= c; u++) for (int z = -c; z <= c; z++) {
++                    boolean edge = Math.max(Math.abs(u), Math.abs(z)) == c, corner = Math.abs(u) == c && Math.abs(z) == c;
++                    if (corner) for (int k = 0; k < 3; k++) set(cx + u, y + k, z, k == 2 ? st.trim.slab(g.seed, cx + u, y + k, z, 0) : stone(cx + u, y + k, z));
++                    else if (edge && !(u == c && z == 0)) for (int k = 0; k < 2; k++) set(cx + u, y + k, z, "minecraft:iron_bars");
++                    else if (!edge && c > 1 && (u < c - 1 || Math.abs(z) == c - 1)) {
++                        if (u == -c + 1 || Math.abs(z) == c - 1 && c > 2) {
++                            set(cx + u, y, z, (u + z) % 2 == 0 ? "minecraft:chest" : "minecraft:decorated_pot", "facing", "east");
++                        } else set(cx + u, y, z, st.carpet);
++                    }
++                }
++                if (c == 1) set(cx, y, 0, "minecraft:chest", "facing", "east");
++            }
++            case WATCH -> {
++                // A table with the watch's supper on it, and stools.
++                for (int u = -c + 1; u < c; u++) {
++                    table(cx + u, y, 0);
++                    step(cx + u, y, -1, "north");
++                    step(cx + u, y, 1, "south");
++                }
++                candles(cx, y + 1, 0, 4);
++                if (c > 1) for (int u : new int[]{-c, c}) set(cx + u, y, 0, "minecraft:barrel", "facing", "up");
++            }
++            case LIBRARY -> {
++                // Two presses back to back with a desk at each end.
++                for (int u = -c + 1; u < c; u++) for (int z : c > 1 ? new int[]{-1, 1} : new int[]{0}) for (int k = 0; k < 2; k++) set(cx + u, y + k, z, "minecraft:bookshelf");
++                for (int s : new int[]{-1, 1}) set(cx + s * c, y, 0, "minecraft:lectern", "facing", Mason.dir(s, 0));
++                if (c > 1) {
++                    for (int u = -c + 1; u < c; u++) set(cx + u, y, 0, st.timber);
++                    candles(cx, y + 1, 0, 3);
++                }
++            }
++            case CHAPEL -> {
++                // St Michael's altar to the east, and kneelers before it.
++                for (int z = -c + 1; z < c; z++) {
++                    set(cx + c, y, z, stone(cx + c, y, z));
++                    if (c > 1) set(cx + c - 1, y, z, st.carpet);
++                }
++                for (int s : new int[]{-1, 1}) candles(cx + c, y + 1, s * (c - 1), 4);
++                if (c > 1) set(cx + c, y + 1, 0, stone(cx + c, y + 1, 0));
++                if (c > 1) set(cx + c, y + 2, 0, st.trim.wall(g.seed, cx + c, y + 2, 0, 0));
++                for (int u = -c; u <= c - 3 || u == -c; u += 2) for (int z = -c; z <= c; z++) if (z != 0) step(cx + u, y, z, "west");
++            }
++            case STORE -> {
++                // Casks in two tiers with a way between, and a load on the hoist.
++                for (int s : new int[]{-1, 1}) for (int u = -c; u <= c; u++) {
++                    set(cx + u, y, s * Math.min(c, 2), "minecraft:barrel", "facing", s < 0 ? "south" : "north");
++                    if (Math.abs(u) < c) set(cx + u, y + 1, s * Math.min(c, 2), "minecraft:barrel", "facing", s < 0 ? "south" : "north");
++                }
++                for (int k = 3; k <= 4; k++) put(cx, y + k, 0, k == 3 ? "minecraft:hay_block" : "minecraft:iron_chain", "axis", "y");
++                for (int k = 5; k < 24 && m.air(cx, y + k, 0); k++) m.set(cx, y + k, 0, "minecraft:iron_chain", "axis", "y");
++            }
++            case WORKSHOP -> {
++                // A bench either side of a beam on trestles, half squared.
++                for (int u = -c; u <= c; u++) {
++                    if (Math.abs(u) == c || u == 0) step(cx + u, y, 0, Mason.dir(u <= 0 ? 1 : -1, 0));
++                    log(cx + u, y + 1, 0, "x");
++                }
++                if (c > 1) for (int s : new int[]{-1, 1}) {
++                    set(cx - s, y, s * 2, "minecraft:crafting_table");
++                    table(cx, y, s * 2);
++                    set(cx + s, y, s * 2, s < 0 ? "minecraft:stonecutter" : "minecraft:smithing_table");
++                }
++            }
++            case GAOL -> {
++                // Two cells back to back, each with straw and a bucket, their gates standing open.
++                for (int u = -c; u <= c; u++) for (int z = -c; z <= c; z++) {
++                    boolean edge = Math.max(Math.abs(u), Math.abs(z)) == c;
++                    if (Math.abs(u) == c && Math.abs(z) == c || z == 0 && Math.abs(u) == c) for (int k = 0; k < 3; k++) set(cx + u, y + k, z, stone(cx + u, y + k, z));
++                    else if (z == 0) for (int k = 0; k < 3; k++) set(cx + u, y + k, z, stone(cx + u, y + k, z));
++                    else if (edge && !(Math.abs(z) == c && u == 0)) for (int k = 0; k < 3; k++) set(cx + u, y + k, z, "minecraft:iron_bars");
++                }
++                if (c > 1) for (int s : new int[]{-1, 1}) {
++                    set(cx - c + 1, y, s, "minecraft:hay_block", "axis", "y");
++                    set(cx + c - 1, y, s, "minecraft:cauldron");
++                }
++            }
++            case ARMOURY -> {
++                // Butts to shoot at across the floor, and a fletcher's bench between.
++                for (int s : new int[]{-1, 1}) {
++                    log(cx + s * c, y, 0, "y");
++                    set(cx + s * c, y + 1, 0, "minecraft:hay_block", "axis", "x");
++                    set(cx + s * c, y + 2, 0, "minecraft:hay_block", "axis", "x");
++                }
++                for (int z = -c + 1; z < c; z++) set(cx, y, z, z == 0 ? "minecraft:fletching_table" : st.timber);
++                if (c > 1) for (int s : new int[]{-1, 1}) set(cx, y + 1, s, "minecraft:iron_bars");
++            }
++            case KITCHEN -> {
++                // An open hearth on a raised curb.
++                for (int u = -c; u <= c; u++) for (int z = -c; z <= c; z++) {
++                    int edge = Math.max(Math.abs(u), Math.abs(z));
++                    if (edge == 0) set(cx, y, 0, "minecraft:campfire", "lit", "true");
++                    else if (edge == 1) set(cx + u, y, z, "minecraft:bricks");
++                    else if (edge == c && z == c && Math.abs(u) < c) table(cx + u, y, z);
++                    else if (edge == c && z == -c && Math.abs(u) < c) set(cx + u, y, z, u % 2 == 0 ? "minecraft:cauldron" : "minecraft:barrel");
++                }
++            }
++            case WINDLASS -> {
++                // A treadwheel, such as still hangs over the vaults at Beauvais, big enough to walk in.
++                int r = c > 1 ? 2 : 1, hub = y + r;
++                for (int u = -r; u <= r; u++) for (int k = -r; k <= r; k++) {
++                    double d = Math.hypot(u, k);
++                    if (d > r + 0.5 || u == 0 && k == 0) continue;
++                    put(cx + u, hub + k, 0, d > r - 0.5 ? st.timber : st.timberFence);
++                }
++                for (int z = -c; z <= c; z++) log(cx, hub, z, "z");
++                for (int s : new int[]{-1, 1}) if (c > 1) {
++                    for (int k = 0; k < r; k++) log(cx, y + k, s * c, "y");
++                    step(cx - 1, y, s * c, "east");
++                    step(cx + 1, y, s * c, "west");
++                }
++                for (int k = 1; c > 1 && k < 24 && m.air(cx, hub + k, 1); k++) m.set(cx, hub + k, 1, "minecraft:iron_chain", "axis", "y");
++            }
++            case OBSERVATORY -> {
++                // A brass armillary on a round stone table.
++                for (int u = -c; u <= c; u++) for (int z = -c; z <= c; z++) {
++                    double d = Math.hypot(u, z);
++                    if (d < 1.5 && c > 1) set(cx + u, y, z, stone(cx + u, y, z));
++                    else if (c > 1 && d <= c + 0.3 && d > c - 0.7 && (u == 0 || z == 0)) step(cx + u, y, z, Mason.dir(u, z));
++                }
++                int top = c > 1 ? y + 1 : y;
++                set(cx, top, 0, st.trim.wall(g.seed, cx, top, 0, 0));
++                for (int u = -1; u <= 1; u++) for (int k = 1; k <= 3; k++) {
++                    if (u != 0 || k != 2) put(cx + u, top + k, 0, "minecraft:waxed_exposed_copper_grate");
++                }
++                put(cx, top + 2, 0, "minecraft:sea_lantern");
++            }
++        }
++    }
++
++    /** Where the bell ropes come down: eight in a broad tower, four in a narrow one. */
++    private int[][] ring(int c) {
++        return c < 3 ? new int[][]{{-c, -c}, {c, -c}, {c, c}, {-c, c}} : new int[][]{{-3, -1}, {-1, -3}, {1, -3}, {3, -1}, {3, 1}, {1, 3}, {-1, 3}, {-3, 1}};
++    }
++
++    /** The ropes, each with its woollen grip at head height. */
++    private void ropes(int y, int top) {
++        for (int[] r : ring(Math.max(1, Math.min(3, q - 2)))) {
++            int x = cx + r[0], z = r[1], roof = y + 3;
++            while (roof < top && m.air(x, roof, z)) roof++;
++            if (m.air(x, roof, z)) continue;
++            put(x, y + 2, z, "minecraft:red_nether_brick_wall");
++            for (int k = y + 3; k < roof; k++) put(x, k, z, "minecraft:iron_chain", "axis", "y");
++        }
++    }
++
++    /** The rods from the movement to the hands on each side, where no one climbing would meet them. */
++    private void motion(int face, int y, int up, int top) {
++        int floor = up > y && face >= up ? up : y;
++        if (face < floor + 3 || face >= top - 1) return;
++        for (int k = y + 2; k < face; k++) put(cx, k, 0, "minecraft:iron_bars");
++        put(cx, face, 0, "minecraft:waxed_exposed_cut_copper");
++        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
++            boolean clear = true;
++            for (int k = 1; k <= a; k++) clear &= free(cx + d[0] * k, face, d[1] * k);
++            if (clear) for (int k = 1; k <= a + g.t - 2; k++) put(cx + d[0] * k, face, d[1] * k, "minecraft:iron_chain", "axis", d[0] != 0 ? "x" : "z");
++        }
++    }
++
++    /** Goods along the walls. */
++    private void along(Room room, int y, boolean gallery) {
++        for (List<Spot> run : walls(y)) {
++            int n = run.size();
++            for (int i = 0; i < n; i++) {
++                Spot s = run.get(i);
++                // From the ends of the run inwards, so that what stands along a wall is the same both ways.
++                int k = Math.min(i, n - 1 - i);
++                int x = s.x, z = s.z;
++                switch (room) {
++                    case HALL -> {
++                        if (gallery && k % 4 == 1) set(x, y, z, "minecraft:barrel", "facing", s.in());
++                        else step(x, y, z, s.out());
++                    }
++                    case RINGING -> {
++                        step(x, y, z, s.out());
++                        // Boards with the great peals painted on them.
++                        if (s.tall && k % 3 != 2) put(x, y + 2, z, "minecraft:dark_oak_trapdoor", "facing", s.in(), "half", "bottom", "open", "true");
++                    }
++                    case CLOCK -> {
++                        if (k % 4 == 0) {
++                            set(x, y, z, "minecraft:smithing_table");
++                            candles(x, y + 1, z, 2);
++                        } else if (k % 4 == 1) set(x, y, z, "minecraft:polished_blackstone_wall");
++                        else if (k % 4 == 2 && s.tall) for (int h = 0; h < 2; h++) set(x, y + h, z, "minecraft:barrel", "facing", s.in());
++                    }
++                    case TREASURY -> {
++                        if (k % 3 == 1 && s.tall) for (int h = 0; h < 3; h++) set(x, y + h, z, h == 2 ? st.trim.slab(g.seed, x, y + h, z, 0) : "minecraft:iron_bars", h == 2 ? new String[]{"type", "bottom"} : new String[0]);
++                        else if (k % 3 == 0) set(x, y, z, "minecraft:chest", "facing", s.in());
++                        else set(x, y, z, "minecraft:decorated_pot", "facing", s.in());
++                    }
++                    case WATCH -> {
++                        // Beds along the walls, a chest between each two.
++                        if (i % 3 == 0 && i + 1 < n) {
++                            Spot t = run.get(i + 1);
++                            String bed = st.carpet.replace("_carpet", "_bed"), way = Mason.dir(x - t.x, z - t.z);
++                            if (free(t.x, y, t.z) && set(x, y, z, bed, "part", "head", "facing", way)) set(t.x, y, t.z, bed, "part", "foot", "facing", way);
++                        } else if (i % 3 == 2) {
++                            set(x, y, z, "minecraft:chest", "facing", s.in());
++                        }
++                    }
++                    case LIBRARY -> {
++                        if (k % 5 == 3) set(x, y, z, "minecraft:lectern", "facing", s.in());
++                        else for (int h = 0; h < (s.tall ? 3 : 1); h++) set(x, y + h, z, "minecraft:bookshelf");
++                    }
++                    case CHAPEL -> {
++                        if (k % 4 == 2) {
++                            set(x, y, z, stone(x, y, z));
++                            candles(x, y + 1, z, 4);
++                        } else step(x, y, z, s.out());
++                    }
++                    case STORE -> {
++                        int high = s.tall ? 1 + (int) (Hash.hash(g.seed, "stack", x, y, z) * 2.99) : 1;
++                        String what = i / 3 % 2 == 0 ? "minecraft:barrel" : "minecraft:packed_mud";
++                        for (int h = 0; h < high; h++) {
++                            if (what.endsWith("barrel")) set(x, y + h, z, what, "facing", s.in());
++                            else set(x, y + h, z, what);
++                        }
++                    }
++                    case WORKSHOP -> {
++                        // Plank ends and squared stone, stacked; a tool bench at the ends.
++                        if (k == 0) set(x, y, z, i == 0 ? "minecraft:grindstone" : "minecraft:anvil", "facing", s.in());
++                        else if (k % 4 != 3) for (int h = 0; h < (s.tall ? 2 : 1); h++) {
++                            if (i < n / 2) set(x, y + h, z, st.timberLog, "axis", s.dx != 0 ? "z" : "x");
++                            else set(x, y + h, z, stone(x, y + h, z));
++                        }
++                    }
++                    case GAOL -> {
++                        if (s.tall && k % 3 == 1) {
++                            put(x, y + 2, z, "minecraft:iron_chain", "axis", s.dx != 0 ? "x" : "z");
++                            set(x, y, z, "minecraft:hay_block", "axis", "y");
++                        } else if (k % 3 == 0) set(x, y, z, st.trim.slab(g.seed, x, y, z, 0), "type", "bottom");
++                    }
++                    case ARMOURY -> {
++                        if (k % 4 == 3) set(x, y, z, "minecraft:barrel", "facing", "up");
++                        else {
++                            set(x, y, z, st.timberSlab, "type", "bottom");
++                            if (s.tall) put(x, y + 1, z, st.timberTrapdoor, "facing", s.in(), "half", "bottom", "open", "true");
++                            if (s.tall && k % 2 == 0) put(x, y + 2, z, "minecraft:dark_oak_trapdoor", "facing", s.in(), "half", "bottom", "open", "true");
++                        }
++                    }
++                    case KITCHEN -> {
++                        switch (k % 4) {
++                            case 0 -> set(x, y, z, "minecraft:smoker", "facing", s.in());
++                            case 1 -> table(x, y, z);
++                            case 2 -> {
++                                for (int h = 0; h < (s.tall ? 2 : 1); h++) set(x, y + h, z, "minecraft:barrel", "facing", s.in());
++                            }
++                            default -> set(x, y, z, "minecraft:decorated_pot", "facing", s.in());
++                        }
++                        if (s.tall) put(x, y + 2, z, st.timberSlab, "type", "top");
++                    }
++                    case WINDLASS -> {
++                        // Dressed stone waiting to go up, and coils of rope.
++                        if (k % 3 == 2) set(x, y, z, "minecraft:bamboo_mosaic_slab", "type", "bottom");
++                        else {
++                            set(x, y, z, stone(x, y, z));
++                            if (k % 3 == 1) set(x, y + 1, z, st.trim.slab(g.seed, x, y + 1, z, 0), "type", "bottom");
++                        }
++                    }
++                    case OBSERVATORY -> {
++                        if (k % 4 == 1) set(x, y, z, "minecraft:cartography_table");
++                        else if (k % 4 == 2) {
++                            table(x, y, z);
++                            candles(x, y + 1, z, 2);
++                        } else for (int h = 0; h < (s.tall ? 2 : 1); h++) set(x, y + h, z, "minecraft:bookshelf");
++                    }
++                }
++            }
++        }
++    }
++}

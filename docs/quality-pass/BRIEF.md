@@ -56,6 +56,10 @@ Do not open or edit the pull request, and post nothing on GitHub.
 - Your final message: what changed per building, the picture file names with a caption each, tests added and the result of the full test run,
   anything you could not fix or check. Say plainly what is not verified.
 
-## One section each
-Every section of the preset list has its own agent, at most three at a time. Keep to your own buildings, even in a file you share. Commit and rebase often
-there, and resolve conflicts by keeping both sides' work. `run.sh` lets two jobs run at once and the clients serve one building at a time, so a wait is normal.
+## One section at a time
+Every section has its own agent, and they work one after another (the first six overlapped). So that each starts where the last left off:
+- **Starting**: read [LEARNINGS.md](LEARNINGS.md), and the page here of any finished section close to yours, before you touch code. Rebase. Reuse the
+  stairs, rooms and fittings others have built rather than writing your own. If `wip/<group>.patch` exists it is a copy of your own uncommitted
+  work, kept in case the machine is lost: your worktree has the original, so just delete the patch in your first commit.
+- **Finishing**: add what the next one should know to LEARNINGS.md under your section's name, five lines at most, the most useful first: reusable classes
+  by name, traps, what looked good or bad in game, limits of the rig. Detail belongs on your own page.
