@@ -65,3 +65,18 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | Parish tower clock | Ringing chamber | Chapel crypt |
 |---|---|---|
 | ![parish-tower-clock](../images/pr-quality/churches/parish-tower-clock.jpg) | ![parish-ringing-chamber](../images/pr-quality/churches/parish-ringing-chamber.jpg) | ![chapel-crypt](../images/pr-quality/churches/chapel-crypt.jpg) |
+
+## Bell tower and great towers
+
+| Before | After |
+|---|---|
+| ![West tower before](../images/pr-quality/greattowers/westtower-before.jpg) | ![West tower after](../images/pr-quality/greattowers/westtower-after.jpg) |
+| ![West tower floor before](../images/pr-quality/greattowers/westtower-ringing-chamber-before.jpg) | ![The same floor as ringing chamber](../images/pr-quality/greattowers/westtower-ringing-chamber-after.jpg) |
+| ![Spire tower before](../images/pr-quality/greattowers/spiretower-before.jpg) | ![Spire tower after](../images/pr-quality/greattowers/spiretower-after.jpg) |
+| ![Belfry before](../images/pr-quality/greattowers/belfry-before.jpg) | ![Belfry after](../images/pr-quality/greattowers/belfry-after.jpg) |
+| ![Belfry loft before](../images/pr-quality/greattowers/belfry-loft-before.jpg) | ![Belfry loft after](../images/pr-quality/greattowers/belfry-loft-after.jpg) |
+| ![Bell tower before](../images/pr-quality/greattowers/tower-before.jpg) | ![Bell tower after](../images/pr-quality/greattowers/tower-after.jpg) |
+
+| Bell frame | Clock room | Ladder on the mast |
+|---|---|---|
+| ![westtower-bell-frame](../images/pr-quality/greattowers/westtower-bell-frame.jpg) | ![westtower-clock-room](../images/pr-quality/greattowers/westtower-clock-room.jpg) | ![spiretower-mast](../images/pr-quality/greattowers/spiretower-mast.jpg) |
