@@ -218,6 +218,8 @@ final class ShipCastles {
                 for (int n = 0; n < h; n++) {
                     int x = at + out * (h - n);
                     m.stairs(x, y + n, z, t.deckStairs(), out > 0 ? "west" : "east", false);
+                    // A string under the treads carries them.
+                    if (n > 0 && m.air(x, y + n - 1, z)) m.stairs(x, y + n - 1, z, t.frameStairs(), out > 0 ? "east" : "west", true);
                     s.keep(x, y, z);
                     s.climbs.add(new int[]{x, y + n + 1, z});
                     for (int q = y + n + 1; q <= y + h + 2; q++) m.clear(x, q, z);

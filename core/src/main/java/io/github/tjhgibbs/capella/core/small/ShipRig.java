@@ -22,7 +22,8 @@ final class ShipRig {
         if (s.type == BuildingType.CARRACK) carrack();
         else if (s.type == BuildingType.COG) cog();
         else caravel();
-        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, Math.max(4, s.l / (a == s.main ? 8 : 12)));
+        if (s.l >= 25) anchors();
+        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, a == s.main ? Math.max(7, s.l / 7) : Math.max(4, s.l / 11));
     }
 
     private void cog() {
@@ -120,6 +121,26 @@ final class ShipRig {
         s.keep(lx - 1, a.foot(), 0);
     }
 
+    /** A bower anchor hung from a cathead on each bow, ready to let go. */
+    private void anchors() {
+        int y = s.weather, x0 = s.fore.length > 0 ? s.fore[0] + 2 : (int) (s.l * 0.82);
+        for (int side = -1; side <= 1; side += 2) for (int x = x0; x < s.l - 3; x++) {
+            int out = 0;
+            for (int i = -1; i <= 1; i++) for (int q = y - 3; q < y; q++) out = Math.max(out, s.lines.half(x + i, q) + 1);
+            out = Math.max(out, s.side(x) + 1);
+            boolean room = true;
+            for (int i = -1; i <= 1; i++) for (int q = y - 3; q < y; q++) room &= m.air(x + i, q, side * out);
+            for (int z = s.side(x) + 1; z <= out; z++) room &= m.air(x, y, side * z);
+            if (!room) continue;
+            for (int z = s.side(x) + 1; z <= out; z++) s.log(x, y, side * z, t.wale(), "z");
+            m.set(x, y - 1, side * out, "minecraft:iron_chain", "axis", "y");
+            m.set(x, y - 2, side * out, "minecraft:polished_blackstone_wall");
+            m.set(x, y - 3, side * out, "minecraft:polished_blackstone");
+            for (int i = -1; i <= 1; i += 2) m.stairs(x + i, y - 3, side * out, "minecraft:polished_blackstone_stairs", i < 0 ? "west" : "east", false);
+            break;
+        }
+    }
+
     private static boolean disc(int dx, int dz, int r) {
         return dx * dx + dz * dz <= (r + 0.35) * (r + 0.35);
     }
@@ -150,7 +171,7 @@ final class ShipRig {
      * @param sides which sides: 0 both, else that one only
      */
     private void shrouds(Ship.Mast a, int spread, int head, int dir, int sides) {
-        int deck = a.foot(), limit = dir > 0 ? s.aft[0] - 2 - a.x() : a == s.main ? a.x() - s.aft[0] - s.storey - 2 : a.x() - s.fore[s.fore.length - 1] - 2;
+        int deck = a.foot(), limit = dir > 0 ? s.aft[0] - 2 - a.x() : a == s.main ? a.x() - s.aft[0] - 2 : a.x() - s.fore[s.fore.length - 1] - 2;
         // In the waist they stand on channels outside the bulwark, on a castle on the moulding of its deck.
         int base = deck == s.weather ? deck + 1 : deck;
         for (int side = -1; side <= 1; side += 2) {
@@ -171,6 +192,8 @@ final class ShipRig {
             for (int k = 0; k <= wide; k++) for (int q = z; q <= before; q++) cells.add(new int[]{a.x() + dir * k, y, side * q});
             before = z;
         }
+        // Abreast of the castle stairs there has to be room to climb inside them.
+        for (int[] c : cells) for (int[] up : s.climbs) if (c[0] == up[0] && c[2] == up[2] && c[1] >= up[1] && c[1] < up[1] + 3) return false;
         for (int[] c : cells) if (!m.air(c[0], c[1], c[2])) {
             // Shields come off for the lowest row.
             if (c[1] > base || !m.get(c[0], c[1], c[2]).name.endsWith("_trapdoor")) return false;

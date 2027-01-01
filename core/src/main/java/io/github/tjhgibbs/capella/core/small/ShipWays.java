@@ -111,6 +111,7 @@ final class ShipWays {
                 if (open) m.clear(at, hi - 1, z);
                 if (beam(at, hi - 2, z, hi)) m.clear(at, hi - 2, z);
                 if (i >= 0 && i < n) m.stairs(at, lo + i, z, t.deckStairs(), up > 0 ? "east" : "west", false);
+                if (i > 0 && i < n && m.air(at, lo + i - 1, z)) m.stairs(at, lo + i - 1, z, t.frameStairs(), up > 0 ? "west" : "east", true);
             }
             // A rail along the well.
             for (int z : new int[]{side * (z0 + 1), side * (z0 - wide)}) if (rails && open && m.air(at, hi, z) && s.full(at, hi - 1, z)) {

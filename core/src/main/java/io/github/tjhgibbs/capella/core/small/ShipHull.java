@@ -22,6 +22,8 @@ final class ShipHull {
         rudder();
         floors();
         ribs();
+        if (s.type == BuildingType.COG) beams();
+        ports();
     }
 
     /** Planking of any hull at (x, y): wales run with the sheer, flatter the nearer they are to the water. */
@@ -35,8 +37,9 @@ final class ShipHull {
         return t.planks();
     }
 
+    /** Strakes are laid in wood that has no end grain: the ends of the ship and every step in her side would else be a row of sawn logs. */
     static void lay(Mason m, int x, int y, int z, String block) {
-        if (block.endsWith("_log")) m.set(x, y, z, block, "axis", "x");
+        if (block.endsWith("_log")) m.set(x, y, z, block.replace("_log", "_wood"), "axis", "x");
         else m.set(x, y, z, block);
     }
 
@@ -130,6 +133,29 @@ final class ShipHull {
                 if (y == hi - 1 && hi - lo >= 4) for (int q = z; q != 0; q -= side) if (m.air(x, y, q)) s.log(x, y, q, t.wale(), "z");
             }
             if (hi - lo >= 4 && s.within(x, hi - 1, 0) && m.air(x, hi - 1, 0)) s.log(x, hi - 1, 0, t.wale(), "z");
+        }
+    }
+
+    /** A cog's deck beams run right through her planking and show their heads outside, as the one raised at Bremen does. */
+    private void beams() {
+        int y = s.weather - 2;
+        for (int x = s.l / 6; x < s.l * 5 / 6; x += 4) for (int side = -1; side <= 1; side += 2) {
+            int z = side * (s.lines.half(x, y) + 1);
+            if (m.air(x, y, z)) s.log(x, y, z, t.wale(), "z");
+        }
+    }
+
+    /** Lights in the side for those who live on the berth deck, one between every two frames, under a lid hinged up out of the way. */
+    private void ports() {
+        int berth = s.decks[s.decks.length - 2], y = berth + 1;
+        if (berth < 1) return;
+        for (int x = 6; x < s.l - 6; x += 5) for (int side = -1; side <= 1; side += 2) {
+            int w = s.lines.half(x, y);
+            // Only where the side is one plank thick and runs straight for a little.
+            if (!s.within(x, y, side * (w - 1)) || !m.air(x, y, side * (w - 1)) || s.lines.half(x - 1, y) != w || s.lines.half(x + 1, y) != w) continue;
+            if (!m.air(x, y, side * (w + 1)) || !m.air(x, y + 1, side * (w + 1)) || !s.hull(x, y + 1, side * w)) continue;
+            m.set(x, y, side * w, "minecraft:glass_pane");
+            m.set(x, y + 1, side * (w + 1), t.trapdoor(), "facing", Mason.dir(0, side), "half", "bottom", "open", "false");
         }
     }
 }
