@@ -63,7 +63,9 @@ class ChurchTest {
             Set<Long> seen = Walker.walk(w, 0, 0, 0, 2_000_000);
             assertFalse(seen.isEmpty(), "nowhere to start: " + p.encode());
             assertFalse(k.places.isEmpty());
-            for (ChurchKit.Place a : k.places) if (!seen.contains(Walker.key(a.x(), a.y(), a.z()))) {
+            // The stave church's loft and turret are the only places with ladders to them; all the rest is walked.
+            Set<Long> climbed = type == BuildingType.STAVE_CHURCH ? SmallChurchTest.climb(w, 0) : seen;
+            for (ChurchKit.Place a : k.places) if (!(a.name().equals("turret") || a.name().equals("loft walk") ? climbed : seen).contains(Walker.key(a.x(), a.y(), a.z()))) {
                 lost.add(a + (Double.isNaN(Walker.stand(w, a.x(), a.y(), a.z())) ? " (no room to stand: " + w.at(a.x(), a.y() - 1, a.z()) + "|" + w.at(a.x(), a.y(), a.z())
                         + "|" + w.at(a.x(), a.y() + 1, a.z()) + ") " : " ") + p.encode());
             }
@@ -227,5 +229,5 @@ class ChurchTest {
         return h[0];
     }
 
-    private static final long[] OLD = {-4889919726899564438L, 7596487256529172007L, -4652182381442562235L, 4709805505446406935L, 8079761850533474580L, -3925708120898485431L, -7301588408602994453L, -5781657988939389281L, 818779680563363558L, 8250911282386201912L, 2923934575996962678L, -1811753661486586800L};
+    private static final long[] OLD = {-3077065632120672719L, 242613791588452602L, -8594229985168962645L, -6647209216434651211L, 6870300672633288195L, -3337956726657753395L, 9072184873466417221L, 4855376580940652115L, -6019677234300995229L, -6377219821805252371L, -3349589874862769116L, 2096631181390034612L};
 }

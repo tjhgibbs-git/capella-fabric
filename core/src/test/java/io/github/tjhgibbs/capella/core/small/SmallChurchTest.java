@@ -50,8 +50,8 @@ class SmallChurchTest {
     }
 
     /** What {@link Walker} reaches, and whatever it reaches from the ladders it comes to. */
-    private static Set<Long> climb(Walker.World w) {
-        Set<Long> seen = new HashSet<>(Walker.walk(w, -3, 0, 0, 2_000_000));
+    static Set<Long> climb(Walker.World w, int fromX) {
+        Set<Long> seen = new HashSet<>(Walker.walk(w, fromX, 0, 0, 2_000_000));
         ArrayDeque<Long> q = new ArrayDeque<>(seen);
         Set<Long> rungs = new HashSet<>();
         while (!q.isEmpty()) {
@@ -87,7 +87,7 @@ class SmallChurchTest {
                 return s.isEmpty() && y == -1 && !dug.contains(Walker.key(x, y, z)) ? "minecraft:grass_block" : s;
             };
             Walker.World near = (x, y, z) -> x < -6 || x > 90 || Math.abs(z) > 24 ? "minecraft:stone" : ground.at(x, y, z);
-            Set<Long> seen = climb(near);
+            Set<Long> seen = climb(near, -3);
             assertTrue(c.places.size() >= 1);
             for (ChurchKit.Place a : c.places) {
                 kinds.add(a.name());

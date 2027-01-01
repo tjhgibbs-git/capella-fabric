@@ -697,6 +697,11 @@ final class RoundChurch extends ChurchKit {
         }
         for (int y : new int[]{gf - 1, gw - 1, top - 1}) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
             if ((Math.abs(dx) == 2) != (Math.abs(dz) == 2) && !(y == gw - 1 && dx == -2 && dz == 0)) dressed(cx + dx, y, cz + dz);
+        // The slit left where the turret's corner stands against the chancel is built up solid.
+        for (int x = cx - 3; x <= cx + 3; x++) for (int y = -1; y < gw && shut(x, y, s * (co + 1)); y++) {
+            if (y < 0) base(x, y, s * (co + 1));
+            else wall(x, y, s * (co + 1));
+        }
         // A cone of its own.
         for (int k = 0; k < 7; k++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             double r = Math.hypot(dx, dz), at = 3.3 - k * 0.5;
@@ -713,6 +718,13 @@ final class RoundChurch extends ChurchKit {
         roof(cx, top + 7, cz);
         trimWall(cx, top + 8, cz);
         trimWall(cx, top + 9, cz);
+    }
+
+    /** An empty block with masonry on all four sides. */
+    private boolean shut(int x, int y, int z) {
+        if (!m.air(x, y, z)) return false;
+        for (int[] d : SIDES) if (m.air(x + d[0], y, z + d[1])) return false;
+        return true;
     }
 
     // ---- fittings -----------------------------------------------------------------------------
