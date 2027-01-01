@@ -21,7 +21,8 @@ tools/review/ingame.py squarekeep --out $S/<group>           # contact sheet, ou
 tools/review/ingame.py squarekeep --keep --cam "x,y,z,yaw,pitch" --out $S/<group>   # one more look at the last one placed
 tools/review/run.sh test TowerTraversalTest                  # test classes by simple name; no name runs all
 ```
-`audit` is a lead, not a verdict: harbour buildings start from water, sills and roof edges show as unreached. Coordinates are for a player facing
+Every command starts with the two lines above: the shell forgets its folder between calls. `run.sh` prints the checkout it works in; if that is not
+yours, what you saw was not your work. `audit` is a lead, not a verdict: harbour buildings start from water, sills and roof edges show as unreached. Coordinates are for a player facing
 south, the building running to +z with its front at z = 0; most builder code works in its own frame with the front to the west (+x in).
 Never run Gradle, start, stop or restart a client, or kill processes you did not start; the clients are shared and locked per building.
 
@@ -37,6 +38,7 @@ Never run Gradle, start, stop or restart a client, or kill processes you did not
 6. Match the code around you: small classes, plain comments that say why. Put a big new builder in its own file. No model names or tool names in code.
 
 ## Commit often
+Work can stop without warning, and only what is pushed is safe: push at least after every building, and never leave more than about half an hour unpushed.
 Small commits, each compiling, pushed straight to the pull request:
 `git fetch -q origin claude/optimistic-meitner-9mxdzh && git rebase origin/claude/optimistic-meitner-9mxdzh && git push origin HEAD:claude/optimistic-meitner-9mxdzh`
 (retry if somebody was faster; never force). Only touch files of your group, plus the few shared lists. End commit messages with:

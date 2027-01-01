@@ -3,6 +3,7 @@
 # tools/review/run.sh test [Class ...]        core's tests, or some of them, without Gradle (compile first)
 # tools/review/run.sh audit|plan|function|hash ...   see Review.java
 cd "$(dirname "$0")/../.."
+echo "checkout: $PWD ($(git rev-parse --abbrev-ref HEAD))" >&2
 # At most two of these at once on one machine, however many checkouts are at work.
 while :; do
   for slot in 1 2; do
