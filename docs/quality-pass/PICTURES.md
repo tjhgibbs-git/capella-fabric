@@ -97,3 +97,20 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | Loft over the walk | Great cloister desks | Octagon gallery | Inside the round court |
 |---|---|---|---|
 | ![cloister-loft](../images/pr-quality/courtyards/cloister-loft.jpg) | ![greatcloister-desks](../images/pr-quality/courtyards/greatcloister-desks.jpg) | ![octagoncourt-gallery](../images/pr-quality/courtyards/octagoncourt-gallery.jpg) | ![roundcourt-court](../images/pr-quality/courtyards/roundcourt-court.jpg) |
+
+## Bridges
+
+| Before | After |
+|---|---|
+| ![Fortified bridge before](../images/pr-quality/bridges/fortifiedbridge-before.jpg) | ![Fortified bridge after](../images/pr-quality/bridges/fortifiedbridge-after.jpg) |
+| ![Town bridge before](../images/pr-quality/bridges/townbridge-before.jpg) | ![Town bridge after](../images/pr-quality/bridges/townbridge-after.jpg) |
+| ![Arcaded viaduct before](../images/pr-quality/bridges/arcadedviaduct-before.jpg) | ![Arcaded viaduct after](../images/pr-quality/bridges/arcadedviaduct-after.jpg) |
+| ![Stone viaduct before](../images/pr-quality/bridges/stoneviaduct-before.jpg) | ![Stone viaduct after](../images/pr-quality/bridges/stoneviaduct-after.jpg) |
+| ![Suspension bridge before](../images/pr-quality/bridges/suspensionbridge-before.jpg) | ![Suspension bridge after](../images/pr-quality/bridges/suspensionbridge-after.jpg) |
+| ![Timber trestle before](../images/pr-quality/bridges/timbertrestle-before.jpg) | ![Timber trestle after](../images/pr-quality/bridges/timbertrestle-after.jpg) |
+
+| Gate | Armoury | Street between the shops | Upstairs |
+|---|---|---|---|
+| ![fortifiedbridge-gate](../images/pr-quality/bridges/fortifiedbridge-gate.jpg) | ![fortifiedbridge-armoury](../images/pr-quality/bridges/fortifiedbridge-armoury.jpg) | ![townbridge-street](../images/pr-quality/bridges/townbridge-street.jpg) | ![townbridge-upstairs](../images/pr-quality/bridges/townbridge-upstairs.jpg) |
+| **Pylon walk** | **Viaduct gallery** | **Gothic bridge** | **Ruined** |
+| ![suspensionbridge-walk](../images/pr-quality/bridges/suspensionbridge-walk.jpg) | ![arcadedviaduct-gallery](../images/pr-quality/bridges/arcadedviaduct-gallery.jpg) | ![gothicbridge-after](../images/pr-quality/bridges/gothicbridge-after.jpg) | ![fortifiedbridge-ruined](../images/pr-quality/bridges/fortifiedbridge-ruined.jpg) |
