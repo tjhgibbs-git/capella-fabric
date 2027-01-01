@@ -214,13 +214,19 @@ final class Warehouse extends Yard {
         return false;
     }
 
+    private boolean dormerFits(int x, int side) {
+        // Their cheeks come down to the floor, and in a narrow loft would close the way past the well.
+        return !(hw < 10 && byWell(x)) && !(turret && side < 0 && x < a + 10) && !overStair(x, side);
+    }
+
     private void dormers() {
         if (hw < 6) return;
-        for (int k = 1; k + 2 < bays.length; k += 2) {
-            int x = (bays[k] + bays[k + 1]) / 2;
-            // Their cheeks come down to the floor, and in a narrow loft would close the way past the well.
-            if (hw < 10 && byWell(x)) continue;
-            for (int side : new int[]{-1, 1}) if (!(turret && side < 0 && x < a + 10) && !overStair(x, side)) dormer(x, side, -hw, hw, eaves);
+        int nb = bays.length - 1;
+        for (int k = 1; k + 1 < nb; k++) {
+            // The same from the middle outwards both ways: a dormer stands on a slope only with its fellow.
+            int x = (bays[k] + bays[k + 1]) / 2, other = (bays[nb - 1 - k] + bays[nb - k]) / 2;
+            if ((Math.min(k, nb - 1 - k) - 1) % 2 != 0 || k != nb - 1 - k && Math.abs(x - other) < 8) continue;
+            for (int side : new int[]{-1, 1}) if (dormerFits(x, side) && dormerFits(other, side)) dormer(x, side, -hw, hw, eaves);
         }
         // A steep roof has a second row of lights, over the upper loft.
         if (hw >= 11) for (int k = 2; k + 2 < bays.length; k += 2) for (int side : new int[]{-1, 1}) {

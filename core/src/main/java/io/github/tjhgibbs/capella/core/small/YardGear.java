@@ -6,25 +6,25 @@ final class YardGear {
     }
 
     /**
-     * A treadwheel five blocks across, upright over x with its rim on the floor at y: two men walked in it to turn the drum
-     * of a hoist, as in the great crane at Danzig. Only where there is room; says whether there was.
+     * A treadwheel five blocks across, upright over (x, z) with its rim on the floor at y and its axle along x: two men walked in
+     * it to turn the drum of a hoist, as in the great crane at Danzig. Only where there is room; says whether there was.
      */
     static boolean treadwheel(Mason m, Style s, int x, int y, int z) {
-        for (int dx = -2; dx <= 2; dx++) for (int v = 0; v < 5; v++) if (!m.air(x + dx, y + v, z)) return false;
-        for (int dx = -1; dx <= 1; dx++) if (m.air(x + dx, y - 1, z)) return false;
+        for (int d = -2; d <= 2; d++) for (int v = 0; v < 5; v++) if (!m.air(x, y + v, z + d)) return false;
+        for (int d = -1; d <= 1; d++) if (m.air(x, y - 1, z + d)) return false;
         for (int d = -1; d <= 1; d++) {
-            m.set(x + d, y, z, s.timber);
-            m.set(x + d, y + 4, z, s.timber);
-            m.set(x - 2, y + 2 + d, z, s.timber);
-            m.set(x + 2, y + 2 + d, z, s.timber);
+            m.set(x, y, z + d, s.timber);
+            m.set(x, y + 4, z + d, s.timber);
+            m.set(x, y + 2 + d, z - 2, s.timber);
+            m.set(x, y + 2 + d, z + 2, s.timber);
             if (d == 0) continue;
             // Eased corners, so that it is a wheel and not a box.
-            m.stairs(x + 2 * d, y, z, s.timberStairs, d < 0 ? "east" : "west", true);
-            m.stairs(x + 2 * d, y + 4, z, s.timberStairs, d < 0 ? "east" : "west", false);
-            m.set(x + d, y + 2, z, s.timberFence);
+            m.stairs(x, y, z + 2 * d, s.timberStairs, d < 0 ? "south" : "north", true);
+            m.stairs(x, y + 4, z + 2 * d, s.timberStairs, d < 0 ? "south" : "north", false);
+            m.set(x, y + 2, z + d, s.timberFence);
             m.set(x, y + 2 + d, z, s.timberFence);
         }
-        m.set(x, y + 2, z, s.timberLog, "axis", "z");
+        m.set(x, y + 2, z, s.timberLog, "axis", "x");
         return true;
     }
 

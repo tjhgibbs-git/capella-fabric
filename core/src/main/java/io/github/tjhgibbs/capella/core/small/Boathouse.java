@@ -198,7 +198,11 @@ final class Boathouse extends Houses {
         hangingLantern(4, plate - 1, 0);
         hangingLantern((p + Math.min(end, second())) / 2, plate - 1, 0);
         if (second() < end) hangingLantern((second() + end) / 2, plate - 1, 0);
-        for (int x : new int[]{5, end - 4}) if (!m.air(x, plate + h, 0)) hangingLantern(x, plate + h - 1, 0);
+        for (int x : new int[]{5, end - 4}) {
+            int y = plate + 3;
+            while (y < plate + 20 && m.air(x, y, 0)) y++;
+            if (Yard.carries(m, x, y, 0)) hangingLantern(x, y - 1, 0);
+        }
     }
 
     private void rooms(int end) {
