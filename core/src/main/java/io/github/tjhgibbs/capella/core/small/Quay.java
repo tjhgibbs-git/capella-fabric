@@ -205,7 +205,25 @@ final class Quay extends Wharf {
             if (x < 0 || deck(x, z)) continue;
             trim(x, q - 1, z);
             for (int y = 0; y < q - 1; y++) if (q >= 3) stone(x, y, z);
+            if (q >= 3) cornerPier(x, z, x > r.x1() ? 1 : -1, z > r.z1() ? 1 : -1);
         }
+    }
+
+    /** A chamfered pier that clasps a corner from the sea bed up, where ships turn and the sea breaks, with a lantern on its head. */
+    private void cornerPier(int x, int z, int ox, int oz) {
+        if (deck(x - ox, z) || deck(x, z - oz)) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            int cx = x + ox * dx, cz = z + oz * dz;
+            if (deck(cx, cz) || cx < 1 || dx == 1 && dz == 1) continue;
+            boolean core = dx == 0 && dz == 0;
+            for (int y = -d; y < q; y++) {
+                if (y == q - 1 || y == 0 && q >= 5) trim(cx, y, cz);
+                else stone(cx, y, cz);
+            }
+            if (core) for (int y = q; y <= q + 1; y++) trim(cx, y, cz);
+            else trimSlab(cx, q, cz, false);
+        }
+        m.set(x, q + 2, z, "minecraft:lantern", "hanging", "false");
     }
 
     private void face(Face a) {

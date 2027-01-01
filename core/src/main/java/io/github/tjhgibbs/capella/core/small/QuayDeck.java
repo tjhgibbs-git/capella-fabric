@@ -228,6 +228,8 @@ final class QuayDeck {
             for (int a : so || no ? k.xLines : k.zLines) on |= a == (so || no ? x : z);
             if (!on || !corner && (k.taken(x - 1, z) || k.taken(x + 1, z) || k.taken(x, z - 1) || k.taken(x, z + 1))) continue;
             if (!corner && (cornerAt(x - 1, z) || cornerAt(x + 1, z) || cornerAt(x, z - 1) || cornerAt(x, z + 1))) continue;
+            // The corner piers carry their own light.
+            if (corner && q >= 3) continue;
             if (corner || (so || no ? bay(x) % 3 == 1 : n++ % 3 == 1)) k.wares.lamp(x, z, so || no ? 0 : e ? -1 : 1, so ? -1 : no ? 1 : 0, true);
             else k.wares.bollard(x, z);
             k.take(x, x, z, z);
