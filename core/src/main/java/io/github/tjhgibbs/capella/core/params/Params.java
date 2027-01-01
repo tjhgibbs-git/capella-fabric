@@ -456,7 +456,7 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && type != BuildingType.SAILBOAT && type != BuildingType.COURTYARD
+        return !type.bridge() && type != BuildingType.SAILBOAT
                 && (type.group != Group.PARTS || roomy(type)) && type != BuildingType.FOUNTAIN;
     }
 
@@ -538,7 +538,7 @@ public final class Params {
             case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
-            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
+            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
             case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
