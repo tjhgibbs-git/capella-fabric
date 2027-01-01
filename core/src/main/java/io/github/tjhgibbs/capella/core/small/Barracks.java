@@ -166,7 +166,8 @@ final class Barracks extends Range {
                         }
                         if (dx == 0) {
                             m.set(x, cap - 1, z, k <= 1 ? s.trim.block(seed, x, cap - 1, z, 0) : s.lining);
-                            m.slab(x, cap, z, s.ridge.slab(seed, x, cap, z, 0), false);
+                            if (k == 4) m.set(x, cap, z, roofing.block(seed, x, cap, z, 0));
+                            else m.slab(x, cap, z, s.ridge.slab(seed, x, cap, z, 0), false);
                         } else m.stairs(x + dx, cap, z, roofing.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
                         if (k == 0 || Math.abs(dx) == 2) continue;
                         for (int y = h; y < (dx == 0 ? cap - 1 : cap); y++) {
