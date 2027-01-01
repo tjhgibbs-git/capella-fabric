@@ -291,7 +291,8 @@ public final class Lighthouse {
         boolean watch = i == floors.length - 1;
         int rooms = 0;
         for (int side = 0; side < 4; side++) {
-            if (watch) window(side, floors[i] + 1);
+            // Low in the watch room, to look out under the brackets of the gallery.
+            if (watch) window(side, floors[i]);
             else {
                 int tread = stair.treadAt(cx + LighthouseRooms.ux(side) * in, LighthouseRooms.uz(side) * in, floors[i] + 1);
                 if (tread > floors[i] && tread < floors[i + 1]) window(side, tread + 1);
@@ -299,6 +300,13 @@ public final class Lighthouse {
         }
         if (!watch) for (int side : new int[]{0, 2, 1, 3})
             if (rooms < 2 && this.rooms.free(i, LighthouseRooms.ux(side) * in, LighthouseRooms.uz(side) * in) && window(side, floors[i] + 1)) rooms++;
+        // No side is left blank for long, though it be a landing that is lit.
+        for (int side = 0; side < 4 && !watch; side++) {
+            boolean blank = true;
+            for (int y = floors[i] - 7; y <= floors[i] + 9; y++) blank &= !glazed.contains(y * 4 + side);
+            int x = cx + LighthouseRooms.ux(side) * in, z = LighthouseRooms.uz(side) * in;
+            if (blank && m.air(x, floors[i] + 1, z) && m.air(x, floors[i] + 2, z)) window(side, floors[i] + 1);
+        }
     }
 
     private final Set<Integer> glazed = new HashSet<>();
