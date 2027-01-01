@@ -52,3 +52,7 @@ Do not open or edit the pull request, and post nothing on GitHub.
 - `docs/quality-pass/<group>.md`: a table of building / what was wrong / what changed; then *Learnings* (things the next person should know); then *Not done*.
 - Your final message: what changed per building, the picture file names with a caption each, tests added and the result of the full test run,
   anything you could not fix or check. Say plainly what is not verified.
+
+## One section each
+Every section of the preset list has its own agent, several at a time. Keep to your own buildings, even in a file you share. Commit and rebase often
+there, and resolve conflicts by keeping both sides' work. `run.sh` lets three jobs run at once and the clients serve one building at a time, so a wait is normal.
