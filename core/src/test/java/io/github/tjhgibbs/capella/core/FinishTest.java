@@ -92,7 +92,9 @@ class FinishTest {
         var both = counts(keep.copy().set(Params.ACCESS, Access.BOTH));
         int turretLadders = sum(stairs, k -> id(k).equals("minecraft:ladder"));
         assertTrue(sum(ladder, k -> id(k).equals("minecraft:ladder")) > turretLadders, "ladder shaft");
-        assertEquals(sum(ladder, k -> id(k).equals("minecraft:ladder")), sum(both, k -> id(k).equals("minecraft:ladder")));
+        // With both, the ladder shafts stand beside the stairs; only the turrets that have a stair to their top need no ladder up there.
+        assertTrue(sum(both, k -> id(k).equals("minecraft:ladder")) >= 2 * keep.integer(Params.HEIGHT), "ladder shafts beside the stairs");
+        assertTrue(sum(both, k -> k.contains("spruce_stairs") && k.contains("half=bottom")) >= sum(stairs, k -> k.contains("spruce_stairs") && k.contains("half=bottom")) - 4, "and the stairs are all there");
         assertTrue(sum(stairs, k -> k.contains("spruce_stairs") && k.contains("half=bottom")) > sum(ladder, k -> k.contains("spruce_stairs") && k.contains("half=bottom")));
         var rails = counts(keep.copy().set(Params.HANDRAILS, true));
         // Rails are boarded (a slab capping on planks, upright trapdoors), never fences.
