@@ -169,8 +169,8 @@ public final class Presets {
                 p -> size(p, BuildingType.GREAT_TOWER, 23, 23, 76).set(Params.TOWER_CAP, Cap.SPIRE));
         add("belfry", "Belfry", "A broad saddleback belfry tower in dark stone.",
                 p -> size(p, BuildingType.GREAT_TOWER, 19, 19, 64).set(Params.TOWER_CAP, Cap.SADDLEBACK).set(Params.STONE, Stone.DEEPSLATE));
-        add("squarekeep", "Square keep", "A broad medieval keep with four octagonal corner turrets, framed arrow loops and timber floors.",
-                p -> size(p, BuildingType.SQUARE_KEEP, 27, 27, 28).set(Params.FLOOR_HEIGHT, 6));
+        add("squarekeep", "Square keep", "A great tower with octagonal turrets: a vaulted undercroft, a galleried hall, chapel and chambers above, and a forebuilding with a drawbridge.",
+                p -> size(p, BuildingType.SQUARE_KEEP, 27, 27, 34).set(Params.FLOOR_HEIGHT, 7));
         add("roundwatchtower", "Round watchtower", "A round watchtower with a battered base, projecting stage strings and a corbelled fighting crown.",
                 p -> size(p, BuildingType.ROUND_WATCHTOWER, 21, 21, 34).set(Params.FLOOR_HEIGHT, 8));
         add("gothicturret", "Gothic turret", "A Gothic turret with stepped buttresses, leaded lancets, pinnacles, dormers and a steep copper roof.",

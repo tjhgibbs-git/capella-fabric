@@ -1,567 +1,414 @@
 package io.github.tjhgibbs.capella.core.small;
 
-import io.github.tjhgibbs.capella.core.hash.Hash;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
-import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
-/** The square keep. West doorway at the origin;
- * the height is that of the fighting deck, and parapets, turrets and roofs rise above it.
+/**
+ * A great tower after Rochester, Hedingham and the White Tower: thick walls on a battered foot, octagonal corner turrets
+ * standing clear of the parapet, pilasters between the bays, loops low down, two-light windows at the hall, and a slated
+ * roof inside the wall walk. This builds the shell; {@link KeepRooms} makes the inside.
+ * West doorway at the origin; the height is that of the wall walk.
  */
-final class SquareKeep {
-    private final BuildingParams p;
+public final class SquareKeep {
+    private final KeepKit b;
+    private final KeepPlan k;
     private final Mason m;
-    private final Style style;
-    private final BuildingType type;
+    private final Style s;
     private final int w, h;
-    private java.util.List<Integer> floors;
+    private final boolean hoarding, pointed;
 
     private SquareKeep(BuildingParams source) {
-        p = source.copy();
+        BuildingParams p = source.copy();
         Params.clampSizes(p);
-        type = p.get(Params.TYPE);
-        w = p.integer(Params.WIDTH);
-        h = p.integer(Params.HEIGHT);
-        m = new Mason(p.seed());
-        style = Style.of(p.get(Params.STONE));
+        b = new KeepKit(p);
+        k = b.k;
+        m = b.m;
+        s = b.s;
+        w = k.w;
+        h = k.h;
+        hoarding = p.bool(Params.HOARDING);
+        pointed = p.get(Params.TURRET_TOPS) == Params.TurretTops.POINTED;
     }
 
-    static Volume build(BuildingParams p, int turns) {
-        SquareKeep t = new SquareKeep(p);
-        t.tower();
-        return t.m.toVolume(turns);
+    public static Volume build(BuildingParams p, int turns) {
+        SquareKeep keep = new SquareKeep(p);
+        keep.raise();
+        return keep.m.toVolume(turns);
     }
 
-    private void stone(int x, int y, int z, boolean trim) {
-        // Keep large surfaces coherent; reserve the noisier mix for broad weathered patches.
-        // The keep's lowest courses weather: more of the mix, pushed toward its dark end.
-        boolean keep = type == BuildingType.SQUARE_KEEP;
-        double weather = keep ? (y <= 1 ? 0.5 : y <= 4 ? 0.3 : y <= 8 ? 0.12 : 0) : 0;
-        String block = trim ? style.trim.block(p.seed(), x, y, z, 0)
-                : Hash.noise3(p.seed(), "castle-masonry", x, y, z, 5) < 0.36 + weather
-                ? style.wall.block(p.seed(), x, y, z, weather * 0.4) : style.wall.blocks().get(1);
-        m.set(x, y, z, block);
-    }
-
-    private boolean inside(int x, int z, int inset) {
-        if (x < inset || x >= w - inset || z < -w / 2 + inset || z >= -w / 2 + w - inset) return false;
-        if (type != BuildingType.ROUND_WATCHTOWER) return true;
-        double radius = w / 2.0 - inset;
-        double dx = x - (w - 1) / 2.0, dz = z - (-w / 2 + (w - 1) / 2.0);
-        return dx * dx + dz * dz <= radius * radius;
-    }
-
-    private void tower() {
-        floors = KeepInterior.floorLevels(p);
-        int z0 = -w / 2, z1 = z0 + w - 1;
-        for (int y = -1; y < h; y++) {
-            for (int x = 0; x < w; x++) for (int z = z0; z <= z1; z++) {
-                if (!inside(x, z, 0)) continue;
-                boolean shell = !inside(x, z, 3);
-                boolean floor = y == -1 || y == h - 1;
-                if (shell || floor) {
-                    if (shell || y == -1 || y == h - 1) stone(x, y, z, false);
-                    else m.set(x, y, z, style.timber);
-                }
-            }
-        }
-        towerMasonry();
-        facadeDetails();
-        if (type == BuildingType.SQUARE_KEEP) {
-            keepTurrets();
-            keepBatter();
-            keepRoof();
-        }
-        if (type == BuildingType.ROUND_WATCHTOWER) roundCrown();
-        if (type == BuildingType.GOTHIC_TURRET) gothicRoof();
-        towerWindows();
+    private void raise() {
+        for (int y = -1; y < h; y++) for (int x = 0; x < w; x++) for (int z = k.z0; z <= k.z1; z++)
+            if (y < 0 || x < k.t || x >= w - k.t || z < k.z0 + k.t || z > k.z1 - k.t) b.stone(x, y, z);
+        drums();
+        faces();
+        parapet();
+        batter();
+        KeepRooms rooms = new KeepRooms(b);
+        rooms.shell();
+        windows(rooms);
         portal();
-        KeepInterior.build(m, style, p);
-        if (p.get(Params.ACCESS).ladder()) {
-            // A continuous ladder shaft, including holes through each floor and the roof deck.
-            // Use z=2 to keep its backing clear of both the portal and the arrow loops.
-            for (int y = 0; y < h; y++) {
-                stone(2, y, 2, false);
-                m.set(3, y, 2, "minecraft:ladder", "facing", "east");
+        if (b.p.bool(Params.FOREBUILDING)) new KeepForebuilding(b).build();
+        rooms.stairs();
+        crowns();
+        if (k.pitched) roof();
+        if (hoarding) hoarding();
+        rooms.furnish();
+    }
+
+    // ---- Walls ---------------------------------------------------------------------------------
+
+    private void drums() {
+        for (int cx : new int[]{1, w - 2}) for (int cz : new int[]{k.z0 + 1, k.z1 - 1})
+            for (int y = -1; y < k.turretTop; y++) for (int dx = -k.r; dx <= k.r; dx++) for (int dz = -k.r; dz <= k.r; dz++) {
+                if (!KeepKit.inOctagon(dx, dz, k.r)) continue;
+                if (string(y) && KeepKit.octagonEdge(dx, dz, k.r)) b.trim(cx + dx, y, cz + dz);
+                else b.stone(cx + dx, y, cz + dz);
             }
-            m.clear(3, h, 2);
-            m.clear(3, h + 1, 2);
-        }
     }
 
-    /** Projecting plinths, set-off buttresses, string courses, and a machicolated cornice. */
-    private void towerMasonry() {
-        int z0 = -w / 2, z1 = z0 + w - 1;
-        boolean keep = type == BuildingType.SQUARE_KEEP;
-        for (int y = -1; y <= h + 1; y++) {
-            // The keep takes its base from the batter and only a couple of strings: a slab at
-            // every floor striped the faces flat. Other towers keep their storey bands.
-            boolean band = keep ? keepBand(y) : y == 2 || y == h - 3 || y > 4 && floors.contains(y + 1);
-            int spread = keep ? (band ? 1 : 0) : y < 0 ? 2 : y < 2 || band ? 1 : 0;
-            if (spread > 0) {
-                for (int x = -spread; x < w + spread; x++) for (int z = z0 - spread; z <= z1 + spread; z++) {
-                    if (!inside(x, z, -spread) || inside(x, z, 0)) continue;
-                    if (band) m.slab(x, y, z, style.trim.slab(p.seed(), x, y, z, 0), true);
-                    else stone(x, y, z, y == -1);
-                }
-            }
-            if (type == BuildingType.GOTHIC_TURRET && y < h) {
-                int depth = y < h / 3 ? 3 : y < 2 * h / 3 ? 2 : 1;
-                for (int face = 0; face < 4; face++) for (int u : new int[]{-w / 2 + 2, w / 2 - 2})
-                    for (int side = -1; side <= 1; side++) for (int d = -depth; d <= 0; d++)
-                        faceStone(face, u + side, y, d, side != 0 || y % 7 == 5);
-            }
-        }
-        // A supported, overhanging fighting platform with individual corbels under it.
-        for (int x = -1; x <= w; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
-            if (!inside(x, z, -1) || inside(x, z, 1)) continue;
-            stone(x, h - 1, z, true);
-            if (!inside(x, z, 0) && Math.floorMod(x + z, 3) == 0) {
-                String face = x < 0 ? "east" : x >= w ? "west" : z < z0 ? "south" : "north";
-                if (keep) {
-                    // Two-course corbels with open gaps between: the parapet reads as machicolated.
-                    stone(x, h - 2, z, true);
-                    m.stairs(x, h - 3, z, style.trim.stairs(p.seed(), x, h - 3, z, 0), face, true);
-                } else m.stairs(x, h - 2, z, style.trim.stairs(p.seed(), x, h - 2, z, 0), face, true);
-            }
-            if (!inside(x, z, 0)) {
-                stone(x, h, z, false);
-                if (type == BuildingType.GOTHIC_TURRET) {
-                    // The pavilion roof's eaves bear on this course: a solid wall-head, not
-                    // battlements, or the crenels read as holes under the roof.
-                    stone(x, h + 1, z, false);
-                    stone(x, h + 2, z, true);
-                } else if (keep ? keepMerlon(x, z) : Math.floorMod(x + z, 4) < 2) {
-                    stone(x, h + 1, z, false);
-                    m.slab(x, h + 2, z, style.trim.slab(p.seed(), x, h + 2, z, 0), false);
-                }
-            }
-        }
-        if (keep) keepPilasters();
+    /** String courses: under the hall, and over it. */
+    private boolean string(int y) {
+        for (KeepPlan.Storey q : k.storeys) if (q.room() == KeepPlan.Room.HALL) return q.floor() > 0 && y == q.floor() - 1 || y == q.top() - 1 && q.top() < h;
+        return false;
     }
 
-    /** Merlons counted out from the middle of each face, so every face mirrors about its centre. */
-    private boolean keepMerlon(int x, int z) {
-        int z0 = -w / 2;
-        boolean xFace = x < 0 || x >= w;
-        int along = xFace ? z - z0 : x;
-        int fromCentre = Math.abs(2 * along - (w - 1)) / 2;
-        return Math.floorMod(fromCentre, 4) < 2;
-    }
-
-    /** String courses on the keep: the hall floor and, on tall keeps, the top storey. */
-    private boolean keepBand(int y) {
-        if (floors.size() < 3) return false;
-        if (y == floors.get(1) - 1) return true;
-        return floors.size() >= 5 && y == floors.get(floors.size() - 2) - 1;
-    }
-
-    /** Pilaster buttress columns at mid-face, in the quiet field between the paired windows. */
-    private int[] keepPilaster() {
-        int parity = w % 2 == 0 ? 1 : 0;
-        return new int[]{-1 - parity, 1};
-    }
-
-    /**
-     * Norman flat buttresses: a strip one block proud up the middle of every face, from the
-     * batter into the parapet, splitting each face into two bays. Dressed quoins every other
-     * pair of courses on its arrises; the parapet corbels die into its head.
-     */
-    private void keepPilasters() {
-        if (w < 19) return;
-        int[] span = keepPilaster();
-        for (int face = 0; face < 4; face++) for (int u = span[0]; u <= span[1]; u++) {
-            boolean arris = u == span[0] || u == span[1];
-            for (int y = 2; y <= h - 2; y++) faceStone(face, u, y, -1, y == h - 2 || arris && Math.floorMod(y, 4) < 2);
-        }
-    }
-
-    /** Restrained quoin chains leave clear wall fields around the keep windows. */
-    private void facadeDetails() {
-        if (type == BuildingType.ROUND_WATCHTOWER) return;
+    /** Pilaster strips between the bays, from the batter to the corbels, and the string courses between them. */
+    private void faces() {
+        KeepPlan.Bay mid = k.bays.getFirst();
+        int pw = k.pilaster(), first = 2 + k.r;
         for (int face = 0; face < 4; face++) {
-            // Staggered dressed stones at the corners tie the elevation to its buttresses.
-            for (int y = 3; y < h - 3; y += 3)
-                for (int side : new int[]{-1, 1})
-                    for (int u = 0; u < 2; u++) faceStone(face, side * (w / 2 - 1 - u), y, 0, true);
-        }
-        if (type == BuildingType.SQUARE_KEEP && floors.get(1) >= 7) {
-            // A steep, shallow entrance gable frames the portal rather than competing with turrets.
-            for (int z = -4; z <= 4; z++) {
-                int y = Math.min(9, floors.get(1)) - Math.abs(z);
-                for (int fill = 0; fill <= y; fill++) stone(-1, fill, z, Math.abs(z) == 4);
-                stone(-2, y, z, true);
-                m.stairs(-2, y + 1, z, style.trim.stairs(p.seed(), -2, y, z, 0), z < 0 ? "south" : "north", false);
-            }
+            for (int y = 0; y < h - 3; y++) if (string(y)) for (int u = first; u < w - first; u++) b.slab(face, u, y, -1, true);
+            if (w - 2 * first < 9) continue;
+            for (int i = 0; i < pw; i++) for (int u : new int[]{mid.b() + mid.half() + 1 + i, mid.a() - mid.half() - 1 - i})
+                for (int y = 0; y <= h - 3; y++) {
+                    if (y == h - 3 || string(y) || y % 6 == 2) b.trim(face, u, y, -1);
+                    else b.stone(face, u, y, -1);
+                }
         }
     }
 
-    private int[] facePoint(int face, int u, int y, int depth) {
-        return switch (face) {
-            case 0 -> new int[]{depth, y, u};
-            case 1 -> new int[]{w - 1 - depth, y, u};
-            case 2 -> new int[]{w / 2 + u, y, -w / 2 + depth};
-            default -> new int[]{w / 2 + u, y, -w / 2 + w - 1 - depth};
-        };
+    /** Merlons count out from the middle of each face, so that every face mirrors. */
+    private boolean merlon(int along) {
+        return Math.floorMod(Math.abs(2 * along - (w - 1)) / 2, 4) < 2;
     }
 
-    private void faceStone(int face, int u, int y, int depth, boolean trim) {
-        int[] q = facePoint(face, u, y, depth);
-        stone(q[0], q[1], q[2], trim);
-    }
-
-    private void faceClear(int face, int u, int y, int depth) {
-        int[] q = facePoint(face, u, y, depth);
-        m.clear(q[0], q[1], q[2]);
-    }
-
-    private void faceSlab(int face, int u, int y, int depth) {
-        int[] q = facePoint(face, u, y, depth);
-        m.slab(q[0], y, q[2], style.trim.slab(p.seed(), q[0], y, q[2], 0), true);
-    }
-
-    private void towerWindows() {
-        if (type == BuildingType.SQUARE_KEEP) { keepWindows(); return; }
-        boolean gothic = type == BuildingType.GOTHIC_TURRET;
-        var levels = floors;
-        for (int face = 0; face < 4; face++) for (int level = 0; level < levels.size() - 1; level++) {
-            int y = levels.get(level) + 1;
-            int clear = levels.get(level + 1) - levels.get(level);
-            int[] offsets = type == BuildingType.SQUARE_KEEP ? new int[]{-w / 4, w / 4} : new int[]{0};
-            for (int offset : offsets) {
-                int rise = Math.min(gothic ? 4 : 3, clear - 2);
-                int radius = gothic ? 1 : 0;
-                for (int u = -radius; u <= radius; u++) for (int dy = 0; dy < rise - Math.abs(u); dy++) {
-                    for (int d = -1; d < 3; d++) faceClear(face, offset + u, y + dy, d);
-                    int[] glass = facePoint(face, offset + u, y + dy, 1);
-                    if (gothic) m.set(glass[0], glass[1], glass[2], "minecraft:cyan_stained_glass");
-                }
-                for (int dy = 0; dy < rise - 1; dy++) for (int side : new int[]{-radius - 1, radius + 1})
-                    faceStone(face, offset + side, y + dy, -1, true);
-                for (int u = -radius - 1; u <= radius + 1; u++) {
-                    faceSlab(face, offset + u, y - 1, -1);
-                    int hood = y + rise - Math.min(radius + 1, Math.abs(u));
-                    faceStone(face, offset + u, hood, -1, true);
-                    faceSlab(face, offset + u, hood + 1, -1);
-                }
-                if (gothic) for (int dy = 0; dy < 2; dy++) faceStone(face, offset, y + dy, 0, true);
+    /** An overhanging parapet on two-course corbels; gaps between them to drop things through. */
+    private void parapet() {
+        for (int face = 0; face < 4; face++) for (int u = -1; u <= w; u++) {
+            b.trim(face, u, h - 1, -1);
+            if (Math.floorMod(Math.abs(2 * u - (w - 1)) / 2, 3) == 1) {
+                b.trim(face, u, h - 2, -1);
+                b.stair(face, u, h - 3, -1, KeepKit.inward(face), true);
             }
+            if (hoarding) continue;
+            b.stone(face, u, h, -1);
+            if (!merlon(u)) {
+                b.slab(face, u, h + 1, -1, false);
+                continue;
+            }
+            b.stone(face, u, h + 1, -1);
+            b.slab(face, u, h + 2, -1, false);
         }
     }
 
-    /** Narrow defensive loops below, paired domestic lights above in the larger keeps.
-     * Jambs are bonded into the face. Only the sill and hood project; the opening widens
-     * through the wall towards the room, rather than remaining a dark square-cut tunnel.
-     */
-    private void keepWindows() {
-        int parity = w % 2 == 0 ? 1 : 0;
-        boolean paired = w >= 25;
-        int offset = Math.max(3, w / 2 - (w >= 21 ? 3 : 2) - 5);
-        int[] centres = w >= 19 ? new int[]{-offset - parity, offset} : new int[]{-parity};
-        for (int face = 0; face < 4; face++) for (int level = 0; level < floors.size() - 1; level++) {
-            if (face == 0 && level == 0) continue; // The entrance owns the ground-floor west bay.
-            int base = floors.get(level), gap = floors.get(level + 1) - base;
-            int y = base + 2, rise = Math.min(3, gap - 3);
-            int radius = paired && level > 0 ? 1 : 0;
-            for (int centre : centres) {
-                // Cut projecting stage/crown bands too when a short upper storey meets them.
-                if (level > 0) for (int u = -radius; u <= radius; u++) for (int dy = 0; dy < rise; dy++)
-                    faceClear(face, centre + u, y + dy, -1);
-                for (int d = 0; d < 3; d++) {
-                    int reveal = radius + (d > 0 ? 1 : 0);
-                    for (int u = -reveal; u <= reveal; u++) {
-                        // Continuous dressed sill and lintel support every layer of the opening.
-                        faceStone(face, centre + u, y - 1, d, true);
-                        faceStone(face, centre + u, y + rise, d, true);
-                        for (int dy = 0; dy < rise; dy++) faceClear(face, centre + u, y + dy, d);
-                    }
-                    for (int side : new int[]{-reveal - 1, reveal + 1})
-                        for (int dy = 0; dy < rise; dy++) faceStone(face, centre + side, y + dy, d, true);
-                }
-                // Slender stone mullion sits in the outer plane; the inner embrasure stays open.
-                if (radius > 0) for (int dy = 0; dy < rise; dy++) {
-                    int[] q = facePoint(face, centre, y + dy, 0);
-                    m.set(q[0], q[1], q[2], style.trim.wall(p.seed(), q[0], q[1], q[2], 0));
-                }
-                // Nothing projects: sills stacked up the face read as a grid of ledges. Ground
-                // loops are barred so the keep cannot be seen straight through.
-                if (level == 0) for (int dy = 0; dy < rise; dy++) {
-                    int[] q = facePoint(face, centre, y + dy, 0);
-                    m.set(q[0], q[1], q[2], "minecraft:iron_bars");
-                }
-            }
+    /** The foot of everything that stands on the ground spreads in two set-offs, weathered with stairs, in the darker stone. */
+    private void batter() {
+        int pad = 9, x0 = -pad, zl = k.z0 - pad, n = w + 2 * pad + 1;
+        int[][] far = new int[n][n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) far[i][j] = m.air(x0 + i, 3, zl + j) ? 9 : 0;
+        // How many blocks out each cell is, corners counted whole.
+        int[][] out = new int[n][n];
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            int best = 9;
+            for (int a = -2; a <= 2; a++) for (int c = -2; c <= 2; c++)
+                if (i + a >= 0 && j + c >= 0 && i + a < n && j + c < n && far[i + a][j + c] == 0) best = Math.min(best, Math.max(Math.abs(a), Math.abs(c)));
+            out[i][j] = best;
         }
-    }
-
-    private void portal() {
-        for (int z = -3; z <= 3; z++) {
-            int top = 6 - Math.abs(z);
-            for (int y = 0; y <= top; y++) {
-                if (Math.abs(z) == 3 || y == top) {
-                    for (int x = -2; x <= 0; x++) stone(x, y, z, true);
-                } else for (int x = -2; x < 3; x++) m.clear(x, y, z);
-            }
-        }
-    }
-
-    /** The keep's turret decks stand this far above the main fighting deck. */
-    public static final int KEEP_TURRET_RISE = 5;
-
-    private static boolean inOctagon(int dx, int dz, int r) {
-        return Math.abs(dx) <= r && Math.abs(dz) <= r && Math.abs(dx) + Math.abs(dz) <= r * 2 - 1;
-    }
-
-    private static boolean octagonEdge(int dx, int dz, int r) {
-        return inOctagon(dx, dz, r) && (!inOctagon(dx + 1, dz, r) || !inOctagon(dx - 1, dz, r)
-                || !inOctagon(dx, dz + 1, r) || !inOctagon(dx, dz - 1, r));
-    }
-
-    /** Stair facing from a ring cell back toward the centre of its ring. */
-    private static String towardCentre(int dx, int dz) {
-        return Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? "west" : "east") : (dz > 0 ? "north" : "south");
-    }
-
-    /**
-     * Four octagonal drums rise well clear of the parapet (as at Hedingham and Rochester) and
-     * corbel out a block into their own crowns, crenellated all the way round. All four are
-     * alike, so the keep's top mirrors on every face.
-     */
-    private void keepTurrets() {
-        int radius = w >= 21 ? 3 : 2, crown = radius + 1, deck = h + KEEP_TURRET_RISE;
-        for (int cx : new int[]{1, w - 2}) for (int cz : new int[]{-w / 2 + 1, -w / 2 + w - 2}) {
-            for (int y = -1; y < deck; y++) for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-                if (!inOctagon(dx, dz, radius)) continue;
-                boolean edge = octagonEdge(dx, dz, radius);
-                if (edge || y < 2) stone(cx + dx, y, cz + dz, y < 2 || keepBand(y));
-                // The shaft above the main deck stays open to the turret's own deck.
-                else if (y >= h + 2) m.clear(cx + dx, y, cz + dz);
-            }
-            for (int dx = -crown; dx <= crown; dx++) for (int dz = -crown; dz <= crown; dz++) {
-                if (!inOctagon(dx, dz, crown)) continue;
-                int x = cx + dx, z = cz + dz;
-                boolean edge = octagonEdge(dx, dz, crown);
-                if (!inOctagon(dx, dz, radius))
-                    m.stairs(x, deck - 1, z, style.trim.stairs(p.seed(), x, deck - 1, z, 0), towardCentre(dx, dz), true);
-                stone(x, deck, z, true);
-                if (!edge) continue;
-                stone(x, deck + 1, z, false);
-                if (crownMerlon(dx, dz, crown)) {
-                    stone(x, deck + 2, z, false);
-                    m.slab(x, deck + 3, z, style.trim.slab(p.seed(), x, deck + 3, z, 0), false);
-                }
-            }
-            // Slits on the two outward drum faces, with deep reveals.
-            for (int y = 4; y < deck - 3; y += 7) for (int dy = 0; dy < 2; dy++) {
-                m.clear(cx < w / 2 ? cx - radius : cx + radius, y + dy, cz);
-                m.clear(cx, y + dy, cz < 0 ? cz - radius : cz + radius);
-            }
-        }
-    }
-
-    /**
-     * Merlons round an octagonal crown: every edge cell lies on a side ({@code |dx|} or
-     * {@code |dz|} equal to the radius). Counting along each side from its corner, merlon and
-     * crenel alternate, so the corners are solid and the ring mirrors across both axes.
-     */
-    private static boolean crownMerlon(int dx, int dz, int crown) {
-        int along = Math.abs(dx) == crown ? Math.abs(dz) : Math.abs(dx);
-        return Math.floorMod(crown - 1 - along, 2) == 0;
-    }
-
-    /**
-     * A plinth one block out from everything standing on the ground (wall, turrets, pilasters,
-     * the entrance gable), weathered with stairs, in the darker plinth stone. The approach to
-     * the door is left level.
-     */
-    private void keepBatter() {
-        int z0 = -w / 2, pad = 9;
-        int x0 = -pad, x1 = w + pad, zl = z0 - pad, zh = z0 + w + pad;
-        java.util.Set<Long> mask = new java.util.HashSet<>();
-        for (int x = x0; x <= x1; x++) for (int z = zl; z <= zh; z++)
-            if (!m.air(x, 0, z) || !m.air(x, 3, z)) mask.add(((long) x << 32) ^ (z & 0xffffffffL));
-        java.util.function.BiPredicate<Integer, Integer> in = (x, z) -> mask.contains(((long) x << 32) ^ (z & 0xffffffffL));
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        for (int x = x0; x <= x1; x++) for (int z = zl; z <= zh; z++) {
-            if (in.test(x, z)) continue;
-            int d = 0;
-            for (int r = 1; r <= 1 && d == 0; r++)
-                for (int dx = -r; dx <= r && d == 0; dx++) for (int dz = -r; dz <= r; dz++)
-                    if (in.test(x + dx, z + dz)) { d = r; break; }
-            if (d == 0) continue;
+        for (int i = 1; i < n - 1; i++) for (int j = 1; j < n - 1; j++) {
+            int d = out[i][j];
+            if (d != 1 && d != 2) continue;
+            int x = x0 + i, z = zl + j, top = d == 1 ? 3 : 1;
             String facing = null;
-            for (int[] q : dirs) if (in.test(x + q[0] * d, z + q[1] * d)) { facing = Mason.dir(q[0], q[1]); break; }
-            if (facing == null) for (int[] q : dirs)
-                for (int s = -d; s <= d && facing == null; s++)
-                    if (in.test(x + q[0] * d + q[1] * s, z + q[1] * d + q[0] * s)) facing = Mason.dir(q[0], q[1]);
-            if (facing == null) facing = "north";
-            // One slim set-off: a two-course plinth a block out, weathered with a stair.
-            m.set(x, -1, z, style.plinth.block(p.seed(), x, -1, z, 0.1));
-            m.set(x, 0, z, style.plinth.block(p.seed(), x, 0, z, 0.1));
-            m.stairs(x, 1, z, style.plinth.stairs(p.seed(), x, 1, z, 0.1), facing, false);
+            for (int[] q : dirs) if (facing == null && out[i + q[0]][j + q[1]] < d) facing = Mason.dir(q[0], q[1]);
+            for (int y = -1; y < top; y++) m.set(x, y, z, s.plinth.block(b.seed, x, y, z, 0.1));
+            if (facing == null) m.slab(x, top, z, s.plinth.slab(b.seed, x, top, z, 0.1), false);
+            else m.stairs(x, top, z, s.plinth.stairs(b.seed, x, top, z, 0.1), facing, false);
         }
-        for (int x = -pad; x <= -2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 2; y++) m.clear(x, y, z);
+    }
+
+    // ---- Openings ------------------------------------------------------------------------------
+
+    private void windows(KeepRooms rooms) {
+        for (KeepPlan.Storey q : k.storeys) for (int face = 0; face < 4; face++) for (KeepPlan.Bay bay : k.bays) {
+            boolean spine = k.sa >= 0 && face >= 2 && bay.middle();
+            if (spine || rooms.taken(face, bay, q)) {
+                if (spine) blind(face, bay, q);
+                continue;
+            }
+            switch (q.room()) {
+                case UNDERCROFT, STORES -> loop(face, bay, q.floor(), q.tall());
+                case HALL -> {
+                    if (q.floor() == 0) loop(face, bay, 0, q.tall()); else lights(face, bay, q.floor(), q.gallery() < 0 ? q.tall() : q.gallery() - q.floor(), true);
+                }
+                case ARMOURY, KITCHEN -> lights(face, bay, q.floor(), q.tall(), false);
+                default -> lights(face, bay, q.floor(), q.gallery() < 0 ? q.tall() : q.gallery() - q.floor(), true);
+            }
+            if (q.gallery() >= 0) galleryLight(face, bay, q.gallery(), q.top() - q.gallery());
+        }
+    }
+
+    /** A tall slit with a splay behind it deep enough to stand in. */
+    private void loop(int face, KeepPlan.Bay bay, int floor, int tall) {
+        if (face == 0 && bay.middle() && floor == 0) return;
+        int y = floor + (floor == 0 ? 2 : 1), rise = Math.max(1, Math.min(3, floor + tall - 2 - y));
+        for (int u = bay.a(); u <= bay.b(); u++) {
+            for (int dy = 0; dy < rise; dy++) for (int d = -1; d < k.t; d++) b.clear(face, u, y + dy, d);
+            for (int dy = 0; dy < rise; dy++) if (floor == 0) {
+                int[] q = b.at(face, u, 1);
+                m.set(q[0], y + dy, q[1], "minecraft:iron_bars");
+            }
+            b.trim(face, u, y + rise, 0);
+            b.trim(face, u, y - 1, 0);
+        }
+        for (int dy = 0; dy < rise; dy++) for (int u : new int[]{bay.a() - 1, bay.b() + 1}) {
+            b.trim(face, u, y + dy, 0);
+            for (int d = 2; d < k.t; d++) b.clear(face, u, y + dy, d);
+        }
     }
 
     /**
-     * A pyramidal roof over the middle of the deck, on posts, its eaves a course above the
-     * merlons: the keep gets a roofline over its battlements while the walk round the parapet,
-     * the ladder exit and the central fighting space stay open beneath it.
+     * A window with a recess behind it down to the floor: two round-headed lights under one arch in a full bay, one in a
+     * narrow one. Jamb shafts stand in front of the wall's own stone, the glass a block in, and seats face each other inside.
      */
-    private void keepRoof() {
-        if (w < 19) return;
-        int walk = w >= 25 ? 4 : 3, z0 = -w / 2;
-        int lx = 3 + walk, hx = w - 4 - walk, lz = z0 + 3 + walk, hz = z0 + w - 4 - walk;
-        int eave = h + 3;
-        for (int x : new int[]{lx, hx}) for (int z : new int[]{lz, hz})
-            for (int y = h; y < eave; y++) m.set(x, y, z, style.timberLog, "axis", "y");
-        for (int k = 0; ; k++) {
-            int ax = lx + k, bx = hx - k, az = lz + k, bz = hz - k, y = eave + k;
-            if (ax > bx || az > bz) break;
-            boolean last = bx - ax <= 1 || bz - az <= 1;
-            for (int x = ax; x <= bx; x++) for (int z = az; z <= bz; z++) {
-                boolean ring = x == ax || x == bx || z == az || z == bz;
-                if (!ring) continue;
-                if (last) {
-                    m.slab(x, y, z, style.ridge.slab(p.seed(), x, y, z, 0), false);
+    private void lights(int face, KeepPlan.Bay bay, int floor, int tall, boolean broad) {
+        int y = floor + 2, rise = Math.min(broad ? 4 : 3, tall - 4);
+        if (rise < 2) {
+            rise = Math.max(1, tall - 3);
+            y = floor + 1;
+        }
+        boolean two = broad && bay.half() >= 2;
+        int lo = bay.a() - (two && bay.a() == bay.b() ? 1 : 0), hi = bay.b() + (two && bay.a() == bay.b() ? 1 : 0);
+        for (int u = lo - 1; u <= hi + 1; u++) for (int dy = -1; dy <= rise; dy++) for (int d = -1; d < k.t; d++) {
+            boolean in = u >= lo && u <= hi && dy >= 0 && dy < rise;
+            if (d < 0) {
+                if (in) b.clear(face, u, y + dy, d);
+            } else if (in && d < 2) b.clear(face, u, y + dy, d);
+            else if (d == 0) b.trim(face, u, y + dy, 0);
+        }
+        for (int u = lo; u <= hi; u++) for (int dy = 0; dy < rise; dy++) {
+            int[] g = b.at(face, u, 1);
+            m.set(g[0], y + dy, g[1], "minecraft:glass_pane");
+        }
+        if (hi > lo) {
+            // The arch: haunches in the top course, and stone behind them.
+            for (int side : new int[]{lo, hi}) {
+                b.stair(face, side, y + rise - 1, 0, KeepKit.along(face, side == lo ? -1 : 1), true);
+                if (rise > 2) b.trim(face, side, y + rise - 1, 1);
+            }
+            if (hi - lo == 2) {
+                int[] q = b.at(face, lo + 1, 0);
+                for (int dy = 0; dy < rise - 1; dy++) b.shaft(q[0], y + dy, q[1]);
+                b.trim(face, lo + 1, y + rise - 1, 0);
+            }
+        }
+        if (broad && bay.half() >= 2) for (int u : new int[]{lo - 1, hi + 1}) for (int dy = 0; dy < rise - 1; dy++) {
+            int[] q = b.at(face, u, 0);
+            b.stone(face, u, y + dy, 1);
+            b.shaft(q[0], y + dy, q[1]);
+        }
+        // The recess: as wide as the jambs, floor to head, the floor level with the room's.
+        int wide = k.t > 2 ? 1 : 0;
+        for (int d = 2; d < k.t; d++) for (int u = lo - wide; u <= hi + wide; u++) {
+            for (int f = floor; f < y + rise; f++) {
+                if (wide == 1 && (u < lo || u > hi) && f == y + rise - 1) {
+                    b.stair(face, u, f, d, KeepKit.along(face, u < lo ? -1 : 1), true);
                     continue;
                 }
-                String facing = x == ax ? "east" : x == bx ? "west" : z == az ? "south" : "north";
-                m.stairs(x, y, z, style.roof.stairs(p.seed(), x, y, z, 0), facing, false);
+                b.clear(face, u, f, d);
             }
-            if (last) {
-                // Only an odd keep has a middle block to carry a finial; an even one ends in
-                // its level cap, so the apex is never off-centre.
-                if (ax == bx && az == bz) {
-                    m.set(ax, y, az, style.ridge.block(p.seed(), ax, y, az, 0));
-                    m.set(ax, y + 1, az, style.trim.wall(p.seed(), ax, y + 1, az, 0));
-                    m.set(ax, y + 2, az, "minecraft:lightning_rod");
-                }
-                break;
-            }
+            if (wide == 1 && (u < lo || u > hi) && hi > lo && k.t > 3) b.stair(face, u, floor, d, KeepKit.along(face, u < lo ? -1 : 1), false);
         }
     }
 
-    private void roundCrown() {
-        int z0 = -w / 2, z1 = z0 + w - 1;
-        for (int x = -2; x <= w + 1; x++) for (int z = z0 - 2; z <= z1 + 2; z++) {
-            if (!inside(x, z, -2)) continue;
-            boolean edge = !inside(x, z, -1);
-            stone(x, h - 1, z, true);
-            if (!inside(x, z, 0)) {
-                stone(x, h - 2, z, true);
-                if (Math.floorMod(x + z, 3) == 0) stone(x, h - 3, z, true);
+    /** What the gallery looks out of: a small arched light to each bay, open. */
+    private void galleryLight(int face, KeepPlan.Bay bay, int floor, int tall) {
+        int y = floor + 1, rise = Math.min(2, tall - 3);
+        for (int u = bay.a(); u <= bay.b(); u++) {
+            for (int dy = 0; dy < rise; dy++) for (int d = -1; d < (k.mural ? 1 : k.t); d++) b.clear(face, u, y + dy, d);
+            b.trim(face, u, y - 1, 0);
+            b.trim(face, u, y + rise, 0);
+        }
+        for (int u : new int[]{bay.a() - 1, bay.b() + 1}) for (int dy = 0; dy < rise; dy++) b.trim(face, u, y + dy, 0);
+    }
+
+    /** Where the cross wall meets a face: a recessed arch without a window. */
+    private void blind(int face, KeepPlan.Bay bay, KeepPlan.Storey q) {
+        if (q.floor() == 0) return;
+        int y = q.floor() + 2, rise = Math.min(4, (q.gallery() < 0 ? q.tall() : q.gallery() - q.floor()) - 4);
+        if (rise < 2) return;
+        int lo = bay.a() - (bay.a() == bay.b() ? 1 : 0), hi = bay.b() + (bay.a() == bay.b() ? 1 : 0);
+        for (int u = lo - 1; u <= hi + 1; u++) for (int dy = -1; dy <= rise; dy++) b.trim(face, u, y + dy, 0);
+        for (int u = lo; u <= hi; u++) for (int dy = 0; dy < rise; dy++) {
+            b.stone(face, u, y + dy, 1);
+            b.clear(face, u, y + dy, 0);
+        }
+        b.stair(face, lo, y + rise - 1, 0, KeepKit.along(face, -1), true);
+        b.stair(face, hi, y + rise - 1, 0, KeepKit.along(face, 1), true);
+    }
+
+    /** The ground door: two orders of a round arch on shafts, under a weathered gable, a raised portcullis in the passage. */
+    private void portal() {
+        int a = k.ma - 1, c = k.mb + 1, tall = Math.min(4, Math.max(3, k.floors.get(1) - 2)), head = tall - 1;
+        int top = tall + 2;
+        for (int z = a - 3; z <= c + 3; z++) {
+            int in = Math.min(z - (a - 3), c + 3 - z);
+            // The frontispiece, stepped up to a level crown.
+            int up = Math.min(top, tall - 1 + in);
+            for (int y = -1; y < up; y++) for (int x = -2; x <= -1; x++) if (in > 0 || x == -1) b.trim(x, y, z);
+            if (in > 0) for (int x = -2; x <= -1; x++) {
+                if (up == top && in >= 4) b.trimSlab(x, up, z, false);
+                else b.trimStair(x, up, z, z < k.ma ? "south" : "north", false);
             }
-            m.clear(x, h, z); m.clear(x, h + 1, z); m.clear(x, h + 2, z);
-            if (edge) {
-                stone(x, h, z, false);
-                // Merlons by angle: a whole number of periods per quarter (about three blocks
-                // each), a merlon centred on every axis, so all four quarters mirror.
-                double angle = Math.atan2(z - (z0 + (w - 1) / 2.0), x - (w - 1) / 2.0);
-                int periods = 4 * Math.max(2, (int) Math.round(Math.PI * (w + 4) / 12.0));
-                double t = angle * periods / (2 * Math.PI);
-                if (Math.abs(t - Math.rint(t)) < 0.3) {
-                    stone(x, h + 1, z, false);
-                    m.slab(x, h + 2, z, style.trim.slab(p.seed(), x, h, z, 0), false);
-                }
-            }
+        }
+        for (int z = a; z <= c; z++) for (int y = 0; y < tall; y++) for (int x = -9; x < k.t; x++) {
+            boolean haunch = y == head && (z == a || z == c);
+            if (haunch && x >= -2 && x < k.t) b.trimStair(x, y, z, z == a ? "north" : "south", true);
+            else b.way(x, y, z);
+        }
+        for (int z = a; z <= c; z++) for (int x = -2; x < k.t; x++) b.trim(x, -1, z);
+        for (int z : new int[]{a - 1, c + 1}) {
+            // The outer order stands on shafts, set back from the face of the frontispiece.
+            for (int y = 0; y < head; y++) b.shaft(-2, y, z);
+            for (int y = 0; y <= tall; y++) b.trim(-1, y, z);
+        }
+        for (int z = a; z <= c; z++) if (tall > 3) {
+            if (z > a && z < c) m.set(1, head, z, "minecraft:iron_bars");
         }
     }
 
-    private void gothicRoof() {
-        int z0 = -w / 2, z1 = z0 + w - 1;
-        // A tall concave pavilion: flared eaves, steep lower slopes and a needle finial.
-        for (int y = h + 3; y <= h + 4 + w; y++) {
-            int inset = (y - h - 4) / 2;
-            int lo = y == h + 3 ? -2 : Math.max(0, inset), hi = w - 1 - lo;
-            if (lo > hi) break;
-            for (int x = lo; x <= hi; x++) for (int z = z0 + lo; z <= z1 - lo; z++) {
-                String block = style.roof.block(p.seed(), x, y, z, 0);
-                boolean edge = x <= lo + 1 || x >= hi - 1 || z <= z0 + lo + 1 || z >= z1 - lo - 1;
+    // ---- Above the walk ------------------------------------------------------------------------
+
+    /** Every turret carries its own fighting top, corbelled out a block; or a lookout under a pointed roof. */
+    private void crowns() {
+        int r = k.r, crown = r + 1, deck = k.turretTop;
+        for (boolean east : new boolean[]{false, true}) for (boolean south : new boolean[]{false, true}) {
+            int[] c = k.corner(east, south);
+            int cx = c[0], cz = c[1];
+            for (int dx = -crown; dx <= crown; dx++) for (int dz = -crown; dz <= crown; dz++) {
+                if (!KeepKit.inOctagon(dx, dz, crown)) continue;
+                int x = cx + dx, z = cz + dz;
+                boolean edge = KeepKit.octagonEdge(dx, dz, crown);
+                if (!KeepKit.inOctagon(dx, dz, r)) b.trimStair(x, deck - 2, z, KeepKit.towardCentre(dx, dz), true);
+                if (!b.kept(x, deck - 1, z)) b.trim(x, deck - 1, z);
                 if (!edge) continue;
-                m.set(x, y, z, block);
-                if (y > h + 3 && (y - h - 4) % 2 == 1 && (x == lo || x == hi || z == z0 + lo || z == z1 - lo)) {
-                    String facing = x == lo ? "east" : x == hi ? "west" : z == z0 + lo ? "south" : "north";
-                    m.stairs(x, y, z, style.roof.stairs(p.seed(), x, y, z, 0), facing, false);
+                int along = Math.abs(dx) == crown ? Math.abs(dz) : Math.abs(dx);
+                boolean merlon = Math.floorMod(crown - 1 - along, 2) == 0;
+                b.stone(x, deck, z);
+                if (pointed) {
+                    if (merlon) b.stone(x, deck + 1, z);
+                    b.trim(x, deck + 2, z);
+                } else if (merlon) {
+                    b.stone(x, deck + 1, z);
+                    b.trimSlab(x, deck + 2, z, false);
                 }
             }
+            if (pointed) spirelet(cx, cz, crown, deck + 3);
         }
-        int tip = h + w + 4;
-        for (int y = tip; y < tip + 4; y++) m.set(w / 2, y, 0, style.trim.wall(p.seed(), w / 2, y, 0, 0));
-        // Turret pinnacles continue the buttress axes beside the eaves.
-        for (int cx : new int[]{0, w - 1}) for (int cz : new int[]{z0, z1}) {
-            for (int y = h - 2; y < h + 6; y++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                stone(cx + dx, y, cz + dz, y % 3 == 0);
-            for (int y = h + 6; y <= h + 10; y++) {
-                stone(cx, y, cz, true);
-                if (y == h + 6) for (int d : new int[]{-1, 1}) { stone(cx + d, y, cz, true); stone(cx, y, cz + d, true); }
+    }
+
+    /** An octagonal roof at two to one over a turret's lookout, with a finial. */
+    private void spirelet(int cx, int cz, int crown, int base) {
+        int y = base;
+        for (int q = crown + 1; q > 0; q--) for (int course = 0; course < (q > crown ? 1 : 2); course++, y++)
+            for (int dx = -q; dx <= q; dx++) for (int dz = -q; dz <= q; dz++) {
+                if (!(q == 1 ? Math.abs(dx) + Math.abs(dz) <= 1 : KeepKit.octagonEdge(dx, dz, q))) continue;
+                int x = cx + dx, z = cz + dz;
+                if (course == 1 || q > crown) m.stairs(x, y, z, s.roof.stairs(b.seed, x, y, z, 0), KeepKit.towardCentre(dx, dz), false);
+                else m.set(x, y, z, s.roof.block(b.seed, x, y, z, 0));
             }
-            m.set(cx, h + 11, cz, style.trim.wall(p.seed(), cx, h, cz, 0));
+        m.set(cx, y, cz, s.ridge.block(b.seed, cx, y, cz, 0));
+        b.shaft(cx, y + 1, cz);
+        m.set(cx, y + 2, cz, "minecraft:lightning_rod");
+    }
+
+    /** A hipped slate roof inside the wall walk, boarded beneath, over the topmost room; on a broad keep it ends in a leaded flat. */
+    private void roof() {
+        int lx = k.t + 1, hx = w - 2 - k.t, lz = k.z0 + k.t + 1, hz = k.z1 - k.t - 1;
+        int most = 9;
+        for (int i = 0; ; i++) {
+            int ax = lx + i, bx = hx - i, az = lz + i, bz = hz - i, y = h + i;
+            if (ax > bx || az > bz) break;
+            boolean flat = i == most || bx - ax <= 1;
+            for (int x = ax; x <= bx; x++) for (int z = az; z <= bz; z++) {
+                boolean ring = x == ax || x == bx || z == az || z == bz;
+                if (flat) {
+                    m.slab(x, y, z, s.ridge.slab(b.seed, x, y, z, 0), false);
+                    m.set(x, y - 1, z, s.timber);
+                    continue;
+                }
+                if (!ring) continue;
+                String facing = x == ax ? "east" : x == bx ? "west" : z == az ? "south" : "north";
+                m.stairs(x, y, z, s.roof.stairs(b.seed, x, y, z, 0), facing, false);
+                if (i > 0) m.stairs(x, y - 1, z, s.timberStairs, Houses.opposite(facing), true);
+            }
+            if (!flat) continue;
+            if (ax == bx) {
+                m.set(ax, y, az, s.ridge.block(b.seed, ax, y, az, 0));
+                b.shaft(ax, y + 1, az);
+                m.set(ax, y + 2, az, "minecraft:lightning_rod");
+            }
+            break;
         }
-        gothicDormers();
-        for (int x : new int[]{2, w - 3}) for (int z : new int[]{z0 + 2, z1 - 2})
-            for (int y = h; y < h + 3; y++) m.set(x, y, z, style.timberLog, "axis", "y");
     }
 
-    /** Depth of the outer roof shell from the face plane at height {@code y} (see gothicRoof). */
-    private int roofDepth(int y) {
-        return Math.max(0, (y - h - 4) / 2);
-    }
-
-    private void faceStairs(int face, int u, int y, int depth, Style.Mix mix, int towardsU, boolean top) {
-        int[] q = facePoint(face, u, y, depth);
-        String facing = face < 2 ? (towardsU > 0 ? "south" : "north") : (towardsU > 0 ? "east" : "west");
-        m.stairs(q[0], y, q[2], mix.stairs(p.seed(), q[0], y, q[2], 0), facing, top);
-    }
-
-    /** Copper-clad dormers with a dressed stone front. The front carries a pointed two-light
-     * window (haunch stairs, a slender wall-block mullion, panes recessed one block), a 1:1
-     * coped gable and a finial. Behind it a small copper gable roof and cheeks run back into
-     * the main roof, and the opening is cut through both roof shells into the hollow attic. */
-    private void gothicDormers() {
-        int mid = w % 2 == 0 ? -1 : 0;
-        int sill = h + 4, head = h + 8, apex = h + 10;
-        // Broad roofs take a pair per face so the dormers stay in scale with the slope.
-        int[] centres = w >= 27 ? new int[]{mid - w / 4, mid + w / 4} : new int[]{mid};
-        for (int c : centres) for (int face = 0; face < 4; face++) {
-            for (int u = -2; u <= 2; u++) faceStone(face, c + u, sill, 0, true);
-            // Opening, cheeks and the void behind it, cut through both roof shells.
-            for (int y = sill + 1; y < apex; y++) {
-                int span = y <= head ? 1 : 0;
-                for (int u = -span; u <= span; u++)
-                    for (int d = y <= head ? 0 : 1; d <= roofDepth(y) + 1; d++) faceClear(face, c + u, y, d);
-                if (y > head) continue;
-                for (int u = -1; u <= 1; u++) {
-                    int[] q = facePoint(face, c + u, y, 1);
-                    m.set(q[0], y, q[2], "minecraft:cyan_stained_glass_pane");
+    /** Timber fighting galleries hung outside the parapet on beams, roofed, with slots to shoot through. */
+    private void hoarding() {
+        int first = k.r + 3, last = w - 1 - first;
+        for (int face = 0; face < 4; face++) {
+            for (int u = -1; u <= w; u++) {
+                // The parapet behind it is a plain wall with a way through every fourth block.
+                if (u < first || u > last) {
+                    b.stone(face, u, h, -1);
+                    b.stone(face, u, h + 1, -1);
+                    b.slab(face, u, h + 2, -1, false);
+                    continue;
                 }
-                if (y == head) continue;
-                for (int side : new int[]{-2, 2}) {
-                    faceStone(face, c + side, y, 0, true);
-                    for (int d = 1; d < Math.max(2, roofDepth(y)); d++) {
-                        int[] q = facePoint(face, c + side, y, d);
-                        m.set(q[0], y, q[2], style.roof.block(p.seed(), q[0], y, q[2], 0));
-                    }
+                boolean door = Math.floorMod(Math.abs(2 * u - (w - 1)) / 2, 5) == 2;
+                for (int y = h; y <= h + 2; y++) if (door && y < h + 2) b.clear(face, u, y, -1); else b.stone(face, u, y, -1);
+                for (int d = -3; d <= -2; d++) {
+                    int[] q = b.at(face, u, d);
+                    m.set(q[0], h - 1, q[1], s.timber);
                 }
-                int[] q = facePoint(face, c, y, 0);
-                m.set(q[0], y, q[2], style.trim.wall(p.seed(), q[0], y, q[2], 0));
-            }
-            // Pointed head: haunches spring from the jambs, leaving a glazed point at the centre.
-            faceStairs(face, c - 1, head, 0, style.trim, -1, true);
-            faceStairs(face, c + 1, head, 0, style.trim, 1, true);
-            faceStone(face, c, head + 1, 0, true);
-            // Coped gable in front, copper gable roof behind, both at 1:1 to a slab ridge.
-            for (int k = 0; k < 2; k++) for (int side : new int[]{-1, 1}) {
-                int u = side * (2 - k), y = head + k;
-                for (int d = 0; d < Math.max(2, roofDepth(y)); d++)
-                    faceStairs(face, c + u, y, d, d == 0 ? style.trim : style.roof, -side, false);
-            }
-            faceStone(face, c, apex, 0, true);
-            int[] fin = facePoint(face, c, apex + 1, 0);
-            m.set(fin[0], apex + 1, fin[2], style.trim.wall(p.seed(), fin[0], apex, fin[2], 0));
-            for (int d = 1; d < Math.max(2, roofDepth(apex)); d++) {
-                int[] q = facePoint(face, c, apex, d);
-                m.slab(q[0], apex, q[2], style.roof.slab(p.seed(), q[0], apex, q[2], 0), false);
+                int[] o = b.at(face, u, -4), deck = b.at(face, u, -3), under = b.at(face, u, -2);
+                boolean post = u == first || u == last || Math.floorMod(Math.abs(2 * u - (w - 1)) / 2, 5) == 0;
+                if (post) {
+                    for (int y = h - 1; y <= h + 2; y++) m.set(o[0], y, o[1], s.timberLog, "axis", "y");
+                    m.stairs(deck[0], h - 2, deck[1], s.timberStairs, KeepKit.inward(face), true);
+                    m.stairs(under[0], h - 3, under[1], s.timberStairs, KeepKit.inward(face), true);
+                    m.set(under[0], h - 2, under[1], s.timberLog, "axis", face < 2 ? "x" : "z");
+                } else {
+                    m.set(o[0], h, o[1], s.timber);
+                    boolean slot = Math.floorMod(Math.abs(2 * u - (w - 1)) / 2, 5) == 2 || Math.floorMod(Math.abs(2 * u - (w - 1)) / 2, 5) == 3;
+                    if (!slot) m.set(o[0], h + 1, o[1], s.timber);
+                    m.set(o[0], h + 2, o[1], s.timber);
+                    m.stairs(o[0], h - 1, o[1], s.timberStairs, KeepKit.inward(face), true);
+                }
+                if (u == first || u == last) for (int d = -3; d <= -2; d++) for (int y = h; y <= h + 2; y++) {
+                    int[] q = b.at(face, u, d);
+                    m.set(q[0], y, q[1], s.timber);
+                }
+                for (int i = 0; i < 4; i++) {
+                    int[] q = b.at(face, u, -5 + i);
+                    m.stairs(q[0], h + 2 + i, q[1], s.roof.stairs(b.seed, q[0], h, q[1], 0), KeepKit.inward(face), false);
+                    if (i > 0) m.setIfAir(q[0], h + 1 + i, q[1], s.timber);
+                }
+                int[] q = b.at(face, u, -1);
+                m.set(q[0], h + 3, q[1], s.timber);
+                m.set(q[0], h + 4, q[1], s.timber);
+                m.slab(q[0], h + 6, q[1], s.ridge.slab(b.seed, q[0], h, q[1], 0), false);
+                m.set(q[0], h + 5, q[1], s.roof.block(b.seed, q[0], h, q[1], 0));
             }
         }
     }
