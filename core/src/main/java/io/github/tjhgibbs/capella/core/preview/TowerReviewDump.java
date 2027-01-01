@@ -17,7 +17,7 @@ public final class TowerReviewDump {
 
     public static void main(String[] args) throws Exception {
         Path out = Path.of(args.length > 0 ? args[0] : "tower-review");
-        String names = args.length > 1 ? args[1] : "squarekeep,roundwatchtower,gothicturret";
+        String names = args.length > 1 ? args[1] : "roundwatchtower,gothicturret";
         String seeds = args.length > 2 ? args[2] : "1,7,19";
         Files.createDirectories(out);
         StringBuilder csv = new StringBuilder("preset,seed,floor,feet_y,clear_height\n");

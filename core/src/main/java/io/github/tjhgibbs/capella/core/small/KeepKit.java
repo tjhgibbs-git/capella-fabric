@@ -143,9 +143,13 @@ final class KeepKit {
     /** Furniture: only where there is room for it, clear of every way through. */
     boolean put(int x, int y, int z, String name, String... props) {
         if (!m.air(x, y, z) || kept(x, y, z)) return false;
+        if (indoors && (x < k.x0 || x > k.x1 || z < k.rz0 || z > k.rz1)) return false;
         m.set(x, y, z, name, props);
         return true;
     }
+
+    /** Set while a room is furnished, so that nothing meant for it lands in a turret. */
+    boolean indoors;
 
     /** The same, on something solid. */
     boolean stand(int x, int y, int z, String name, String... props) {

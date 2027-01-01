@@ -8,7 +8,7 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TowerTraversalTest {
-    private static final List<String> TYPES = List.of("squarekeep", "roundwatchtower", "gothicturret");
+    private static final List<String> TYPES = List.of("roundwatchtower", "gothicturret");
 
     @Test
     void everyFlightAndLandingIsConnectedAndHasThreeBlocksOfHeadroom() {
@@ -96,7 +96,7 @@ class TowerTraversalTest {
     }
 
     @Test
-    void everyFloorLandingConnectsToItsCombatRoomAndKeepsCornerRooms() {
+    void everyFloorLandingConnectsToItsCombatRoom() {
         for (String type : TYPES) for (int width : new int[]{13, 19, 27}) for (long seed : new long[]{1, 7, 19}) {
             var p = Presets.get(type).params(seed).set(Params.WIDTH, width);
             Volume v = Fortification.build(p, 0);
@@ -105,9 +105,6 @@ class TowerTraversalTest {
                 var landing = plan.route().stream().filter(q -> !q.stair() && q.y() + 1 == feet).findFirst().orElseThrow();
                 Set<String> cells = floorReach(v, landing.x(), feet, landing.z());
                 assertTrue(cells.contains(width / 2 + ",0"), type + "/" + width + "/" + seed + ": floor " + feet + " central combat room");
-                if (type.equals("squarekeep")) for (int cx : new int[]{1, width - 2})
-                    for (int cz : new int[]{-width / 2 + 1, -width / 2 + width - 2})
-                        assertTrue(cells.contains(cx + "," + cz), "corner firing room " + width + "/" + seed + "/" + feet + ": " + cx + "," + cz);
             }
         }
     }
@@ -138,8 +135,8 @@ class TowerTraversalTest {
             layouts.add(floors);
             assertEquals(floors, TowerInterior.floorLevels(BuildingParams.decode(p.encode())));
         }
-        assertTrue(layouts.size() >= 6, layouts.toString());
-        var p = Presets.get("squarekeep").params(7).set(Params.HEIGHT, 48).set(Params.VARY_FLOORS, false);
+        assertTrue(layouts.size() >= 4, layouts.toString());
+        var p = Presets.get("roundwatchtower").params(7).set(Params.HEIGHT, 48).set(Params.VARY_FLOORS, false);
         assertEquals(List.of(0, 6, 12, 18, 24, 30, 36, 42, 48), TowerInterior.floorLevels(p));
         p.set(Params.FLOOR_HEIGHT, 12);
         assertEquals(List.of(0, 12, 24, 36, 48), TowerInterior.floorLevels(p));

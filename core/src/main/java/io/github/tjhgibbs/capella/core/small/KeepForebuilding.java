@@ -33,7 +33,8 @@ final class KeepForebuilding {
     /** Whether it stands before this bay's window. */
     static boolean covers(KeepPlan k, int face, Bay bay, Storey q) {
         int l = level(k);
-        return face == 2 && l > 0 && (q.floor() < l || q.floor() == l && bay.equals(bay(k)));
+        int ridge = l + 5 + (bay.b() - bay.a() + 8) / 2;
+        return face == 2 && l > 0 && (q.floor() < l || q.floor() < ridge && bay.equals(bay(k)));
     }
 
     void build() {
@@ -64,8 +65,8 @@ final class KeepForebuilding {
         }
         porch(l, a, c, lane, outer);
         // The bridge over the pit, with its chains.
+        for (int x = a - 4; x < a; x++) for (int z = outer; z < k.z0; z++) b.trim(x, -1, z);
         for (int x = a - 4; x < a; x++) for (int z = outer + 1; z < lane; z++) {
-            b.trim(x, -1, z);
             m.set(x, l - 1, z, s.timber);
             for (int y = l; y < l + 3; y++) b.way(x, y, z);
         }
@@ -137,14 +138,16 @@ final class KeepForebuilding {
 
     /** Through the wall into the hall, under a round arch of its own. */
     private void hallDoor(int l, Bay bay) {
-        for (int u = bay.a() - 2; u <= bay.b() + 2; u++) for (int d = -2; d < k.t; d++) {
+        // No wider than leaves the turret's door alone.
+        int side = bay.a() - 2 > 4 ? 2 : 1;
+        for (int u = bay.a() - side; u <= bay.b() + side; u++) for (int d = -2; d < k.t; d++) {
             int z = k.z0 + d;
-            boolean jamb = u == bay.a() - 2 || u == bay.b() + 2;
+            boolean jamb = u == bay.a() - side || u == bay.b() + side;
             for (int y = l; y <= l + 4; y++) {
                 if (d < 0) {
                     if (!jamb || d == -1) if (y < l + 4) b.way(u, y, z);
                 } else if (jamb || y == l + 4) b.trim(u, y, z);
-                else if (y == l + 3 && (u == bay.a() - 1 || u == bay.b() + 1)) b.trimStair(u, y, z, u < bay.a() ? "west" : "east", true);
+                else if (side > 1 && y == l + 3 && (u == bay.a() - 1 || u == bay.b() + 1)) b.trimStair(u, y, z, u < bay.a() ? "west" : "east", true);
                 else b.way(u, y, z);
             }
             if (!jamb) b.trim(u, l - 1, z);

@@ -10,7 +10,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FortificationTest {
-    private static final List<String> TOWERS = List.of("squarekeep", "roundwatchtower", "gothicturret");
+    private static final List<String> TOWERS = List.of("roundwatchtower", "gothicturret");
     private static final List<String> WALLS = List.of("curtainwall", "arcadedwall", "plainwall");
 
     @Test

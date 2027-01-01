@@ -116,7 +116,10 @@ public final class SquareKeep {
     private void batter() {
         int pad = 9, x0 = -pad, zl = k.z0 - pad, n = w + 2 * pad + 1;
         int[][] far = new int[n][n];
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) far[i][j] = m.air(x0 + i, 3, zl + j) ? 9 : 0;
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            boolean within = i >= pad && i < pad + w && j >= pad && j < pad + w;
+            far[i][j] = within || !m.air(x0 + i, 3, zl + j) ? 0 : 9;
+        }
         // How many blocks out each cell is, corners counted whole.
         int[][] out = new int[n][n];
         for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
@@ -214,7 +217,9 @@ public final class SquareKeep {
             }
         }
         if (broad && bay.half() >= 2) for (int u : new int[]{lo - 1, hi + 1}) for (int dy = 0; dy < rise - 1; dy++) {
-            int[] q = b.at(face, u, 0);
+            // Where the way out of a turret runs just behind, the jamb stays plain.
+            int[] q = b.at(face, u, 0), behind = b.at(face, u, 1);
+            if (b.kept(behind[0], y + dy, behind[1])) continue;
             b.stone(face, u, y + dy, 1);
             b.shaft(q[0], y + dy, q[1]);
         }

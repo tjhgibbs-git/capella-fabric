@@ -47,6 +47,7 @@ final class KeepFurniture {
             y = st.floor();
             clearWays();
             for (Bay bay : k.bays) if (hearth(k, 3, bay, st)) fireplace(bay);
+            b.indoors = true;
             if (b.p.bool(Params.FURNISHINGS)) switch (st.room()) {
                 case UNDERCROFT -> undercroft();
                 case HALL -> hall();
@@ -59,6 +60,7 @@ final class KeepFurniture {
                 case STORES -> stores();
                 case GARRISON -> garrison();
             }
+            b.indoors = false;
             lights();
         }
         chambersInTurrets();
@@ -161,12 +163,14 @@ final class KeepFurniture {
             b.trim(x, y + head, z);
             b.trim(x, y + head, z + 1);
         }
+        // Everything over the fire ends under the ledge of a gallery.
+        int ceiling = q.gallery() >= 0 && !k.mural ? q.gallery() : q.top();
         for (int x : new int[]{lo - 1, hi + 1}) {
             for (int dy = 0; dy <= head; dy++) b.trim(x, y + dy, z);
-            b.trimSlab(x, y + head + 1, z, false);
+            if (y + head + 1 < ceiling - 1) b.trimSlab(x, y + head + 1, z, false);
         }
         // The hood.
-        for (int i = 1; y + head + i < q.top() - 1 && i <= hi - lo + 1 - (hi - lo) / 2 && i < 4; i++) for (int x = lo - 1 + i; x <= hi + 1 - i; x++)
+        for (int i = 1; y + head + i < ceiling - 1 && i <= hi - lo + 1 - (hi - lo) / 2 && i < 4; i++) for (int x = lo - 1 + i; x <= hi + 1 - i; x++)
             b.trimStair(x, y + head + i, z, x == lo - 1 + i && x < hi + 1 - i ? "east" : x == hi + 1 - i && x > lo - 1 + i ? "west" : "south", false);
         for (int x = lo; x <= hi; x++) for (int d = 0; d < 2; d++) for (int dy = 0; dy < 2; dy++) b.keep(x, y + dy, z - d);
     }

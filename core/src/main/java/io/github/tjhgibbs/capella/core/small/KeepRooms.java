@@ -358,7 +358,8 @@ final class KeepRooms {
 
     /** Stone treads round a post, with lamps let into the post. */
     private void newel(Newel n) {
-        for (Step q : n.steps()) for (int y = q.y() + 1; y <= q.y() + 3; y++) b.way(q.x(), y, q.z());
+        for (Step q : n.steps()) for (int y = q.y() + 3; y > q.y(); y--) b.way(q.x(), y, q.z());
+        for (Step q : n.steps()) b.keep(q.x(), q.y(), q.z());
         for (Step q : n.steps()) {
             if (q.stair()) b.trimStair(q.x(), q.y(), q.z(), q.facing(), false);
             else if (q.y() < 0) b.trim(q.x(), q.y(), q.z());
