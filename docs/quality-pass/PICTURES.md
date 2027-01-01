@@ -1,0 +1,67 @@
+# Before and after
+
+In-game pictures of each finished section, taken with block-scraper. Notes are on each section's own page in this folder.
+
+## Square keep
+
+| Before | After |
+|---|---|
+| ![Square keep before](../images/pr-quality/keep/squarekeep-before.jpg) | ![Square keep after](../images/pr-quality/keep/squarekeep-after.jpg) |
+| ![Approach before](../images/pr-quality/keep/squarekeep-approach-before.jpg) | ![Approach after](../images/pr-quality/keep/squarekeep-approach-after.jpg) |
+| ![One of the old floors](../images/pr-quality/keep/squarekeep-floor-before.jpg) | ![The great hall](../images/pr-quality/keep/squarekeep-hall.jpg) |
+| ![Roof before](../images/pr-quality/keep/squarekeep-roof-before.jpg) | ![Roof after](../images/pr-quality/keep/squarekeep-roof-after.jpg) |
+
+| Undercroft | Chapel | Lord's chamber |
+|---|---|---|
+| ![squarekeep-undercroft](../images/pr-quality/keep/squarekeep-undercroft.jpg) | ![squarekeep-chapel](../images/pr-quality/keep/squarekeep-chapel.jpg) | ![squarekeep-lords-chamber](../images/pr-quality/keep/squarekeep-lords-chamber.jpg) |
+| **Forebuilding** | **Pointed tops and hoarding** | **Ruined** |
+| ![squarekeep-forebuilding](../images/pr-quality/keep/squarekeep-forebuilding.jpg) | ![squarekeep-hoarding-pointed](../images/pr-quality/keep/squarekeep-hoarding-pointed.jpg) | ![squarekeep-ruined](../images/pr-quality/keep/squarekeep-ruined.jpg) |
+
+## Gabled keep, stately tower, tiered spire
+
+| Before | After |
+|---|---|
+| ![Gabled keep before](../images/pr-quality/parts/gabledkeep-before.jpg) | ![Gabled keep after](../images/pr-quality/parts/gabledkeep-after.jpg) |
+| ![Gabled keep door before](../images/pr-quality/parts/gabledkeep-door-before.jpg) | ![Gabled keep door after](../images/pr-quality/parts/gabledkeep-door-after.jpg) |
+| ![Tiered spire door before](../images/pr-quality/parts/tieredspire-door-before.jpg) | ![Tiered spire door after](../images/pr-quality/parts/tieredspire-door-after.jpg) |
+| ![Stately tower before](../images/pr-quality/parts/statelytower-before.jpg) | ![Stately tower after](../images/pr-quality/parts/statelytower-after.jpg) |
+
+| Grand stair | Great hall | Roof walk |
+|---|---|---|
+| ![gabledkeep-stair](../images/pr-quality/parts/gabledkeep-stair.jpg) | ![gabledkeep-greathall](../images/pr-quality/parts/gabledkeep-greathall.jpg) | ![gabledkeep-roofwalk](../images/pr-quality/parts/gabledkeep-roofwalk.jpg) |
+
+## Castle towers
+
+| Before | After |
+|---|---|
+| ![Round watchtower before](../images/pr-quality/towers/roundwatchtower-before.jpg) | ![Round watchtower after](../images/pr-quality/towers/roundwatchtower-after.jpg) |
+| ![Gothic turret before](../images/pr-quality/towers/gothicturret-before.jpg) | ![Gothic turret after](../images/pr-quality/towers/gothicturret-after.jpg) |
+| ![Sentry tower before](../images/pr-quality/towers/sentrytower-before.jpg) | ![Sentry tower after](../images/pr-quality/towers/sentrytower-after.jpg) |
+| ![Timber watchtower before](../images/pr-quality/towers/timberwatchtower-before.jpg) | ![Timber watchtower after](../images/pr-quality/towers/timberwatchtower-after.jpg) |
+
+| Armoury | Lodging | Gothic watch room |
+|---|---|---|
+| ![roundwatchtower-armoury](../images/pr-quality/towers/roundwatchtower-armoury.jpg) | ![roundwatchtower-lodging](../images/pr-quality/towers/roundwatchtower-lodging.jpg) | ![gothicturret-watch](../images/pr-quality/towers/gothicturret-watch.jpg) |
+
+## Halls and fronts
+
+| Before | After |
+|---|---|
+| ![Great hall before](../images/pr-quality/halls/greathall-before.jpg) | ![Great hall after](../images/pr-quality/halls/greathall-after.jpg) |
+| ![Palace range before](../images/pr-quality/halls/palacehall-before.jpg) | ![Palace range after](../images/pr-quality/halls/palacehall-after.jpg) |
+
+| Great hall dais | Long gallery | Wall walk |
+|---|---|---|
+| ![greathall-dais](../images/pr-quality/halls/greathall-dais.jpg) | ![palacehall-longgallery](../images/pr-quality/halls/palacehall-longgallery.jpg) | ![palacehall-wallwalk](../images/pr-quality/halls/palacehall-wallwalk.jpg) |
+
+## Small churches
+
+| Before | After |
+|---|---|
+| ![Village church nave before](../images/pr-quality/churches/village-before.jpg) | ![Village church nave after](../images/pr-quality/churches/village-after.jpg) |
+| ![Chapel front before](../images/pr-quality/churches/chapel-front-before.jpg) | ![Chapel front after](../images/pr-quality/churches/chapel-front-after.jpg) |
+| ![Parish church nave before](../images/pr-quality/churches/parish-before.jpg) | ![Parish church nave after](../images/pr-quality/churches/parish-after.jpg) |
+
+| Parish tower clock | Ringing chamber | Chapel crypt |
+|---|---|---|
+| ![parish-tower-clock](../images/pr-quality/churches/parish-tower-clock.jpg) | ![parish-ringing-chamber](../images/pr-quality/churches/parish-ringing-chamber.jpg) | ![chapel-crypt](../images/pr-quality/churches/chapel-crypt.jpg) |
