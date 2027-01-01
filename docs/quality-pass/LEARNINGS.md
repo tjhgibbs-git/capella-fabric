@@ -49,3 +49,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - A roof raised one block over its ceiling turns a dead void into a loft; slits under the eaves and dormers light it.
 - `CourtyardFittings` furnishes any wall by bay, side and storey, on curves too, and leaves the walk clear.
 - `ingame.py` needs `--cam="-8,..."` with the equals sign when the first number is negative.
+
+### Bridges ([bridges.md](bridges.md))
+- Turned off the grid (`Mason.rotatedHeading`), a column one block wide can vanish: hang lamps again afterwards, as `GothicBridge.settle` does.
+- Off the grid make ways two wide and climb by half blocks; build one-wide spirals after the turn, as `GothicBridge.turret` does for any list of floors.
+- Look at slender piers from outside: an arch order one block larger had eaten them, and the arches hung in the air unnoticed.
+- `BridgeHouses` has a timber-framed house seven deep with a stair walkable in any direction; `BridgeTower` a gate tower to put on any pier.

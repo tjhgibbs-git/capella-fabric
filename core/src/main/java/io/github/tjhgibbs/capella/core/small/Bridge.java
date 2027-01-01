@@ -239,7 +239,7 @@ public final class Bridge {
 
     /**
      * Bents of three posts between raking outer legs, sills on stone footings, and a crossbeam with wales along both faces at every
-     * lift; struts spread from each bent to the road beams. Every other bent carries a refuge with the line's water butt.
+     * lift; struts spread from each bent to the road beams. Each carries a refuge with a barrel to stand behind.
      */
     private void trestle() {
         int bays=Math.max(2,(int)Math.round((l-7)/8.0));
