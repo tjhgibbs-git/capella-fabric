@@ -103,7 +103,7 @@ final class SmallHouses extends Houses {
     }
 
     /**
-     * The keeper's house beside a lighthouse: one storey running south from the tower's mass at {@code z0} to
+     * The keeper's house beside a lighthouse: a parlour and kitchen with a loft over them to sleep in, running south from the tower's mass at {@code z0} to
      * its own hearth at {@code z1}, {@code cx} on its ridge. The tower is built through its north end afterwards.
      */
     static Mason keepersHouse(BuildingParams params, int cx, int z0, int z1, String wall, String slate) {
@@ -124,16 +124,29 @@ final class SmallHouses extends Houses {
             h.box(a + 1, b - 1, plate, plate, z, z, POST, "axis", "x");
             h.hangingLantern(cx, plate - 1, z);
         }
+        h.hangingLantern(cx + 1, plate - 1, z1 - 10);
+        // The stair stands across the room, and parts a hall by the tower from the parlour.
+        h.loftFloor(a + 1, b - 1, plate, z0 + 1, z1 - 1);
+        h.steps(a + 1, z1 - 8, "east", 0, plate, false);
+        for (int x : new int[]{cx - 2, cx + 2}) h.light(x, plate + 1, z1, "south", 1, 2);
+        h.lamp(cx, plate + 1, z1 - 4);
         if (h.furnished) {
             h.box(cx - 1, cx + 1, 0, 0, z1 - 3, z1 - 2, "red_carpet");
             h.m.stairs(cx - 2, 0, z1 - 3, "spruce_stairs", "west", false);
             h.m.stairs(cx + 2, 0, z1 - 3, "spruce_stairs", "east", false);
-            h.table(a + 1, 0, z1 - 6, 2);
-            h.bed(b - 2, 0, z1 - 5, "red");
+            h.table(a + 1, 0, z1 - 5, 1);
             h.m.set(b - 1, 0, z1 - 1, "bookshelf");
             h.m.set(b - 1, 1, z1 - 1, "lantern");
+            h.m.set(b - 1, 0, z1 - 4, "barrel", "facing", "west");
+            h.m.set(b - 1, 0, z1 - 5, "cauldron");
             h.m.set(a + 1, 0, z1 - 1, "crafting_table");
             h.m.set(a + 2, 0, z1 - 1, "barrel", "facing", "up");
+            // Oilskins, coal and the week's stores in the hall.
+            h.m.set(a + 1, 0, z1 - 9, "chest", "facing", "east");
+            h.m.set(a + 1, 0, z1 - 10, "barrel", "facing", "up");
+            h.bed(cx - 2, plate + 1, z1 - 2, "west", "red");
+            h.bed(cx + 1, plate + 1, z1 - 2, "east", "blue");
+            h.m.set(cx, plate + 1, z1 - 1, "chest", "facing", "north");
         }
         return h.m;
     }

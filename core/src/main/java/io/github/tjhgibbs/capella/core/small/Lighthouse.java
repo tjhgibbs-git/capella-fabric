@@ -4,10 +4,13 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
+import java.util.HashSet;
+import java.util.Set;
+
 /**
  * A lighthouse: a round tower that sweeps in from a broad foot to a corbelled gallery, a glazed lantern under a dome, and
- * the keeper's house against its south side. The masonry is solid round a square stair shaft, so the walls are thick
- * below and thin above. A stair winds past a room on every floor to the watch room, and a ladder goes on to the lamp.
+ * the keeper's house against its south side. A stair winds up a square shaft in the masonry, past a room on every floor cut
+ * into the wall as far as its thickness allows, to the watch room, and a ladder goes on to the lamp.
  * Two others share its stair: an eight-sided one of boards on a stone storey, and a pharos after the ancients, a square, an
  * eight-sided and a round stage of sandstone with an open fire on top.
  * The west threshold is the origin, with the floor immediately below.
@@ -27,7 +30,7 @@ public final class Lighthouse {
 
     private final BuildingParams p;
     private final Mason m;
-    private final Style s = Style.of(Params.Stone.LIMESTONE);
+    private final Style s;
     private final boolean timber, pharos;
     private final Dress d;
     private final double seed;
@@ -41,6 +44,11 @@ public final class Lighthouse {
     private final int terrace, drum;
     private final boolean furnish, house;
     private final SquareStair stair;
+    private final LighthouseRooms rooms;
+    /** Radius of the lantern: a broad tower carries a larger lamp. */
+    private final int lamp;
+    /** Least radius at which the corners of the shaft are still behind the outer face. */
+    private final double least;
 
     private Lighthouse(BuildingParams source) {
         p = source.copy();
@@ -49,6 +57,7 @@ public final class Lighthouse {
         m = new Mason(seed);
         timber = p.get(Params.TYPE) == Params.BuildingType.TIMBER_LIGHTHOUSE;
         pharos = p.get(Params.TYPE) == Params.BuildingType.PHAROS;
+        s = Style.of(pharos ? Params.Stone.SANDSTONE : Params.Stone.LIMESTONE);
         d = timber ? BOARDED : pharos ? ANCIENT : PAINTED;
         paint = p.get(Params.LIGHTHOUSE_PAINT);
         furnish = p.bool(Params.FURNISHINGS);
@@ -64,6 +73,23 @@ public final class Lighthouse {
         terrace = floors[Math.max(1, Math.round(n * 0.38f))];
         drum = floors[Math.max(1, Math.round(n * 0.8f))];
         stair = new SquareStair(m, s, cx, 0, in, floors);
+        if (pharos) stair.of("minecraft:cut_sandstone", "minecraft:smooth_sandstone_stairs");
+        else if (!timber) stair.of("minecraft:polished_andesite", "minecraft:polished_andesite_stairs");
+        lamp = neck >= 6 ? 4 : 3;
+        least = Math.hypot(in + 2, in) - 0.39;
+        rooms = new LighthouseRooms(m, s, new LighthouseRooms.Shell() {
+            @Override
+            public boolean within(int dx, int dz, int y, double inset) {
+                return plan(dx, dz, radius(y) - inset, y);
+            }
+
+            @Override
+            public boolean face(int dx, int dz, int y) {
+                return edge(dx, dz, radius(y), y);
+            }
+        }, timber ? new LighthouseRooms.Lining("spruce_planks", "pale_oak_planks", "spruce_planks", "bricks", "stripped_dark_oak_log", true)
+                : pharos ? new LighthouseRooms.Lining("sandstone", "smooth_sandstone", "cut_sandstone", "cut_red_sandstone", "cut_sandstone", false)
+                : new LighthouseRooms.Lining("stone_bricks", "white_concrete", "polished_andesite", "bricks", "stripped_spruce_log", true), stair, cx, in, floors, deck - 1);
     }
 
     public static Volume build(BuildingParams params, int turns) {
@@ -80,61 +106,38 @@ public final class Lighthouse {
         if (house) m.putAll(SmallHouses.keepersHouse(p, cx, neck, foot + 11, timber ? "pale_oak_planks" : "white_concrete", timber ? "dark_oak" : IRON));
         tower();
         plinth();
+        for (int i = 0; i < floors.length; i++) {
+            Set<Integer> kept = new HashSet<>();
+            if (i == 0) kept.add(0);
+            if (i == 0 && house) kept.add(1);
+            // Timber walls are a frame and its boards; stone ones are left thick enough to stand, and for the niches of a pharos.
+            rooms.open(i, timber ? 1 : pharos && floors[i] < terrace ? 3 : 2, kept);
+        }
+        for (int i = 0; i < floors.length; i++) rooms.line(i);
+        stair.climb((i, y) -> {
+        });
+        if (pharos) ledges();
         for (int i = 0; i < floors.length; i++) windows(i);
         gallery();
         lantern();
-        climb();
-        if (pharos) {
-            mouldings();
-            terrace();
-        }
+        pillar();
+        if (pharos) mouldings();
         entrance();
         if (house) link();
+        for (int i = 0; i < floors.length; i++) {
+            if (furnish) rooms.furnish(i);
+            else rooms.light(i);
+        }
     }
 
-    private void climb() {
-        stair.climb(this::room);
-        int y = floors[floors.length - 1];
-        // The lamp's pillar stands in the watch room, with the ladder up its side.
-        for (int h = y; h < deck; h++) {
+    /** The lamp's pillar stands in the watch room, with the ladder up its side. */
+    private void pillar() {
+        int i = floors.length - 1;
+        for (int h = floors[i]; h < deck; h++) {
             m.set(cx, h, 0, "polished_andesite");
             m.set(cx - 1, h, 0, "ladder", "facing", "west");
         }
-        if (!furnish) return;
-        stair.put(cx + 1, y, 1, "barrel", "facing", "up");
-        stair.put(cx + 1, y + 1, 1, "candle", "candles", "3", "lit", "true");
-        stair.put(cx + 1, y, -1, "cartography_table");
-    }
-
-    private void room(int i, int y) {
-        stair.put(cx, floors[i + 1] - 2, 0, "lantern", "hanging", "true");
-        if (!furnish) return;
-        if (in < 3) {
-            // No more than a store in a corner of a narrow shaft, so as not to block the way round.
-            stair.put(cx + 1, y, 1, "barrel", "facing", "up");
-        } else if (i == 0) {
-            stair.put(cx + 1, y, 1, "barrel", "facing", "up");
-            stair.put(cx + 1, y + 1, 1, "barrel", "facing", "west");
-            stair.put(cx + 1, y, 0, "barrel", "facing", "up");
-        } else switch (i % 3) {
-            case 1 -> {
-                stair.put(cx, y, 1, "red_bed", "part", "foot", "facing", "east");
-                stair.put(cx + 1, y, 1, "red_bed", "part", "head", "facing", "east");
-                stair.put(cx + 1, y, 0, "barrel", "facing", "up");
-            }
-            case 2 -> {
-                stair.put(cx, y, 0, "spruce_slab", "type", "top");
-                stair.put(cx + 1, y, 0, "spruce_stairs", "facing", "east", "half", "bottom");
-                stair.put(cx - 1, y, 0, "spruce_stairs", "facing", "west", "half", "bottom");
-                stair.put(cx + 1, y, 1, "bookshelf");
-            }
-            default -> {
-                stair.put(cx + 1, y, -1, "barrel", "facing", "up");
-                stair.put(cx + 1, y, 0, "cauldron");
-                stair.put(cx + 1, y, 1, "barrel", "facing", "up");
-                stair.put(cx + 1, y + 1, 1, "barrel", "facing", "west");
-            }
-        }
+        rooms.way(i, cx - 2, 0);
     }
 
     // ---- shape ----------------------------------------------------------------------------------
@@ -166,9 +169,9 @@ public final class Lighthouse {
 
     /** Sweeps in quickly from the foot, then climbs almost straight; the boarded tower tapers evenly, and a pharos by stages. */
     private double radius(int y) {
-        if (pharos) return y < terrace / 2 ? foot : y < terrace ? foot - 1 : y < drum ? middle() : neck;
+        if (pharos) return y < terrace / 2 ? foot : y < terrace ? foot - 1 : y < drum ? middle() : Math.max(least, neck);
         double t = Math.max(0, Math.min(1, y / (double) (deck - 4)));
-        return neck + (foot - neck) * Math.pow(1 - t, timber ? 1 : 1.7);
+        return Math.max(least, neck + (foot - neck) * Math.pow(1 - t, timber ? 1 : 1.7));
     }
 
     /** Radius of the eight-sided stage of a pharos. */
@@ -208,7 +211,16 @@ public final class Lighthouse {
         }
         if (pharos) {
             boolean frieze = y == drum - 2 || y == deck - 5, quoin = y < terrace && Math.abs(dx) == foot && Math.abs(z) == foot;
-            m.set(x, y, z, frieze ? "cut_red_sandstone" : quoin || y == terrace - 1 || y == drum - 1 || y == 0 ? "cut_sandstone" : y % 4 == 3 ? "sandstone" : "smooth_sandstone");
+            m.set(x, y, z, frieze ? "cut_red_sandstone" : quoin || y == terrace - 1 || y == drum - 1 || y == 0 || arris(dx, z, y) ? "cut_sandstone" : y % 4 == 3 ? "sandstone" : "smooth_sandstone");
+            return;
+        }
+        // A granite foot, which the sea would otherwise scour the paint from.
+        if (y <= FOOTING) {
+            m.set(x, y, z, y == FOOTING ? "polished_andesite" : "stone_bricks");
+            return;
+        }
+        if (paint == Params.LighthousePaint.STONE && string(y)) {
+            m.set(x, y, z, "polished_andesite");
             return;
         }
         boolean mark = switch (paint) {
@@ -227,6 +239,20 @@ public final class Lighthouse {
         else m.set(x, y, z, WHITE.block(seed, x, y, z, 0));
     }
 
+    private static final int FOOTING = 3;
+
+    /** Bare stone is banded by a course of dressed stone under every second floor. */
+    private boolean string(int y) {
+        for (int i = 2; i < floors.length; i += 2) if (y == floors[i] - 1) return true;
+        return false;
+    }
+
+    /** Where two faces of the eight-sided stage of a pharos meet. */
+    private boolean arris(int dx, int dz, int y) {
+        int a = Math.abs(dx), b = Math.abs(dz);
+        return y >= terrace && y < drum && Math.abs(Math.max(a, b) - (a + b) * 0.7071) < 0.36;
+    }
+
     private void tower() {
         for (int y = -1; y < deck - 1; y++) {
             double r = radius(Math.max(0, y));
@@ -237,7 +263,7 @@ public final class Lighthouse {
                 else if (shaft(dx, dz)) m.clear(x, y, dz);
                 // Rough stone behind the painted face.
                 else if (edge(dx, dz, r, y) || edge(dx, dz, r - 1, y)) skin(x, y, dz);
-                else m.set(x, y, dz, pharos && y == terrace - 1 ? "smooth_sandstone" : d.core);
+                else m.set(x, y, dz, pharos && y == terrace - 1 ? "smooth_sandstone" : timber && y >= floors[1] - 1 ? "stripped_spruce_wood" : d.core);
             }
         }
         for (int i = 1; i < floors.length; i++)
@@ -252,27 +278,50 @@ public final class Lighthouse {
         }
     }
 
-    /** Two small lights to a floor, by turns to the sea and land and to the sides; four in the watch room. */
+    /**
+     * A light beside the stair wherever it passes the middle of a side, so that the windows wind up the tower as the stair
+     * does; one or two more in the wall of each room, and four in the watch room.
+     */
     private void windows(int i) {
         boolean watch = i == floors.length - 1;
+        int rooms = 0;
         for (int side = 0; side < 4; side++) {
-            if (!watch && side % 2 != i % 2) continue;
-            int ux = side == 0 ? -1 : side == 2 ? 1 : 0, uz = side == 1 ? 1 : side == 3 ? -1 : 0;
-            int sill = floors[i] + (watch ? 1 : 2);
-            // Not over the door, nor into the keeper's roof.
-            if (i == 0 && side == 0 || house && side == 1 && sill < 14) continue;
-            for (int y = sill - 1; y <= sill + 2; y++) for (int a = -1; a <= 1; a++) {
-                int k = reach(y, a);
-                boolean glass = a == 0 && (y == sill || y == sill + 1);
-                int x = cx + ux * k + uz * a, z = uz * k + ux * a;
-                if (glass) {
-                    for (int j = in + 1; j < k; j++) m.clear(cx + ux * j, y, uz * j);
-                    m.set(x, y, z, "glass_pane");
-                } else if (y > sill - 1 && (a != 0 || y == sill + 2)) m.set(x, y, z, d.frame);
+            if (watch) window(side, floors[i] + 1);
+            else {
+                int tread = stair.treadAt(cx + LighthouseRooms.ux(side) * in, LighthouseRooms.uz(side) * in, floors[i] + 1);
+                if (tread > floors[i] && tread < floors[i + 1]) window(side, tread + 1);
             }
-            int k = reach(sill + 2, 0) + 1;
-            m.stairs(cx + ux * k, sill + 2, uz * k, d.hood + "_stairs", inward(ux, uz), true);
         }
+        if (!watch) for (int side : new int[]{0, 2, 1, 3})
+            if (rooms < 2 && this.rooms.free(i, LighthouseRooms.ux(side) * in, LighthouseRooms.uz(side) * in) && window(side, floors[i] + 1)) rooms++;
+    }
+
+    private final Set<Integer> glazed = new HashSet<>();
+
+    private boolean window(int side, int sill) {
+        int ux = LighthouseRooms.ux(side), uz = LighthouseRooms.uz(side);
+        // Not over the door, nor into the keeper's roof, nor across another.
+        if (side == 0 && sill < 7 || house && side == 1 && sill < 14) return false;
+        for (int y = sill - 4; y <= sill + 4; y++) if (glazed.contains(y * 4 + side)) return false;
+        if (pharos) for (int ledge : new int[]{terrace / 2, terrace, drum}) if (sill + 4 >= ledge - 2 && sill - 1 <= ledge) return false;
+        glazed.add(sill * 4 + side);
+        for (int y = sill - 1; y <= sill + 2; y++) for (int a = -1; a <= 1; a++) {
+            int k = reach(y, a);
+            boolean glass = a == 0 && (y == sill || y == sill + 1);
+            int x = cx + ux * k + uz * a, z = uz * k + ux * a;
+            if (glass) {
+                // Through a thick wall the sill slopes, and is no place to stand.
+                boolean sloped = y == sill && reach(y, 0) - in > 3;
+                for (int j = in + 1; j < k; j++) {
+                    if (!sloped) m.clear(cx + ux * j, y, uz * j);
+                    else if (!m.air(cx + ux * j, y, uz * j)) m.set(cx + ux * j, y, uz * j, d.slab + "_slab", "type", "bottom");
+                }
+                m.set(x, y, z, "glass_pane");
+            } else if (y > sill - 1 && (a != 0 || y == sill + 2)) m.set(x, y, z, d.frame);
+        }
+        int k = reach(sill + 2, 0) + 1;
+        m.stairs(cx + ux * k, sill + 2, uz * k, d.hood + "_stairs", inward(ux, uz), true);
+        return true;
     }
 
     private void gallery() {
@@ -281,7 +330,7 @@ public final class Lighthouse {
             int x = cx + dx;
             if (!planTop(dx, dz, out)) continue;
             m.set(x, deck - 1, dz, planTop(dx, dz, out - 1) ? d.deck : (timber ? "dark_oak_planks" : pharos ? "cut_sandstone" : IRON + "s"));
-            if (edgeTop(dx, dz, out)) m.set(x, deck, dz, d.rail);
+            if (rail(dx, dz, out)) m.set(x, deck, dz, d.rail);
             else if (!planTop(dx, dz, neck)) m.stairs(x, deck - 2, dz, d.corbel + "_stairs", inward(dx, dz), true);
             if (!planTop(dx, dz, neck) && planTop(dx, dz, neck + 1)) {
                 m.set(x, deck - 2, dz, (timber ? "dark_oak_planks" : pharos ? "cut_sandstone" : IRON + "s"));
@@ -294,8 +343,11 @@ public final class Lighthouse {
         return plan(dx, dz, r, deck);
     }
 
-    private boolean edgeTop(int dx, int dz, double r) {
-        return edge(dx, dz, r, deck);
+    /** The outermost cells, and those inside a corner that join them up. */
+    private boolean rail(int dx, int dz, double r) {
+        if (!planTop(dx, dz, r)) return false;
+        for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (!planTop(dx + i, dz + k, r)) return true;
+        return false;
     }
 
     /** Two tiers of blind arches round the square stage, the upper set back, and a cornice round the head of each stage below the last. */
@@ -332,11 +384,13 @@ public final class Lighthouse {
                     to *= Integer.signum(a);
                     if (r - pier > 2 || b < pier) m.stairs(x, y, z, "smooth_sandstone_stairs", turn == 0 ? Mason.dir(0, to) : Mason.dir(to, 0), true);
                 }
-                // The back of a niche, one further in.
-                if (arches && r - pier > 3 && b == bay && y >= y0 + 2 && y <= y1 - 3) {
-                    int q = r - 1;
-                    int nx = turn == 0 ? cx + side * q : cx + a, nz = turn == 0 ? a : side * q;
-                    m.set(nx, y, nz, "red_sandstone");
+                // A niche in each side bay, with a coloured back and a vase in it.
+                if (arches && r - pier > 3 && b == bay && y >= y0 + 2 && y <= Math.min(y1 - 3, y0 + 5)) {
+                    int nx = turn == 0 ? cx + side * (r - 1) : cx + a, nz = turn == 0 ? a : side * (r - 1);
+                    int bx = turn == 0 ? nx - side : nx, bz = turn == 0 ? nz : nz - side;
+                    m.clear(nx, y, nz);
+                    m.set(bx, y, bz, "red_sandstone");
+                    if (y == y0 + 2) m.set(nx, y, nz, "cut_sandstone_slab", "type", "bottom");
                 }
             }
         }
@@ -360,27 +414,55 @@ public final class Lighthouse {
                 m.set(cx + dx, y + 2, dz, "smooth_sandstone_slab", "type", "bottom");
             } else if ((a == half ? b : a) % 2 == half % 2) m.set(cx + dx, y + 1, dz, "smooth_sandstone_slab", "type", "bottom");
         }
-        if (walk < 2) return;
-        // Out on whichever side the stair comes up to a landing.
-        for (int[] u : new int[][]{{-1, 0}, {0, 1}, {0, -1}, {1, 0}}) for (int a : new int[]{0, 1, -1, 2, -2}) {
+        if (walk >= 2) doors(y);
+    }
+
+    /** The walks where a pharos steps in, each behind its parapet and with doors from the stair. */
+    private void ledges() {
+        terrace();
+        int out = middle(), walk = out - neck;
+        for (int dx = -out; dx <= out; dx++) for (int dz = -out; dz <= out; dz++) {
+            if (!plan(dx, dz, out, drum - 1) || plan(dx, dz, radius(drum), drum)) continue;
+            boolean end = false;
+            for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) end |= !plan(dx + i, dz + k, out, drum - 1);
+            // Too narrow to walk, it is sloped to shed the rain.
+            if (walk < 2) m.stairs(cx + dx, drum, dz, "smooth_sandstone_stairs", inward(dx, dz), false);
+            else if (end) m.set(cx + dx, drum, dz, d.rail);
+        }
+        if (walk >= 2) doors(drum);
+    }
+
+    /** Doors out of the room at this level on two sides, where the stair leaves them free. */
+    private void doors(int y) {
+        int i = 0, made = 0;
+        while (floors[i] != y) i++;
+        for (int side = 0; side < 4 && made < 2; side++) for (int a : new int[]{0, 1, -1, 2, -2}) {
             if (Math.abs(a) >= in) continue;
-            int x = cx + u[0] * in + u[1] * a, z = u[1] * in + u[0] * a;
-            if (m.air(x, y - 1, z) || !m.air(x, y, z) || !m.air(x, y + 1, z) || !m.get(x, y - 1, z).name.endsWith("_planks")) continue;
+            int ux = LighthouseRooms.ux(side), uz = LighthouseRooms.uz(side);
+            if (!rooms.free(i, ux * in + uz * a, uz * in + ux * a)) continue;
             int k = in + 1;
-            for (; plan(k, a, radius(y), y); k++) for (int h = 0; h < 2; h++) m.clear(x + u[0] * (k - in), y + h, z + u[1] * (k - in));
+            for (; plan(ux * k + uz * a, uz * k + ux * a, radius(y), y); k++) {
+                int x = cx + ux * k + uz * a, z = uz * k + ux * a;
+                for (int h = 0; h < 2; h++) m.clear(x, y + h, z);
+                rooms.way(i, x, z);
+            }
             k--;
-            for (int h = 0; h < 2; h++) m.set(x + u[0] * (k - in), y + h, z + u[1] * (k - in), "spruce_door", "facing", Mason.dir(u[0], u[1]), "half", h == 0 ? "lower" : "upper");
-            return;
+            int x = cx + ux * k + uz * a, z = uz * k + ux * a;
+            for (int h = 0; h < 2; h++) m.set(x, y + h, z, "spruce_door", "facing", Mason.dir(ux, uz), "half", h == 0 ? "lower" : "upper");
+            // Clear just outside, whatever stands on the walk.
+            for (int h = -4; h <= 4; h++) glazed.add((y + 1 + h) * 4 + side);
+            made++;
+            break;
         }
     }
 
     /** Eight sides of glass on a low wall round the lamp, under a dome. */
     private void lantern() {
         boolean lit = p.get(Params.LIGHTING) != Params.Lighting.NONE;
-        int head = deck + (pharos ? 6 : 5);
-        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
-            if (!rim(dx, dz, 3)) continue;
-            boolean mullion = Math.abs(dx) == Math.abs(dz);
+        int head = deck + (pharos ? 6 : 5) + lamp - 3;
+        for (int dx = -lamp; dx <= lamp; dx++) for (int dz = -lamp; dz <= lamp; dz++) {
+            if (!rim(dx, dz, lamp)) continue;
+            boolean mullion = Math.abs(Math.abs(dx) - Math.abs(dz)) <= lamp - 3;
             if (pharos) {
                 // Eight columns and as many openings, under a plain beam.
                 for (int y = deck; y < head; y++) if (y == head - 1 || !mullion && dx != 0 && dz != 0) m.set(cx + dx, y, dz, y == deck || y == head - 2 ? "chiseled_sandstone" : "cut_sandstone");
@@ -395,8 +477,8 @@ public final class Lighthouse {
             case WHITE, STONE -> "waxed_oxidized_cut_copper";
         };
         String full = dome.equals(IRON) ? IRON + "s" : dome;
-        int[] r = timber ? new int[]{4, 3, 2, 2, 1, 1} : new int[]{4, 3, 3, 2, 1};
-        for (int i = 0; i < r.length; i++) for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+        int[] r = lamp > 3 ? timber ? new int[]{5, 4, 3, 3, 2, 1, 1} : new int[]{5, 4, 4, 3, 2, 1} : timber ? new int[]{4, 3, 2, 2, 1, 1} : new int[]{4, 3, 3, 2, 1};
+        for (int i = 0; i < r.length; i++) for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
             if (!disc(dx, dz, r[i])) continue;
             int x = cx + dx, y = head + i;
             // Upright where the next course stands on the whole of this one, otherwise a step in.
@@ -420,12 +502,12 @@ public final class Lighthouse {
         // The lamp, behind a cage of bars.
         m.set(cx, deck, 0, "polished_andesite");
         m.set(cx, deck + 1, 0, "polished_andesite");
-        for (int k = 2; k <= 3; k++) m.set(cx, deck + k, 0, lit ? "ochre_froglight" : "coal_block");
-        m.set(cx, deck + 4, 0, "iron_chain", "axis", "y");
-        for (int[] d : new int[][]{{1, 0}, {0, 1}, {0, -1}}) for (int k = 2; k <= 3; k++) m.set(cx + d[0], deck + k, d[1], "iron_bars");
+        for (int k = 2; k < head - deck - 1; k++) m.set(cx, deck + k, 0, lit ? "ochre_froglight" : "coal_block");
+        m.set(cx, head - 1, 0, "iron_chain", "axis", "y");
+        for (int[] d : new int[][]{{1, 0}, {0, 1}, {0, -1}}) for (int k = 2; k < head - deck - 1; k++) m.set(cx + d[0], deck + k, d[1], "iron_bars");
         // Out to the gallery.
-        m.set(cx - 3, deck, 0, "spruce_door", "facing", "west", "half", "lower");
-        m.set(cx - 3, deck + 1, 0, "spruce_door", "facing", "west", "half", "upper");
+        m.set(cx - lamp, deck, 0, "spruce_door", "facing", "west", "half", "lower");
+        m.set(cx - lamp, deck + 1, 0, "spruce_door", "facing", "west", "half", "upper");
         m.clear(cx - 1, deck, 0);
         m.clear(cx - 1, deck + 1, 0);
     }
@@ -450,6 +532,7 @@ public final class Lighthouse {
         m.set(0, 0, 0, "spruce_door", "facing", "west", "half", "lower");
         m.set(0, 1, 0, "spruce_door", "facing", "west", "half", "upper");
         m.set(2, 2, 0, "lantern", "hanging", "true");
+        rooms.way(0, cx - in, 0);
     }
 
     /** From the foot of the stair into the keeper's house. */
@@ -459,8 +542,18 @@ public final class Lighthouse {
             m.clear(cx, y, z);
             m.set(cx, -1, z, d.floor);
         }
+        rooms.way(0, cx, in);
         m.set(cx, 2, end, d.porch);
         m.set(cx, 0, end, "spruce_door", "facing", "north", "half", "lower");
         m.set(cx, 1, end, "spruce_door", "facing", "north", "half", "upper");
+        // The daymark stops at the keeper's roof: whitewash, or boards, where the tower shows in the loft.
+        for (int x = cx - 3; x <= cx + 3; x++) for (int y = 4; y < 13; y++) for (int z = foot + 2; z > in + 1; z--) {
+            if (m.air(x, y, z)) continue;
+            if (m.get(x, y, z).name.contains("_tile")) break;
+            int up = y + 1;
+            while (up < 14 && m.air(x, up, z + 1)) up++;
+            if (m.air(x, y, z + 1) && up < 14 && m.get(x, up, z + 1).name.contains(timber ? "dark_oak" : IRON)) m.set(x, y, z, timber ? "pale_oak_planks" : "white_concrete");
+            break;
+        }
     }
 }

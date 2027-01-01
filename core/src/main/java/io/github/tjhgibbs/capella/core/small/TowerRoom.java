@@ -15,7 +15,7 @@ import java.util.Set;
  * the floor in two: whatever the plan, every cell left can be walked to.
  */
 final class TowerRoom {
-    enum Use { GUARD, STORE, ARMOURY, LODGING, MUNIMENT, GAOL, CHAPEL, GALLERY, WATCH, LOFT, DECK }
+    enum Use { GUARD, STORE, ARMOURY, LODGING, MUNIMENT, GAOL, CHAPEL, GALLERY, WATCH, LOFT, DECK, OIL, KITCHEN, WORKSHOP, SIGNALS, LAMP, BUNKS }
 
     private static final int[][] SIDES = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
@@ -208,6 +208,34 @@ final class TowerRoom {
                 barricades();
                 wall("crate", "", "", "bench", "", "sacks", "", "");
             }
+            case OIL -> {
+                // The lamp's oil in copper cisterns along the wall, and what it is carried up in.
+                piers();
+                wall("tank", "tank", "", "cask", "tank", "tank", "", "coil");
+            }
+            case KITCHEN -> {
+                hearth();
+                piers();
+                table(2);
+                wall("sink", "cask", "", "sacks", "dresser", "");
+            }
+            case WORKSHOP -> {
+                piers();
+                smithy();
+                wall("dresser", "lens", "", "coil", "cask", "", "crate");
+            }
+            case SIGNALS -> {
+                piers();
+                desk();
+                wall("flag", "coil", "flag", "chest", "flag", "bench", "flag", "");
+            }
+            case BUNKS -> {
+                hearth();
+                bays(false);
+                wall("bunk", "", "chest", "bunk", "", "cask");
+                table(1);
+            }
+            case LAMP -> wall("bench", "", "dresser", "lens", "", "bench", "books", "");
             case WATCH -> {
                 hearth();
                 chart();
@@ -231,10 +259,25 @@ final class TowerRoom {
                 if (hi >= 4 && !m.air(x + a.ox, feet + 2, z + a.oz)) put(x, 2, z, "minecraft:red_wall_banner", "facing", in);
                 continue;
             }
+            if (w.equals("flag")) {
+                String[] dye = {"yellow", "blue", "white", "red", "black"};
+                if (hi >= 4 && !m.air(x + a.ox, feet + 2, z + a.oz)) put(x, 2, z, "minecraft:" + dye[i % dye.length] + "_wall_banner", "facing", in);
+                continue;
+            }
             if (w.equals("bed")) {
                 int fx = x - a.ox, fz = z - a.oz;
                 if (!take(new int[]{x, z}, new int[]{fx, fz})) continue;
                 bed(x, z, fx, fz, out);
+                continue;
+            }
+            if (w.equals("bunk")) {
+                // Along the wall, where the room is too small for a bed to stand out into it.
+                for (int k : new int[]{-1, 1}) {
+                    int fx = x - a.oz * k, fz = z + a.ox * k;
+                    if (m.air(fx + a.ox, feet, fz + a.oz) || !take(new int[]{x, z}, new int[]{fx, fz})) continue;
+                    bed(x, z, fx, fz, Mason.dir(x - fx, z - fz));
+                    break;
+                }
                 continue;
             }
             if (!take(new int[]{x, z})) continue;
@@ -269,6 +312,25 @@ final class TowerRoom {
                 }
                 case "books" -> {
                     for (int k = 0; k < Math.min(3, hi - 1); k++) put(x, k, z, "minecraft:bookshelf");
+                }
+                case "tank" -> {
+                    put(x, 0, z, "minecraft:waxed_copper_block");
+                    if (hi >= 3) put(x, 1, z, "minecraft:waxed_cut_copper_slab", "type", "bottom");
+                }
+                case "coil" -> {
+                    put(x, 0, z, "minecraft:bamboo_mosaic");
+                    if (hi >= 3) put(x, 1, z, "minecraft:bamboo_mosaic_slab", "type", "bottom");
+                }
+                case "lens" -> {
+                    // A spare glass for the lamp, in its crate.
+                    put(x, 0, z, s.lining);
+                    if (hi >= 3) put(x, 1, z, "minecraft:glass");
+                }
+                case "sink" -> put(x, 0, z, "minecraft:cauldron");
+                case "dresser" -> {
+                    put(x, 0, z, "minecraft:barrel", "facing", in, "open", "false");
+                    if (hi >= 3) candle(x, 1, z, 2);
+                    if (hi >= 4) put(x, 2, z, s.timberTrapdoor, "facing", in, "half", "top", "open", "false");
                 }
                 case "chains" -> {
                     for (int k = hi - 1; k >= 1 && hi < 12; k--) put(x, k, z, "minecraft:iron_chain", "axis", "y");
@@ -564,7 +626,7 @@ final class TowerRoom {
     }
 
     /** Lanterns on chains, set out from the middle; then one wherever the floor is still far from any. */
-    private void lamps() {
+    void lamps() {
         List<int[]> lit = new ArrayList<>();
         int reach = (int) (radius / 5.5);
         for (int i = -reach; i <= reach; i++) for (int k = -reach; k <= reach; k++) {
