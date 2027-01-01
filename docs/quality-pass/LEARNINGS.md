@@ -67,3 +67,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - To fill a wide floor, put goods in the open with a lane all round (`WarehouseStores.islands`), not only along the walls.
 - Tall goods in line with a door are taken for a wall by the door tool; houses may not contain fences. Both are tested elsewhere, so run everything.
 - `run.sh test` does not compile the main code: run `run.sh compile` first.
+
+### Garrison ([garrison.md](garrison.md))
+- `TowerRoom` furnishes any rectangle; give it the cells at both ends as ways, or goods close the way to the next room. `heated()` leaves out the fire.
+- `Range` has mirrored bays, room divisions and a folded stair for either corner: a start for any long building.
+- Cross walls with a fire in the middle and an arch to each side give cover, two ways round and a reason for a chimney.
+- Roofs of slabs in half steps need whole blocks under the ridge and at the gables, or daylight shows.

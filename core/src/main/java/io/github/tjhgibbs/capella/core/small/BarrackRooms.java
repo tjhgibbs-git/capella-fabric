@@ -272,6 +272,7 @@ final class BarrackRooms {
                 else m.set(x, y + k, z, s.timber);
             }
         }
+        if (b.w >= 17) lockers(y, r);
         for (int x = r[0]; x <= r[1]; x++) if (m.air(x, y, 0)) m.set(x, y, 0, s.carpet);
         lamps(y / Range.STOREY, r);
     }

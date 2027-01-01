@@ -273,17 +273,17 @@ The **Garrison** collection adds **Barracks** (`barracks`) and **Stables** (`sta
 Length (15–65), Width (9–21) and wall Height (5–24) controls. Storeys are five blocks floor to
 floor, so raising the height adds whole storeys (two at 9, three at 14, four at 19).
 
-The two are deliberately different buildings. The barracks is a buttressed stone block with a
-string course at every floor, shuttered windows (barred on the ground floor), crow-stepped gables,
-gabled dormers in a slate roof and a chimney stack on the east gable. Its gabled porch leads to an
-armoury by the door and a mess hall with trestle tables round the hearth; a switchback stair
-against the north wall climbs to bunk dormitories under exposed joists and an open truss roof. In
-a block of three or more storeys the top floor is the officers'. The stables are a timber range on
-a low rubble sill, under a gambrel roof of wooden shingles with a louvred cupola. Barn doors open
-at both gables, and each loose box has its own yard door under a pentice. Inside are boarded and
-barred boxes with hay and water, a tack room and a feed store. Above are a hayloft with a hoist
-door, then grooms' lofts, reached by a ladder in the tack room. Furnishings switches off the
-bunks, tables, box fittings and hay. Every storey is tested to be reachable on foot.
+The two are deliberately different buildings. The barracks is a buttressed stone block set out from
+the middle of its long sides: barred lights below, shuttered ones on the first floor, crow-stepped
+gables, dormers, and yard doors in both long sides from 21 blocks long. From that length stone cross
+walls divide every storey into rooms; from 13 wide they carry fireplaces with an arch to either side.
+Each floor has its own use: guardroom, mess, armoury and kitchen; bunks; drill floor, stores and
+chapel; lodgings and lock-up; and officers at the top of three storeys or more. A stair at both ends
+climbs them all, and from 11 wide ladders go on to a store in the roof. The stables have a stone
+ground storey, plastered timber-framed lofts and a gambrel roof with a louvred lantern and hay doors.
+Barn doors open at both gables, and the loose boxes have their own yard doors under a pentice. Above
+are a hayloft, then grooms' rooms and workshops, and platforms on the tie beams joined by a walk over
+the hay. Ladders (and a stair from 13 wide and 21 long) lead up. Furnishings switches off everything loose. Every storey is tested to be reachable on foot.
 These are structure exports; no horses or other entities spawn.
 
 Castle masonry now follows the storeys rather than arbitrary horizontal stripes. Keeps have

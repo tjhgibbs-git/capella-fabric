@@ -167,7 +167,7 @@ final class Barracks extends Range {
                         if (dx == 0) {
                             m.set(x, cap - 1, z, k <= 1 ? s.trim.block(seed, x, cap - 1, z, 0) : s.lining);
                             if (k == 4) m.set(x, cap, z, roofing.block(seed, x, cap, z, 0));
-                            else m.slab(x, cap, z, s.ridge.slab(seed, x, cap, z, 0), false);
+                            else m.slab(x, cap, z, roofing.slab(seed, x, cap, z, 0), false);
                         } else m.stairs(x + dx, cap, z, roofing.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
                         if (k == 0 || Math.abs(dx) == 2) continue;
                         for (int y = h; y < (dx == 0 ? cap - 1 : cap); y++) {
@@ -363,7 +363,7 @@ final class Barracks extends Range {
                 int y = eave + 3 - Math.abs(z);
                 if (z == 0) {
                     m.set(x, y, z, roofing.block(seed, x, y, z, 0));
-                    m.slab(x, y + 1, z, s.ridge.slab(seed, x, y + 1, z, 0), false);
+                    m.slab(x, y + 1, z, roofing.slab(seed, x, y + 1, z, 0), false);
                 } else m.stairs(x, y, z, roofing.stairs(seed, x, y, z, 0), z < 0 ? "south" : "north", false);
                 if (x >= -3) for (int gy = eave; gy < y; gy++) {
                     if (gy == eave && x > -3 && Math.abs(z) <= 1) m.set(x, gy, z, s.timber);

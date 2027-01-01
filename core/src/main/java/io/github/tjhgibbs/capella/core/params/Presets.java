@@ -207,9 +207,9 @@ public final class Presets {
                 p -> size(p, BuildingType.TIMBER_LIGHTHOUSE, 15, 15, 28).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("pharos", "Pharos", "A lighthouse after the ancients: a square stage with a battlemented terrace, an eight-sided stage and a round one, in sandstone, and an open fire between columns at the top.",
                 p -> size(p, BuildingType.PHAROS, 21, 21, 60).set(Params.LIGHTING, Params.Lighting.BRIGHT));
-        add("barracks", "Barracks", "A buttressed stone garrison block with crow-stepped gables and a gable chimney: armoury and mess hall below, bunk dormitories up a switchback stair. Height adds storeys.",
+        add("barracks", "Barracks", "A buttressed stone garrison block with crow-stepped gables, dormers and chimneys: guardroom, mess and kitchen below, bunks above, stores in the roof, and a stair at both ends. Height adds storeys.",
                 p -> size(p, BuildingType.BARRACKS, 29, 13, 10));
-        add("stables", "Stables", "A timber stable range under a gambrel roof and cupola: loose boxes with their own yard doors, tack room, feed store and a hayloft with a hoist door. Height adds lofts.",
+        add("stables", "Stables", "A stone and timber-framed stable range under a gambrel roof: loose boxes with their own yard doors, tack room, feed store, a hayloft and a walk on the beams over it. Height adds lofts.",
                 p -> size(p, BuildingType.STABLES, 29, 13, 9));
         // Harbour. Everything here is set out from the water's surface: aim at the water to place it.
         add("fishingjetty", "Fishing jetty", "A narrow plank jetty on driven piles, with net racks and steps down to the boats.",

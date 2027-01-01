@@ -100,7 +100,7 @@ final class Stables extends Range {
                 }
             }
             // Lights in the gables too, clear of the ladders.
-            if (i > 0 && twoSided) for (int x : new int[]{0, l - 1}) for (int z : new int[]{zc - 4, zc + 4})
+            if (i > 0) for (int x : new int[]{0, l - 1}) for (int z : twoSided ? new int[]{zc - 4, zc + 4} : new int[]{z1 - 2})
                 for (int y = L + 1; y <= L + 2; y++) m.set(x, y, z, "minecraft:glass_pane");
         }
     }
@@ -479,6 +479,11 @@ final class Stables extends Range {
     /** Hay stacked along both walls of the loft, stepping down to a clear walk in the middle. */
     private void hay(int L) {
         int top = L + 3;
+        // In the broad ones a row of ricks down the middle too, to dodge round.
+        if (w >= 17) for (int b = 2; b + 3 < posts.length; b++) for (int x = posts[b] + 1; x < posts[b + 1]; x++) for (int z = -1; z <= 1; z++) {
+            int stack = z == 0 && x == mid(b) ? 2 : Hash.hash(seed, "rick", x, L, z) < 0.3 ? 2 : 1;
+            for (int y = 0; y < stack; y++) if (m.air(x, L + y, z)) m.set(x, L + y, z, "minecraft:hay_block", "axis", (x + y) % 2 == 0 ? "x" : "z");
+        }
         for (int x = 1; x < l - 1; x++)
             for (int z = z0 + 1; z < z1; z++) {
                 int fromWall = Math.min(z - z0, z1 - z);
