@@ -64,6 +64,13 @@ Every section has its own agent, and they work one after another (the first six 
 - **Finishing**: add what the next one should know to LEARNINGS.md under your section's name, five lines at most, the most useful first: reusable classes
   by name, traps, what looked good or bad in game, limits of the rig. Detail belongs on your own page.
 
+## Outside as much as inside
+The owner asks for exteriors to get as much attention as interiors. For every building:
+- Look from a distance, from the approach and close up, from at least two sides, by day and once at night. Judge silhouette, proportions, the foot on the ground,
+  wall depth and material, window rhythm, roof line, and the way in.
+- Fix what is plain, flat or clumsy, at the smallest and largest sizes too. Depth and shape come before added detail; no random patches.
+- Show an outside before and after pair from the same camera for every building, and say in the notes what changed outside. If it was already good, say why it was left.
+
 ## Extra for fountains and wells
 The owner asked for **three more presets** in this section. Each gets its name and description strings, a place in the preset list and the tests, and the same
 quality and pictures as the rest. None may be a recoloured version of one that exists.
