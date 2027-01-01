@@ -59,6 +59,30 @@ class GarrisonTest {
             }
     }
 
+    /** From outside the door by the ladder to every storey and the deck, and nearly all of each floor can be walked to. */
+    @Test void compactTowersAreReachedOnEveryStorey() {
+        for(String id:List.of("sentrytower","timberwatchtower")) for(int w=7;w<=13;w++) for(int h:new int[]{8,9,12,17,18,25,32}) for(int seed:new int[]{1,7}) {
+            Volume v=Fortification.build(Presets.get(id).params(seed).set(Params.WIDTH,w).set(Params.HEIGHT,h),0);
+            String tag=id+" w"+w+" h"+h+" seed "+seed;
+            int z0=-w/2, deck=id.equals("sentrytower")?h:h-4, levels=0;
+            Set<Long> seen=walk(v,0,0,0);
+            for(int y=0;y<=deck;y++) {
+                int floor=0, standable=0, reached=0;
+                for(int x=1;x<w-1;x++) for(int z=z0+1;z<z0+w-1;z++) {
+                    if(v.contains(x,y-1,z) && !passable(v,x,y-1,z)) floor++;
+                    if(!stand(v,x,y,z) || ladder(v,x,y,z)) continue;
+                    standable++;
+                    if(seen.contains(key(x,y,z))) reached++;
+                }
+                // A floor fills the room but for the ladder's hole; furniture does not.
+                if(floor<(w-2)*(w-2)-2) continue;
+                levels++;
+                assertTrue(reached>=8 && reached>=standable*0.9,tag+" level "+y+": "+reached+"/"+standable);
+            }
+            assertTrue(levels>=1+deck/7,tag+" has "+levels+" levels");
+        }
+    }
+
     @Test void garrisonRangesAreTraversableOnEveryStorey() {
         for(String id:List.of("barracks","stables")) for(int w:new int[]{9,10,12,13,21})
             for(int h:new int[]{5,9,10,14,24}) for(int l:new int[]{15,29,65}) {
