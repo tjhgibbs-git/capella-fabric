@@ -413,7 +413,7 @@ public final class Params {
         if (p == FOREBUILDING || p == TURRET_TOPS || p == HOARDING) return type == BuildingType.SQUARE_KEEP;
         if (type.outbuilding()) return p == LENGTH || p == FURNISHINGS || p == HANDRAILS && type == BuildingType.BARRACKS;
         if (type.compactTower()) return p == ACCESS || p == FURNISHINGS;
-        if (type.fortification()) return type.wall() ? p == LENGTH || p == WALKABLE || p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE : p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS || p == FURNISHINGS;
+        if (type.fortification()) return type.wall() ? p == LENGTH || p == FURNISHINGS || p == WALKABLE || p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE : p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS || p == FURNISHINGS;
         if (p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE) return false;
         if (p == WALKABLE || p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS) return false;
         if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP;
@@ -455,7 +455,7 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
+        return !type.bridge() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
                 && type.group != Group.PARTS && type != BuildingType.FOUNTAIN;
     }
 
@@ -539,7 +539,7 @@ public final class Params {
             case BARRACKS, STABLES -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case SQUARE_KEEP -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, FOREBUILDING, TURRET_TOPS, HOARDING, STONE);
             case ROUND_WATCHTOWER, GOTHIC_TURRET -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, STONE);
-            case CURTAIN_WALL, ARCADED_WALL, PLAIN_WALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, WALKABLE, GATEHOUSE, GATE_POSITION, GATE_TOWERS, GATE_ARCH, GATE_STYLE, STONE);
+            case CURTAIN_WALL, ARCADED_WALL, PLAIN_WALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, WALKABLE, GATEHOUSE, GATE_POSITION, GATE_TOWERS, GATE_ARCH, GATE_STYLE, FURNISHINGS, STONE);
         };
     }
 

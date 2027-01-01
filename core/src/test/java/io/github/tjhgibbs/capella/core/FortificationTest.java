@@ -67,7 +67,9 @@ class FortificationTest {
         assertTrue(arch.isAirAt(4, 2, 0));
         assertFalse(arch.isAirAt(8, 2, 0));
         assertFalse(arch.isAirAt(4, 9, 0));
-        assertFalse(solid.isAirAt(4, 2, 0));
+        // A curtain has an embrasure in the bay, closed but for its loops, and is solid between bays.
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 9; x++) assertFalse(solid.isAirAt(x, y, -1), "outer skin");
+        for (int y = 0; y < 12; y++) assertFalse(solid.isAirAt(8, y, 0));
     }
 
     @Test

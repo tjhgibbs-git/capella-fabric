@@ -41,10 +41,15 @@ public final class Fortification {
     }
 
     private void stone(int x, int y, int z, boolean trim) {
+        stone(m, style, x, y, z, trim);
+    }
+
+    /** Castle masonry, also for the gatehouse and what is inside the wall. */
+    static void stone(Mason m, Style style, int x, int y, int z, boolean trim) {
         // Keep large surfaces coherent; reserve the noisier mix for broad weathered patches.
-        String block = trim ? style.trim.block(p.seed(), x, y, z, 0)
-                : Hash.noise3(p.seed(), "castle-masonry", x, y, z, 5) < 0.36
-                ? style.wall.block(p.seed(), x, y, z, 0) : style.wall.blocks().get(1);
+        String block = trim ? style.trim.block(m.seed, x, y, z, 0)
+                : Hash.noise3(m.seed, "castle-masonry", x, y, z, 5) < 0.36
+                ? style.wall.block(m.seed, x, y, z, 0) : style.wall.blocks().get(1);
         m.set(x, y, z, block);
     }
 
@@ -53,7 +58,7 @@ public final class Fortification {
      * each side an arc whose centre lies (k-1) half-spans beyond the far springer (k = 2 is
      * equilateral, 1 a round arch). The same construction as the Gothic bridge's arcades.
      */
-    private record Pointed(int x0, int x1, int spring, double k) {
+    record Pointed(int x0, int x1, int spring, double k) {
         double rise(double dx) {
             double a = (x1 - x0 + 1) / 2.0, e = (k - 1) * a, q = k * a * k * a - (dx + e) * (dx + e);
             return q < 0 ? -1 : Math.sqrt(q);
@@ -121,19 +126,23 @@ public final class Fortification {
         return out;
     }
 
-    /** Buttresses set off once, at this course; a tall wall runs a string course at the same level. */
+    private boolean tiers() {
+        return type == BuildingType.CURTAIN_WALL && h >= 18;
+    }
+
+    /** Buttresses set off once, at this course: the lowest string course of a tall wall, which marks a floor inside. */
     private int wallSetOff() {
-        return Math.max(1, (h - 3) / 2);
+        return tiers() ? WallChambers.levels(h)[1] - 1 : Math.max(1, (h - 3) / 2);
     }
 
     private int wallButtressReach(int y) {
         return type == BuildingType.PLAIN_WALL || y >= wallSetOff() ? 1 : 2;
     }
 
-    /** Merlons counted out from the middle of the wall, so both ends finish alike. */
-    private boolean wallMerlon(int x) {
-        int k = Math.abs(2 * x - (length - 1)) / 2;
-        return length % 2 == 0 ? Math.floorMod(k + 1, 4) < 2 : Math.floorMod(k, 4) < 2;
+    /** Counted out from the middle of the wall, so both ends finish alike: merlons of three with gaps of two between. 0 gap, 1 merlon, 2 its middle. */
+    private int wallMerlon(int x) {
+        int k = Math.abs(2 * x - (length - 1)) / 2 + (length % 2 == 0 ? 3 : 0), r = k % 5;
+        return r == 0 ? 2 : r == 1 || r == 4 ? 1 : 0;
     }
 
     /**
@@ -153,8 +162,12 @@ public final class Fortification {
             CastleGatehouse.Layout gate = CastleGatehouse.layout(p);
             runs = new int[][]{{0, gate.x0() - 1}, {gate.x1() + 1, length - 1}};
         }
+        // Gate towers take one up to the walk; everywhere else the wall has its own stair.
+        boolean stair = !p.bool(Params.GATEHOUSE) || CastleGatehouse.layout(p).compact();
+        java.util.List<WallChambers> insides = new java.util.ArrayList<>();
         for (int[] run : runs) {
             java.util.List<int[]> part = wallBays(run[0], run[1]);
+            insides.add(new WallChambers(m, style, p, run, part));
             for (int i = 0; i + 1 < part.size(); i++)
                 for (int x = part.get(i)[1] + 1; x < part.get(i + 1)[0]; x++) pier[x] = true;
             bays.addAll(part);
@@ -168,13 +181,20 @@ public final class Fortification {
             // over them; the voussoirs are dressed on both faces and the intrados is smoothed.
             int crown = Math.max(1, h - (h >= 9 ? 5 : 4));
             for (int[] bay : bays) {
+                // The stair to the walk fills one bay, which keeps its arch in outline.
+                boolean shut = false;
+                for (WallChambers in : insides) {
+                    int[] taken = stair ? in.stairSpan() : null;
+                    shut |= taken != null && taken[0] <= bay[1] && taken[1] >= bay[0];
+                }
                 Pointed arch = Pointed.fit(bay[0], bay[1], 0, crown, 2);
                 int cap = Math.max(6, h / 2);
                 // Very tall walls keep the openings in proportion rather than slot-like.
                 if (arch.spring() > cap) arch = new Pointed(bay[0], bay[1], cap, arch.k());
                 for (int x = bay[0] - 1; x <= bay[1] + 1; x++) for (int y = h - 3; y >= 0; y--) {
-                    if (arch.open(x, y)) { for (int z = z0; z <= z1; z++) m.clear(x, y, z); continue; }
+                    if (arch.open(x, y)) { if (!shut) for (int z = z0; z <= z1; z++) m.clear(x, y, z); continue; }
                     if (!arch.ring(x, y)) continue;
+                    if (shut) { for (int z : new int[]{z0, z1}) stone(x, y, z, true); continue; }
                     int step = arch.step(x, y);
                     for (int z = z0; z <= z1; z++) {
                         if (step != 0) m.stairs(x, y, z, style.trim.stairs(p.seed(), x, y, z, 0), step > 0 ? "east" : "west", true);
@@ -186,9 +206,14 @@ public final class Fortification {
 
         // Blind pointed panels between the buttresses give the outer face its bays. A tall wall
         // takes two tiers, parted by a string course at the buttress set-off.
-        boolean tiers = type == BuildingType.CURTAIN_WALL && h >= 18;
+        boolean tiers = tiers();
+        int[] levels = WallChambers.levels(h);
         if (type == BuildingType.CURTAIN_WALL && h >= 9) {
-            int[][] ranges = tiers ? new int[][]{{2, wallSetOff() - 2}, {wallSetOff() + 2, h - 5}} : new int[][]{{2, h - 5}};
+            int[][] ranges = {{2, h - 5}};
+            if (tiers) {
+                ranges = new int[levels.length - 1][];
+                for (int i = 0; i < ranges.length; i++) ranges[i] = new int[]{levels[i] + (i == 0 ? 2 : 1), i == ranges.length - 1 ? h - 5 : levels[i + 1] - 3};
+            }
             for (int[] bay : bays) for (int[] range : ranges) {
                 Pointed panel = Pointed.fit(bay[0], bay[1], range[0], range[1], 1);
                 for (int x = bay[0]; x <= bay[1]; x++) for (int y = range[0]; y <= range[1] + 1; y++) {
@@ -213,7 +238,8 @@ public final class Fortification {
                     }
                     stone(x, h - 2, edge + side, true);
                 } else if (tiers) {
-                    m.stairs(x, wallSetOff(), edge + side, style.trim.stairs(p.seed(), x, wallSetOff(), edge, 0), back, true);
+                    for (int i = 1; i < levels.length - 1; i++)
+                        m.stairs(x, levels[i] - 1, edge + side, style.trim.stairs(p.seed(), x, levels[i] - 1, edge, 0), back, true);
                 }
                 if (plain) {
                     // Bottom slabs sit directly on the capital; top slabs left a half-block gap.
@@ -233,8 +259,10 @@ public final class Fortification {
                 m.slab(x, h + 1, z, style.trim.slab(p.seed(), x, h, z, 0), false);
             } else {
                 stone(x, h, z0, false);
-                if (wallMerlon(x)) {
-                    stone(x, h + 1, z0, false);
+                if (wallMerlon(x) > 0) {
+                    // A slot through the middle of each merlon, just under eye level from the walk.
+                    if (wallMerlon(x) == 1) stone(x, h + 1, z0, false);
+                    else m.slab(x, h + 1, z0, style.trim.slab(p.seed(), x, h, z0, 0), true);
                     m.slab(x, h + 2, z0, style.trim.slab(p.seed(), x, h, z0, 0), false);
                 } else m.slab(x, h + 1, z0, style.trim.slab(p.seed(), x, h, z0, 0), false);
                 // The court side is a plain kerb: the walk reads as a walk behind a battlement.
@@ -256,6 +284,7 @@ public final class Fortification {
                 }
             }
         }
+        for (WallChambers in : insides) in.build(stair);
         if (p.bool(Params.GATEHOUSE)) CastleGatehouse.build(m, style, p);
     }
 }
