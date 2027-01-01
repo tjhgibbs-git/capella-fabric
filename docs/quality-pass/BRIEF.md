@@ -50,7 +50,7 @@ Claude-Session: https://claude.ai/code/session_01JXEpxUNpJFZXzo1wRJPGyd
 Do not open or edit the pull request, and post nothing on GitHub.
 
 ## Proof and notes
-- Pictures go in `docs/images/pr-quality/<group>/` as `<building>-before.jpg` / `<building>-after.jpg` from the same camera where possible, and the best inside
+- Do not edit PICTURES.md: it is generated. Pictures go in `docs/images/pr-quality/<group>/` as `<building>-before.jpg` / `<building>-after.jpg` from the same camera where possible, and the best inside
   views as `<building>-<what>.jpg`. Single game pictures (not sheets), 1280 wide, JPEG quality 85, about 15 to 25 for the group.
 - `docs/quality-pass/<group>.md`: a table of building / what was wrong / what changed; then *Learnings* (things the next person should know); then *Not done*.
 - Your final message: what changed per building, the picture file names with a caption each, tests added and the result of the full test run,
