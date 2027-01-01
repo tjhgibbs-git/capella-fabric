@@ -51,6 +51,27 @@ public final class HouseReviewDump {
         }
         graphics.dispose();
         ImageIO.write(options, "png", out.resolve("house-options.png").toFile());
+        others(out);
+    }
+
+    /** The houses on plans of their own, and the lighthouse: front, rear and ground floor of each. */
+    private static void others(Path out) throws Exception {
+        String[] ids = {"cabin", "fishercottage", "manorhouse", "coachinginn", "boathouse", "lighthouse"};
+        var sheet = new BufferedImage(3 * W, ids.length * H, BufferedImage.TYPE_INT_RGB);
+        var g = sheet.createGraphics();
+        g.setColor(new Color(0xf3efe7));
+        g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
+        for (int row = 0; row < ids.length; row++) {
+            var preset = Presets.get(ids[row]);
+            var params = preset.params(7);
+            var volume = BuildingGenerator.generate(params).volume();
+            int floor = params.get(Params.TYPE).harbour() ? params.integer(Params.QUAY_HEIGHT) : 0;
+            panel(g, volume, 0, row, preset.name(), 135, 19);
+            panel(g, volume, 1, row, "From behind", -45, 19);
+            panel(g, section(volume, floor - 1, floor + 1), 2, row, "Ground floor", 96, 65);
+        }
+        g.dispose();
+        ImageIO.write(sheet, "png", out.resolve("houses-more.png").toFile());
     }
 
     private static BlockVolume section(BlockVolume v, int bottom, int top) {

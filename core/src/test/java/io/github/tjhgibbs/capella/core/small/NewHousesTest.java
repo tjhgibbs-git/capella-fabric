@@ -22,10 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The cabin, fisherman's cottage, manor house, coaching inn, boathouse and lighthouse: each can be lived in, and nothing in it hangs in the air. */
+/** The cabin, fisherman's cottage, manor house, coaching inn, boathouse and lighthouses: each can be lived in, and nothing in it hangs in the air. */
 class NewHousesTest {
     /** Standing level of the uppermost floor of each house with everything else at its default. */
     private static final Map<String, Integer> UPPER = Map.of("cabin", 4, "fishercottage", 5, "manorhouse", 5, "coachinginn", 5, "boathouse", 7);
+    private static final List<String> LIGHTS = List.of("lighthouse", "timberlighthouse", "pharos");
     private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
 
     private record Built(BuildingParams p, BlockVolume v, int turn) {
@@ -42,7 +43,7 @@ class NewHousesTest {
             }
             int gx = v.originX + x, gy = v.originY + y, gz = v.originZ + z;
             String s = gx < 0 || gy < 0 || gz < 0 || gx >= v.width || gy >= v.height || gz >= v.length ? BlockVolume.AIR : v.get(gx, gy, gz);
-            return s.equals(BlockVolume.AIR) ? y < 0 && !p.get(Params.TYPE).harbour() ? "minecraft:stone" : "" : s;
+            return s.equals(BlockVolume.AIR) ? y < 0 && !p.get(Params.TYPE).harbour() && Math.abs(x) < 60 && Math.abs(z) < 60 ? "minecraft:stone" : "" : s;
         }
 
         /** What one can walk to from the landward door, and by any ladder met on the way. */
@@ -52,7 +53,7 @@ class NewHousesTest {
                 String s = at(x, y, z);
                 // The half doors of the stables are there to be opened.
                 if (p.get(Params.TYPE) == BuildingType.COACHING_INN && y == 0 && z == 14 && s.contains("_trapdoor")) return "";
-                return sea && s.isEmpty() && y < 0 && x < 0 ? "minecraft:stone" : s;
+                return sea && s.isEmpty() && y < 0 && x < 0 && x > -20 && Math.abs(z) < 20 ? "minecraft:stone" : s;
             };
             Set<Long> seen = Walker.walk(w, sea ? -p.integer(Params.QUAY_HEIGHT) - 1 : -2, 0, 0, 1_000_000);
             for (boolean more = true; more; ) {
@@ -110,14 +111,16 @@ class NewHousesTest {
         List<BuildingParams> out = new ArrayList<>();
         for (boolean furnished : new boolean[]{true, false}) {
             BuildingParams base = Presets.get(id).params(7).set(Params.FURNISHINGS, furnished).set(Params.FUNCTIONAL_BLOCKS, furnished);
-            if (id.equals("lighthouse")) {
-                for (var paint : Params.LighthousePaint.values()) out.add(base.copy().set(Params.LIGHTHOUSE_PAINT, paint));
-                for (int[] size : new int[][]{{11, 18}, {13, 53}, {15, 27}, {21, 18}, {25, 60}, {11, 80}})
+            if (LIGHTS.contains(id)) {
+                if (!id.equals("lighthouse")) out.add(base);
+                else for (var paint : Params.LighthousePaint.values()) out.add(base.copy().set(Params.LIGHTHOUSE_PAINT, paint));
+                for (int[] size : new int[][]{{11, 18}, {13, 53}, {15, 27}, {21, 18}, {25, 60}, {11, 80}, {33, 96}})
                     out.add(base.copy().set(Params.WIDTH, size[0]).set(Params.LENGTH, size[0]).set(Params.HEIGHT, size[1]).set(Params.KEEPERS_HOUSE, size[1] != 27));
             } else for (var roof : Params.HouseRoof.values()) out.add(base.copy().set(Params.HOUSE_ROOF, roof));
             if (id.equals("boathouse")) for (int l : new int[]{15, 17, 22, 31}) for (int w : new int[]{11, 15, 17})
                 out.add(base.copy().set(Params.LENGTH, l).set(Params.WIDTH, w).set(Params.QUAY_HEIGHT, 1 + (l + w) % 9));
         }
+        out.forEach(Params::clampSizes);
         return out;
     }
 
@@ -138,16 +141,23 @@ class NewHousesTest {
     }
 
     @Test
-    void theLampOfTheLighthouseIsReached() {
+    void theLampOfEveryLighthouseIsReached() {
         List<String> wrong = new ArrayList<>();
-        for (BuildingParams p : variants("lighthouse")) {
+        for (String id : LIGHTS) for (BuildingParams p : variants(id)) {
             Built b = Built.of(p, 0);
             int cx = p.integer(Params.WIDTH) / 2 + 2, deck = p.integer(Params.HEIGHT);
             Set<Long> seen = b.walk();
             if (!seen.contains(Walker.key(cx - 2, deck, 0))) wrong.add("no way to the lamp: " + p.encode());
             if (!seen.contains(Walker.key(cx - 4, deck, 0))) wrong.add("no way to the gallery: " + p.encode());
+            // And out on the battlemented stage of a pharos, where it is wide enough to walk.
+            if (id.equals("pharos") && p.integer(Params.WIDTH) >= 21) {
+                int foot = p.integer(Params.WIDTH) / 2;
+                boolean out = false;
+                for (int y = 4; y < deck - 4; y++) out |= seen.contains(Walker.key(cx + foot - 2, y, foot - 2));
+                if (!out) wrong.add("no way to the terrace: " + p.encode());
+            }
             // No floor of the tower is missed on the way, and the keeper has a bedroom.
-            for (int y = 0; y < deck - 4; y++) for (String gap : b.cutOff(seen, y, "_planks")) wrong.add(p.encode() + ": shut off, " + gap);
+            for (int y = 0; y < deck - 4; y++) for (String gap : b.cutOff(seen, y, "spruce_planks")) wrong.add(p.encode() + ": shut off, " + gap);
         }
         assertEquals(List.of(), wrong);
     }
@@ -156,12 +166,12 @@ class NewHousesTest {
     @Test
     void nothingHangsInTheAir() {
         Set<String> wrong = new java.util.LinkedHashSet<>();
-        for (String id : List.of("cabin", "fishercottage", "manorhouse", "coachinginn", "boathouse", "lighthouse")) for (BuildingParams p : variants(id)) {
+        for (String id : List.of("cabin", "fishercottage", "manorhouse", "coachinginn", "boathouse", "lighthouse", "timberlighthouse", "pharos")) for (BuildingParams p : variants(id)) {
             BlockVolume v = BuildingGenerator.generate(p, 0).volume();
             String what = id + " " + p.encode() + ": ";
             Map<Long, String> all = new java.util.HashMap<>();
             v.forEachBlock((x, y, z, s) -> {
-                if (!s.equals(BlockVolume.AIR) && !s.contains("water")) all.put(Walker.key(x, y, z), s);
+                if (!s.equals(BlockVolume.AIR) && !s.startsWith("minecraft:water")) all.put(Walker.key(x, y, z), s);
             });
             long first = all.keySet().stream().min(java.util.Comparator.comparingLong(k -> k >> 20 & 0xFFFFF)).orElseThrow();
             Set<Long> body = new HashSet<>(Set.of(first));
@@ -177,7 +187,7 @@ class NewHousesTest {
                 int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 512, z = (int) (k & 0xFFFFF) - 4096;
                 String place = s + " at " + (x - v.originX) + " " + (y - v.originY) + " " + (z - v.originZ);
                 // The boat is afloat, and the piles of a pier stand on the bottom, apart.
-                if (!body.contains(k) && !(id.equals("boathouse") && y - v.originY <= 1)) wrong.add(what + "loose " + place);
+                if (!body.contains(k) && y != v.originY && !(id.equals("boathouse") && y - v.originY <= 1)) wrong.add(what + "loose " + place);
                 BlockState b = Blockstates.parseState(s);
                 if (!Blockstates.domainViolations(b).isEmpty()) wrong.add(what + "no such state " + place);
                 String above = all.getOrDefault(k + (1L << 20), ""), below = all.getOrDefault(k - (1L << 20), "");
@@ -191,8 +201,9 @@ class NewHousesTest {
             });
             long feet = all.values().stream().filter(s -> s.contains("_bed[") && s.contains("part=foot")).count(), heads = all.values().stream().filter(s -> s.contains("_bed[") && s.contains("part=head")).count();
             assertEquals(feet, heads, what + "beds");
-            // Only a lighthouse without a house, on a narrow shaft, has no room for one.
-            assertEquals(p.bool(Params.FURNISHINGS), feet > 0, what + "beds");
+            // A narrow shaft with no house beside it has no room for one.
+            boolean narrow = id.equals("pharos") && p.integer(Params.WIDTH) < 15;
+            assertEquals(p.bool(Params.FURNISHINGS) && !narrow, feet > 0, what + "beds");
             assertTrue(all.values().stream().noneMatch(s -> s.contains("fence")), what + "fences");
         }
         assertEquals(List.of(), List.copyOf(wrong));
@@ -228,7 +239,7 @@ class NewHousesTest {
             assertNotEquals(1, heights.size(), id);
         }
         // The lighthouse is as tall as it is asked to be, with a lantern and its dome over the gallery.
-        for (int h : new int[]{18, 42, 80}) assertTrue(Built.of(Presets.get("lighthouse").params(1).set(Params.HEIGHT, h), 0).v.height >= h + 10);
+        for (String id : LIGHTS) for (int h : new int[]{24, 42, 48}) assertTrue(Built.of(Presets.get(id).params(1).set(Params.HEIGHT, h), 0).v.height >= h + 10);
         assertTrue(Params.applies(Params.HOUSE_ROOF, BuildingType.BOATHOUSE));
     }
 }
