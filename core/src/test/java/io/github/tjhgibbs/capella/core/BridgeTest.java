@@ -180,4 +180,35 @@ class BridgeTest {
         assertEquals(4,signatures.size());
         assertFalse(Params.applies(Params.BRIDGE_HEADING,Params.BuildingType.SENTRY_TOWER));
     }
+
+    /** Every floor of every gate tower and of both houses in every pair is walked to from the landing, and the road goes on through. */
+    @Test void buildingsOnTheBridgeAreReachedAtEveryHeadingSizeAndGrade() {
+        int[][] sizes={{57,9,18},{65,13,12},{17,5,5},{33,7,11},{44,8,10},{46,6,24},{129,17,48},{28,11,15},{101,12,20}};
+        List<String> bad=new ArrayList<>();
+        for(String id:List.of("fortifiedbridge","townbridge")) for(int[] size:sizes) for(int slope:new int[]{0,13,-25})
+            for(int heading=0;heading<16;heading+=size[0]>100?5:1) {
+                var p=Presets.get(id).params(3).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2])
+                        .set(Params.BRIDGE_HEADING,heading).set(Params.BRIDGE_SLOPE,slope);
+                Volume v=Bridge.build(p,0);
+                io.github.tjhgibbs.capella.core.detail.Finish.apply(v,p);
+                io.github.tjhgibbs.capella.core.raster.Normalize.normalizeVolume(v);
+                String tag=id+Arrays.toString(size)+" slope "+slope+" heading "+heading;
+                double a=heading*Math.PI/8,c=Math.cos(a),sn=Math.sin(a);
+                Set<Long> seen=Walker.walk((x,y,z)->v.contains(x,y,z)?v.keyAt(x,y,z):"minecraft:air",0,0,0,200000);
+                List<int[]> cells=new ArrayList<>();
+                for(long k:seen) cells.add(new int[]{(int)(k>>40)-4096,(int)((k>>20)&0xFFFFF)-512,(int)(k&0xFFFFF)-4096});
+                int ex=(int)Math.round((size[0]-1)*c),ez=(int)Math.round((size[0]-1)*sn);
+                if(cells.stream().noneMatch(q->Math.abs(q[0]-ex)<=1&&Math.abs(q[2]-ez)<=1)) bad.add(tag+" far landing");
+                var built=Bridge.buildings(p);
+                assertFalse(built.isEmpty(),tag);
+                for(int[] at:built) for(int i=2;i<at.length;i++) for(int side:new int[]{-1,1}) {
+                    int level=at[i]; long n=cells.stream().filter(q->{
+                        double lx=c*q[0]+sn*q[2],lz=c*q[2]-sn*q[0]+(size[1]%2==0?0.5:0);
+                        return q[1]==level && lx>=at[0]&&lx<=at[1] && side*lz>=(id.startsWith("town")?Math.min(2.5,size[1]/2.0-0.5):0);
+                    }).count();
+                    if(n<(id.startsWith("town")?12:3)) bad.add(tag+" at "+at[0]+" floor "+level+" side "+side+": "+n);
+                }
+            }
+        assertTrue(bad.isEmpty(),bad.size()+" e.g. "+bad.subList(0,Math.min(25,bad.size())));
+    }
 }

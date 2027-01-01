@@ -36,6 +36,12 @@ public final class Bridge {
         return GothicBridge.galleryLevels(q);
     }
 
+    /** Gate towers or houses on a bridge: {first column, last column, floors...} each, in its own frame with the grade in. */
+    public static java.util.List<int[]> buildings(BuildingParams p) {
+        BuildingParams q=p.copy(); Params.clampSizes(q);
+        return p.get(Params.TYPE)==Params.BuildingType.GOTHIC_BRIDGE ? GothicBridge.buildings(q) : java.util.List.of();
+    }
+
     /** The top of each arcade a bridge stands on, bridge frame before the grade, lowest first; the last is the deck's at 0. */
     public static int[] tierTops(BuildingParams p) {
         BuildingParams q=p.copy(); Params.clampSizes(q);

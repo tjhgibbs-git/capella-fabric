@@ -12,7 +12,7 @@ import io.github.tjhgibbs.capella.core.params.Params;
 final class BridgeHouses {
     /** From the front wall to the back wall, and from the ground floor to the one above. */
     private static final int DEEP = 6, RISE = 4;
-    private static final String[] PLASTER = {"minecraft:calcite", "minecraft:smooth_sandstone", "minecraft:white_terracotta", "minecraft:mud_bricks"};
+    private static final String[] PLASTER = {"minecraft:calcite", "minecraft:smooth_sandstone", "minecraft:white_terracotta", "minecraft:birch_planks"};
 
     private final GothicBridge b;
     private final Mason m;
@@ -39,9 +39,10 @@ final class BridgeHouses {
         street = street(b.w);
         on = (b.w - street) / 2;
         jetty = street >= 5 ? 1 : 0;
-        ground = b.deckBase((from + to) / 2);
+        // Rather half a step up at the door than a low head under the room over the street.
+        ground = Math.ceilDiv(b.halfRise((from + to) / 2), 2);
         upper = ground + RISE;
-        lo = (len - 5) / 2 - (len % 2 == 0 ? 0 : 0);
+        lo = (len - 5) / 2;
         hi = len - 1 - lo;
     }
 
@@ -64,6 +65,9 @@ final class BridgeHouses {
     private void set(int i, int y, int u, String block, String... props) { m.set(x(i), y, z(u), block, props); }
     private void log(int i, int y, int u, String axis) { set(i, y, u, s.timberLog, "axis", axis); }
     private boolean post(int i) { return i == 0 || i == lo || i == hi || i == len - 1; }
+
+    /** The bridge columns it stands over, and its floors. */
+    int[] plan() { return new int[]{a, a + len - 1, ground, upper}; }
 
     void raise() {
         for (int k : new int[]{-1, 1}) {

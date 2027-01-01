@@ -51,6 +51,14 @@ final class BridgeTower {
         return out;
     }
 
+    /** The bridge columns it stands over, and its floors from the lowest. */
+    int[] plan() {
+        List<Integer> out = new ArrayList<>(List.of(a, c));
+        if (cellar < road) out.add(cellar);
+        for (int f : floors) out.add(f);
+        return out.stream().mapToInt(i -> i).toArray();
+    }
+
     private void stone(int x, int y, int z, boolean trim) {
         m.set(x, y, z, (trim ? s.trim : b.wall).block(b.seed, x, y, z, 0));
     }
@@ -59,6 +67,12 @@ final class BridgeTower {
     private int off(int z) { return Math.abs(2 * z - b.z0 - b.z1); }
 
     private int top() { return floors[floors.length - 1]; }
+
+    /** The second leaf of the end walls, where the tower is long enough for one. */
+    private boolean inner(int x) { return c - a >= 6 && (x == a + 1 || x == c - 1); }
+
+    /** How far from the middle a stair door may open and still miss the end walls. */
+    int reach() { return (c - a) / 2 - (c - a >= 6 ? 2 : 1); }
 
     void raise() {
         walls();
@@ -78,7 +92,7 @@ final class BridgeTower {
             int foot = b.deckBase(x);
             for (int y = foot; y < top(); y++) {
                 // Two thick beside and across the road, one above.
-                boolean thick = y < floors[0] - 1 && (z <= b.z0 || z >= b.z1 || x == a + 1 || x == c - 1);
+                boolean thick = y < floors[0] - 1 && (z <= b.z0 || z >= b.z1 || inner(x));
                 if (edge || thick) stone(x, y, z, corner);
                 else if (y > foot || z <= b.z0 || z >= b.z1) m.clear(x, y, z);
             }

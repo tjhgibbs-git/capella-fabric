@@ -95,6 +95,18 @@ final class GothicBridge {
         return world.toVolume(0);
     }
 
+    /** What stands on the bridge: {first column, last column, floors...} each, in the bridge's frame with the grade in. */
+    static List<int[]> buildings(BuildingParams p) {
+        GothicBridge b = new GothicBridge(p);
+        List<int[]> out = new ArrayList<>();
+        for (int i = 0; i < b.broad.size(); i++) {
+            int[] at = b.broad.get(i);
+            out.add(b.buildings == Params.BridgeBuildings.HOUSES ? new BridgeHouses(b, b.m, at[0], at[1], i, true).plan()
+                    : new BridgeTower(b, b.m, at[0], at[1], i, true).plan());
+        }
+        return out;
+    }
+
     /** Off the grid, things of more than one block may come apart and hung ones lose their hold: puts that right. */
     private void settle(Mason world) {
         int[] at = world.bounds();
@@ -670,9 +682,18 @@ final class GothicBridge {
         List<Landing> walks = new ArrayList<>();
         for (Tier t : tiers) if (t.gallery) walks.add(new Landing(t.top, true));
         walks.add(new Landing(0, true));
-        if (walks.size() > 1) for (int xc : new int[]{2, l - 3}) turret(world, c, sn, xc, 1, z1, walks);
+        if (walks.size() > 1) for (int xc : new int[]{2, l - 3}) turret(world, c, sn, xc, xc, 3, 1, z1, walks);
         // A gate tower has one on either flank, its own way up and a second for whoever comes round behind.
-        for (BridgeTower t : towers) for (int side : new int[]{-1, 1}) turret(world, c, sn, t.middle(), side, side < 0 ? z0 - 1 : z1 + 1, t.landings(walks));
+        for (BridgeTower t : towers) for (int side : new int[]{-1, 1}) {
+            // Off the grid its doors slant away from it: it stands where most of them still open inside the tower.
+            int face = side < 0 ? z0 - 1 : z1 + 1, best = t.middle(), most = -1;
+            for (int k : new int[]{0, -1, 1, -2, 2, -3, 3}) {
+                int open = 0;
+                for (Passage way : ways(c, sn, t.middle() + k, t.middle(), t.reach(), side, face)) if (way != null) open++;
+                if (open > most) { most = open; best = t.middle() + k; }
+            }
+            turret(world, c, sn, best, t.middle(), t.reach(), side, face, t.landings(walks));
+        }
     }
 
     /** A floor a turret stair opens on: level, or climbing with the bridge. */
@@ -682,19 +703,22 @@ final class GothicBridge {
 
     private record Passage(List<int[]> cells, int lx) {}
 
-    private Passage passage(int[] from, int[] d, double c, double sn, int xc, int side) {
+    private Passage passage(int[] from, int[] d, double c, double sn, int to, int reach, int side) {
         List<int[]> cells = new ArrayList<>();
         int x = from[0], z = from[1];
         for (int step = 0; step < 8; step++) {
             x += d[0]; z += d[1];
             int lx = (int) Math.floor(c * x + sn * z + 0.5), lz = (int) Math.floor(-sn * x + c * z + 0.5);
-            if (side > 0 ? lz <= z1 - 1 : lz >= z0 + 1) return Math.abs(lx - xc) <= 3 ? new Passage(cells, lx) : null;
+            if (side > 0 ? lz <= z1 - 1 : lz >= z0 + 1) return Math.abs(lx - to) <= reach ? new Passage(cells, lx) : null;
             cells.add(new int[]{x, z, lz});
         }
         return null;
     }
 
-    private void turret(Mason world, double c, double sn, int xc, int side, int face, List<Landing> levels) {
+    /** Where a turret stands: its middle, the way to the bridge, and its ring of steps in world cells. */
+    private record Foot(int cx, int cz, int[] d, int[][] ring) {}
+
+    private Foot foot(double c, double sn, int xc, int side, int face) {
         int zl = face + 3 * side;
         int cx = (int) Math.round(c * xc - sn * zl), cz = (int) Math.round(sn * xc + c * zl);
         // The bridge lies toward local -z (+z for a turret on the near side): snap that to a grid axis and turn the ring to face it.
@@ -707,8 +731,23 @@ final class GothicBridge {
             for (int k = 0; k < q; k++) { int nu = -v; v = u; u = nu; }
             ring[i] = new int[]{cx + u, cz + v};
         }
+        return new Foot(cx, cz, d, ring);
+    }
+
+    private Passage[] ways(double c, double sn, int xc, int to, int reach, int side, int face) {
+        Foot at = foot(c, sn, xc, side, face);
         Passage[] ways = new Passage[3];
-        for (int i = 0; i < 3; i++) ways[i] = passage(ring[i], d, c, sn, xc, side);
+        for (int i = 0; i < 3; i++) ways[i] = passage(at.ring[i], at.d, c, sn, to, reach, side);
+        return ways;
+    }
+
+    /** @param to doors open within {@code reach} of this column of the bridge */
+    private void turret(Mason world, double c, double sn, int xc, int to, int reach, int side, int face, List<Landing> levels) {
+        Foot at = foot(c, sn, xc, side, face);
+        int cx = at.cx, cz = at.cz;
+        int[] d = at.d;
+        int[][] ring = at.ring;
+        Passage[] ways = ways(c, sn, xc, to, reach, side, face);
         int[][] target = new int[levels.size()][3];
         for (int li = 0; li < levels.size(); li++) for (int i = 0; i < 3; i++)
             target[li][i] = ways[i] == null ? Integer.MIN_VALUE : half(levels.get(li), ways[i].lx);
@@ -749,17 +788,23 @@ final class GothicBridge {
             for (int y = base; y <= roof; y++)
                 world.set(x, y, z, (y == base ? s.plinth : corner || newel ? s.trim : this.wall).block(seed, x, y, z, 0));
         }
+        // The stair's floors show outside as dressed courses, and a corbelled one carries the cap.
+        for (int x = cx - 2; x <= cx + 2; x++) for (int z = cz - 2; z <= cz + 2; z++) {
+            if (Math.abs(x - cx) != 2 && Math.abs(z - cz) != 2) continue;
+            for (int[] door : doors) world.set(x, Math.floorDiv(door[1], 2) - 1, z, s.trim.block(seed, x, Math.floorDiv(door[1], 2) - 1, z, 0));
+            world.set(x, roof, z, s.trim.block(seed, x, roof, z, 0));
+        }
         boolean[] seen = new boolean[8];
         for (int[] step : path) {
-            int[] at = ring[step[0]];
+            int[] on = ring[step[0]];
             int hs = step[1], y = Math.floorDiv(hs, 2);
             boolean odd = Math.floorMod(hs, 2) == 1;
             if (!seen[step[0]]) {
                 seen[step[0]] = true;
-                for (int yy = base; yy <= (odd ? y - 1 : y - 2); yy++) world.set(at[0], yy, at[1], wall.block(seed, at[0], yy, at[1], 0));
+                for (int yy = base; yy <= (odd ? y - 1 : y - 2); yy++) world.set(on[0], yy, on[1], wall.block(seed, on[0], yy, on[1], 0));
             }
-            if (odd) world.slab(at[0], y, at[1], s.trim.slab(seed, at[0], y, at[1], 0), false);
-            else world.slab(at[0], y - 1, at[1], s.trim.slab(seed, at[0], y - 1, at[1], 0), true);
+            if (odd) world.slab(on[0], y, on[1], s.trim.slab(seed, on[0], y, on[1], 0), false);
+            else world.slab(on[0], y - 1, on[1], s.trim.slab(seed, on[0], y - 1, on[1], 0), true);
         }
         // A lamp in the newel at every turn or so: the stair winds round it, and it needs no room of its own.
         for (int y = Math.floorDiv(target[0][start], 2) + 2; y < roof - 1; y += 5) world.set(cx, y, cz, "minecraft:lantern", "hanging", "false");
