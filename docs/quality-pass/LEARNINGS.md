@@ -1,7 +1,16 @@
-# Small buildings quality pass: working notes
+# Quality pass on keeps and the smaller buildings: notes
 
-What was looked at, what was wrong, what was learned. Cathedrals are out of scope.
+Every smaller building looked at in game, inside and out, fixed and looked at again. Cathedrals and abbey churches (which the cathedral
+generator builds) are left out. Each group has its own page here; [BRIEF.md](BRIEF.md) is what each was asked to do.
 
-## Learnings
+## The review rig
 
-(filled in as the work goes)
+- `tools/review/ingame.py` places a building in a block-scraper client and photographs it from outside and on every floor, in about 15 seconds.
+  It writes the blocks through a datapack function, so a changed generator needs no client restart. `--mod` goes through `/capella build`.
+- `tools/review/run.sh audit all` checks all buildings in about 10 seconds: floating pieces, unheld ladders and lanterns, floors that cannot be reached, dark rooms, holes.
+- `tools/review/run.sh compile` and `test` do without Gradle. Maven answers 429 on a cold cache: wait and run again.
+- Looking matters more than the audit. The square keep passed every test and was still five copies of an empty floor.
+
+## Learnings by group
+
+(filled in as groups finish)

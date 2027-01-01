@@ -25,6 +25,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from PIL import Image, ImageDraw, ImageFont, ImageStat
+
 HERE = Path(__file__).resolve().parent
 PORT = int(os.environ.get("BLOCK_SCRAPER_PORT", "25599"))
 GROUND = -60  # first air block over a superflat world
@@ -135,6 +137,13 @@ def shoot(path, x, y, z, yaw, pitch, wait=8):
     """Feet at y."""
     run(f"tp @a {x:.2f} {y:.2f} {z:.2f} {yaw:.1f} {pitch:.1f}")
     send("shot", path=str(path), wait=wait)
+    for _ in range(4):
+        # Nothing but sky in the middle: the chunks are not drawn yet.
+        im = Image.open(path).convert("L")
+        w, h = im.size
+        if ImageStat.Stat(im.crop((w * 3 // 8, h // 5, w * 5 // 8, h * 4 // 5))).stddev[0] > 6:
+            break
+        send("shot", path=str(path), wait=30)
 
 
 def aim(frm, to):
@@ -195,7 +204,6 @@ def inside(plan, o, folder, limit, true_light):
 
 
 def sheet(path, title, shots, cols=3, cell=640):
-    from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.load_default(17)
     ch = cell * 9 // 16
     rows = -(-len(shots) // cols)

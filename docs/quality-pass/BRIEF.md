@@ -1,0 +1,54 @@
+# Brief for each part of the quality pass
+
+You own one group of buildings. Make each one good enough that someone who loves castles and builds in Minecraft would keep it, inside and
+out, at every size and setting its sliders allow. The owner reviews the pull request from pictures and by playing.
+
+## What the owner cares about
+- These are for survival (CTM) maps: spaces to fight and climb through, on foot, with cover, more than one way round, and something to find
+  on every floor. No dead boxes, no floor that is a copy of the one below.
+- Symmetry where it shows. Broad surfaces read calmly; depth comes from structure (buttresses, strings, reveals, corbels), not noise.
+- Nothing usable unless *Usable blocks* is on: use barrels, beds, chests and so on freely, `Finish.plain` swaps them.
+- No greenery, no terrain, no rubble in an intact building. Dim light is the default and deliberate, but rooms must not be pitch dark.
+- Plausible building: every thing is held up, roofs shed water, rooms say what they are for. Historic models help; name them in comments briefly.
+
+## How to look
+```
+. /tmp/claude-0/s/080808184749/scratchpad/env.sh && cd <your worktree>     # JAVA_HOME and BLOCK_SCRAPER_DIR
+export BLOCK_SCRAPER_PORT=<yours>
+tools/review/run.sh compile                                  # 5 s, no Gradle
+tools/review/run.sh audit squarekeep 1,2,3 width=13          # findings in text; groups work too: walls, houses, all
+tools/review/ingame.py squarekeep --out $S/<group>           # contact sheet, outside and every floor: READ it
+tools/review/ingame.py squarekeep --keep --cam "x,y,z,yaw,pitch" --out $S/<group>   # one more look at the last one placed
+tools/review/run.sh test TowerTraversalTest                  # test classes by simple name; no name runs all
+```
+`audit` is a lead, not a verdict: harbour buildings start from water, sills and roof edges show as unreached. Coordinates are for a player facing
+south, the building running to +z with its front at z = 0; most builder code works in its own frame with the front to the west (+x in).
+Never run Gradle, start, stop or restart a client, or kill processes you did not start; the clients are shared and locked per building.
+
+## Work
+1. Look at every building of the group in game first, as it is. Save the sheets as your *before*. List what is wrong, worst first.
+2. Fix in that order. Look again after every change; do not trust the code. Aim for real improvement, not touch-ups, but keep what already works.
+3. Check the smallest, largest and an odd/even width, other stones (sandstone at least), two or three seeds, and the settings that apply.
+   Also `ruin=ruined` once per building, and a turned one is covered by tests.
+4. Add or extend tests for what you fixed (reachability on foot with `Walker`, nothing floating). Do not weaken or delete a test to pass; if one
+   pins behaviour you deliberately changed, update it and say so.
+5. Keep saved settings readable: new settings need defaults, a `Params` entry, the lists that say which types they apply to, and en_us.json strings.
+   Presets keep their ids. Compose finds doors and walks through `compose/Sockets`; keep the front door at the origin.
+6. Match the code around you: small classes, plain comments that say why. Put a big new builder in its own file. No model names or tool names in code.
+
+## Commit often
+Small commits, each compiling, pushed straight to the pull request:
+`git fetch -q origin claude/optimistic-meitner-9mxdzh && git rebase origin/claude/optimistic-meitner-9mxdzh && git push origin HEAD:claude/optimistic-meitner-9mxdzh`
+(retry if somebody was faster; never force). Only touch files of your group, plus the few shared lists. End commit messages with:
+```
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01JXEpxUNpJFZXzo1wRJPGyd
+```
+Do not open or edit the pull request, and post nothing on GitHub.
+
+## Proof and notes
+- Pictures go in `docs/images/pr-quality/<group>/` as `<building>-before.jpg` / `<building>-after.jpg` from the same camera where possible, and the best inside
+  views as `<building>-<what>.jpg`. Single game pictures (not sheets), 1280 wide, JPEG quality 85, about 15 to 25 for the group.
+- `docs/quality-pass/<group>.md`: a table of building / what was wrong / what changed; then *Learnings* (things the next person should know); then *Not done*.
+- Your final message: what changed per building, the picture file names with a caption each, tests added and the result of the full test run,
+  anything you could not fix or check. Say plainly what is not verified.
