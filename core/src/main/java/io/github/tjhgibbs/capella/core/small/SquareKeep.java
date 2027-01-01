@@ -219,7 +219,8 @@ public final class SquareKeep {
             b.shaft(q[0], y + dy, q[1]);
         }
         // The recess: as wide as the jambs, floor to head, the floor level with the room's.
-        int wide = k.t > 2 ? 1 : 0;
+        // Beside a turret's door there is only room for the window itself.
+        int wide = k.t > 2 && lo - 1 > 5 && hi + 1 < w - 6 ? 1 : 0;
         for (int d = 2; d < k.t; d++) for (int u = lo - wide; u <= hi + wide; u++) {
             for (int f = floor; f < y + rise; f++) {
                 if (wide == 1 && (u < lo || u > hi) && f == y + rise - 1) {

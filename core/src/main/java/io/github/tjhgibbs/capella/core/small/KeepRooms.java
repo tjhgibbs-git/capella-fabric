@@ -263,7 +263,8 @@ final class KeepRooms {
                 b.trim(cx + o[0] * ix, g - 1, cz + o[1] * iz);
                 for (int y = g; y < g + tall; y++) b.way(cx + o[0] * ix, y, cz + o[1] * iz);
             }
-            for (int y = q.floor(); y < q.top() - 1; y++) b.trim(cx + 3 * ix, y, cz + 3 * iz);
+            for (int y = g - 1; y < q.top() - 1; y++) b.trim(cx + 3 * ix, y, cz + 3 * iz);
+            b.trimStair(cx + 3 * ix, g - 2, cz + 3 * iz, Mason.dir(-ix, 0), true);
         }
     }
 
@@ -307,7 +308,7 @@ final class KeepRooms {
 
     /** From the turret's inner side along the wall, and round into the corner of the room: never in line with the stair. */
     private void passage(int cx, int cz, int ix, int iz, int f) {
-        int out = k.t == 4 ? 4 : 3, high = 3;
+        int out = 3, high = 3;
         for (int i = 2; i <= out; i++) for (int y = f; y < f + high; y++) b.way(cx + i * ix, y, cz);
         for (int j = 0; j <= k.t; j++) for (int y = f; y < f + high; y++) b.way(cx + out * ix, y, cz + j * iz);
         for (int i = 2; i <= out; i++) b.trim(cx + i * ix, f - 1, cz);
