@@ -229,7 +229,15 @@ public final class Params {
     public enum LighthousePaint { RED_BANDS, BLACK_BANDS, SPIRAL, WHITE, STONE }
     public static final Param.Choice<LighthousePaint> LIGHTHOUSE_PAINT = reg(new Param.Choice<>("lighthouse_paint", "Daymark", Category.STYLE, LighthousePaint.class, LighthousePaint.RED_BANDS));
     /** How a fountain is built: see small.Fountains. */
-    public enum Fountain { MARKET, TIERED }
+    public enum Fountain {
+        MARKET, TIERED,
+        /** Wells: a curb over a shaft, under a shingled roof on two posts or an arcaded stone house. */
+        WELL, WELL_HOUSE;
+
+        public boolean well() {
+            return this == WELL || this == WELL_HOUSE;
+        }
+    }
     public static final Param.Choice<Fountain> FOUNTAIN = reg(new Param.Choice<>("fountain", "Fountain", Category.PLAN, Fountain.class, Fountain.MARKET));
     public static final Param.Bool KEEPERS_HOUSE = reg(new Param.Bool("keepers_house", "Keeper's house", Category.PLAN, true));
 
@@ -567,6 +575,15 @@ public final class Params {
         }
         // Bowls that brim over need a basin wide enough to catch them.
         if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.TIERED) bp.set(WIDTH, Math.max(15, bp.integer(WIDTH)));
+        // A well is no wider than its roof can span, and as high as that roof needs.
+        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.WELL) {
+            bp.set(WIDTH, Math.min(15, bp.integer(WIDTH)));
+            bp.set(HEIGHT, Math.min(14, bp.integer(HEIGHT)));
+        }
+        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.WELL_HOUSE) {
+            bp.set(WIDTH, Math.max(11, Math.min(15, bp.integer(WIDTH))));
+            bp.set(HEIGHT, Math.max(bp.integer(WIDTH) / 2 + 6, Math.min(18, bp.integer(HEIGHT))));
+        }
     }
 
     // ---- Enumerations --------------------------------------------------------------------------

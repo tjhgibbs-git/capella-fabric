@@ -46,6 +46,16 @@ public class FountainGameTests {
         run(h, "grandfountain", 33, 24);
     }
 
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void villageWellStandsStill(GameTestHelper h) {
+        run(h, "villagewell", 9, 10);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void wellHouseStandsStill(GameTestHelper h) {
+        run(h, "wellhouse", 13, 13);
+    }
+
     /** Places it on a stone floor, wakes every drop and block of it, waits, and looks for anything that is not as it was placed. */
     private static void run(GameTestHelper h, String preset, int width, int height) {
         ServerLevel level = h.getLevel();
@@ -71,7 +81,7 @@ public class FountainGameTests {
                     if (!now.equals(s)) fault[0] = s + " became " + now + " at " + p.subtract(base);
                 });
                 if (fault[0] != null) h.fail(preset + ": " + fault[0]);
-                else if (wet[0] < 40) h.fail(preset + ": only " + wet[0] + " blocks of water");
+                else if (wet[0] < 16) h.fail(preset + ": only " + wet[0] + " blocks of water");
                 else h.succeed();
             });
         });

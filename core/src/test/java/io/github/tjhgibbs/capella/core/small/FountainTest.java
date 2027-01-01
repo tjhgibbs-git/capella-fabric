@@ -110,6 +110,7 @@ class FountainTest {
     @Test
     void waterFallsIntoWater() {
         for (BuildingParams p : sizes()) {
+            if (p.get(Params.FOUNTAIN).well()) continue;
             World w = new World(build(p, 0));
             int falls = 0;
             for (int y = 1; y < w.v.height; y++) for (int x = 0; x < w.v.width; x++) for (int z = 0; z < w.v.length; z++) {
@@ -134,14 +135,14 @@ class FountainTest {
                 assertTrue(!s.contains("fence") && !s.contains("waterlogged=true"), s);
             }
             v.forEachBlock((x, y, z, s) -> {
-                if (s.contains("lantern[")) assertTrue(w.at(x, y - 1, z).contains("_wall["), s);
+                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") : w.at(x, y - 1, z).contains("_wall["), s);
             });
         }
     }
 
     @Test
     void turnedAboutItIsTheSameFountainOnItsWestEdge() {
-        for (String id : List.of("marketfountain", "grandfountain")) {
+        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) {
             int count = build(Presets.get(id).params(1), 0).blockCount();
             for (int turn = 0; turn < 4; turn++) {
                 BlockVolume v = build(Presets.get(id).params(1), turn);
@@ -156,8 +157,12 @@ class FountainTest {
     /** As tall as it is asked to be. */
     @Test
     void heightIsToTheTop() {
-        for (Fountain kind : Fountain.values()) for (int h = 9; h <= 24; h++) {
-            BlockVolume v = build(of(kind, 15, h), 0);
+        for (Fountain kind : Fountain.values()) for (int asked = 9; asked <= 24; asked++) {
+            BuildingParams p = of(kind, 15, asked);
+            BlockVolume v = build(p, 0);
+            Params.clampSizes(p);
+            int h = p.integer(Params.HEIGHT);
+            assertTrue(h == asked || kind.well(), kind + " " + asked);
             assertEquals(h, v.height - v.originY, kind + " " + h);
         }
     }
@@ -165,7 +170,7 @@ class FountainTest {
     /** In ruins the springs are dry: water is left only below the ground, where nothing breaks. */
     @Test
     void ruinsHoldOnlyRain() {
-        for (String id : List.of("marketfountain", "grandfountain")) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
+        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
             BuildingParams p = Presets.get(id).params(seed).set(Params.RUINATION, r);
             World w = new World(build(p, 0));
             assertEquals(List.of(), w.unsettled(), id + " " + seed + " " + r);
@@ -175,6 +180,29 @@ class FountainTest {
                 if (s.contains("water[")) wet[y < w.v.originY ? 0 : 1]++;
             });
             assertTrue(wet[0] > 0 && wet[1] == 0, id + " " + r + " " + wet[1]);
+        }
+    }
+
+    /** Deep water under a dry shaft, a way out of it, and the jar hanging clear over the middle. */
+    @Test
+    void wellsCanBeDrawnFromAndClimbedOutOf() {
+        for (BuildingParams p : sizes()) {
+            if (!p.get(Params.FOUNTAIN).well()) continue;
+            World w = new World(build(p, 0));
+            int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2, jars = 0;
+            for (int y = 0; y < w.v.height; y++) for (int cz = 0; cz < w.v.length; cz++) for (int cx = 0; cx < w.v.width; cx++) if (w.at(cx, y, cz).contains("decorated_pot")) {
+                jars++;
+                assertTrue(cx == x && cz == z, p.encode());
+                for (int up = y + 1; !w.at(cx, up, cz).contains("_log["); up++) assertTrue(w.at(cx, up, cz).contains("chain"), p.encode() + " hangs from " + w.at(cx, up, cz));
+            }
+            assertEquals(1, jars, p.encode());
+            assertTrue(w.spring(x, g - 2, z) && w.spring(x, g - 3, z) && w.at(x, g - 1, z).contains("air") && w.at(x, g, z).contains("air"), p.encode());
+            int ladder = x;
+            while (!w.at(ladder, g, z).contains("ladder")) ladder--;
+            assertTrue(w.at(ladder, g - 1, z).contains("ladder") && w.spring(ladder, g - 2, z), p.encode());
+            // Out over the curb, which has no coping there, and down the step.
+            assertTrue(w.at(ladder - 1, g + 1, z).isEmpty() && w.at(ladder - 1, g + 2, z).isEmpty() && !w.at(ladder - 1, g, z).isEmpty(), p.encode());
+            assertTrue(w.at(ladder - 2, g, z).contains("_stairs") && w.at(ladder - 2, g + 1, z).isEmpty(), p.encode());
         }
     }
 }

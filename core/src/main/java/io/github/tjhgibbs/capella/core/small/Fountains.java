@@ -9,10 +9,11 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Fountains for a square. The market fountain is an eight-sided basin round a column, with a spout on each face of its
+ * Fountains for a square, and wells. The market fountain is an eight-sided basin round a column, with a spout on each face of its
  * head and a lamp on top; the tiered one is a lobed basin on steps, with bowls one above another that brim over into the
  * next. Only the springs and the standing water are laid: {@link #flow} then runs the water as the game would, so that
  * what is placed is already at rest. In ruins the springs are dry and rain stands in the sump below the ground.
+ * A well is a shaft of still water under a curb, with a ladder out of it for whoever falls in.
  * The west edge is at x = 0 on the middle line, on the ground at y = 0.
  */
 public final class Fountains {
@@ -43,8 +44,12 @@ public final class Fountains {
 
     public static Volume build(BuildingParams params, int turns) {
         Fountains f = new Fountains(params);
-        if (f.p.get(Params.FOUNTAIN) == Params.Fountain.TIERED) f.tiered();
-        else f.market();
+        switch (f.p.get(Params.FOUNTAIN)) {
+            case MARKET -> f.market();
+            case TIERED -> f.tiered();
+            case WELL -> f.well();
+            case WELL_HOUSE -> f.wellHouse();
+        }
         f.flow();
         return f.m.toVolume(turns);
     }
@@ -245,6 +250,103 @@ public final class Fountains {
                 }
             }
         }
+    }
+
+    // ---- wells ----------------------------------------------------------------------------------
+
+    /** The bottom of a well, and the top of the water in it. */
+    private static final int BOTTOM = -4, WATERLINE = -2;
+
+    /** The paving, the shaft and the curb, of {@code r} blocks from the middle to the outside. There is a step up in front, to the west. */
+    private void shaft(int r) {
+        Plan curb = (x, z, k) -> Math.abs(x) <= r - k && Math.abs(z) <= r - k && (r < 3 || Math.abs(x) + Math.abs(z) < 2 * (r - k));
+        for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
+            if (octagon(dx, dz, half)) stone(octagon(dx, dz, half - 1) ? s.floorField : s.floorBorder, dx, -1, dz);
+        }
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (!curb.has(dx, dz, 0)) continue;
+            boolean open = curb.has(dx, dz, 1);
+            for (int y = BOTTOM; y <= 0; y++) {
+                if (!open || y == BOTTOM) stone(s.plinth, dx, y, dz);
+                else if (y <= WATERLINE) spring(dx, y, dz);
+                else m.set(cx + dx, y, dz, "cave_air");
+            }
+            if (!open && !(dx == -r && Math.abs(dz) < r - 1)) m.slab(cx + dx, 1, dz, s.trim.slab(seed, cx + dx, 1, dz, 0), false);
+        }
+        for (int y = WATERLINE + 1; y <= 0; y++) m.set(cx - r + 1, y, 0, "ladder", "facing", Mason.dir(1, 0));
+        for (int dz = 2 - r; dz <= r - 2; dz++) stairs(s.trim, -r - 1, 0, dz, false, Mason.dir(1, 0));
+    }
+
+    /** A jar on a chain over the middle, from a beam at {@code y}. */
+    private void jar(int y) {
+        if (!running) return;
+        for (int at = y - 1; at > 2; at--) m.set(cx, at, 0, "iron_chain", "axis", "y");
+        m.set(cx, 2, 0, "decorated_pot", "cracked", "false", "facing", Mason.dir(1, 0));
+    }
+
+    private void log(String wood, int dx, int y, int dz, String axis) {
+        m.set(cx + dx, y, dz, wood, "axis", axis);
+    }
+
+    private void hang(int dx, int y, int dz) {
+        m.set(cx + dx, y, dz, "lantern", "hanging", "true");
+    }
+
+    private void well() {
+        // The curb, the eaves one further out, and the level they spring from: the ridge is the top.
+        int r = half < 6 ? 2 : 3, e = r + 1, eave = height - 1 - e;
+        shaft(r);
+        for (int side : new int[]{-1, 1}) {
+            for (int y = 1; y < eave; y++) log("dark_oak_log", 0, y, side * r, "y");
+            for (int dx = -r; dx <= r; dx++) log("dark_oak_log", dx, eave, side * r, "x");
+            // Boarded gables, and a brace from the post to each end of the tie.
+            for (int i = 1; i < e; i++) for (int dx = i - e + 1; dx < e - i; dx++) m.set(cx + dx, eave + i, side * r, "spruce_planks");
+            for (int dx : new int[]{-1, 1}) m.stairs(cx + dx, eave - 1, side * r, "dark_oak_stairs", Mason.dir(-dx, 0), true);
+            for (int dz = 1 - r; dz < r; dz++) log("dark_oak_log", side * r, eave, dz, "z");
+            hang(side * r, eave - 1, 0);
+        }
+        for (int dz = -e; dz <= e; dz++) for (int i = 0; i <= e; i++) {
+            if (i == e) m.slab(cx, eave + e, dz, "dark_oak_slab", false);
+            else for (int side : new int[]{-1, 1}) m.stairs(cx + side * (e - i), eave + i, dz, "spruce_stairs", Mason.dir(-side, 0), false);
+        }
+        // The windlass, with its crank on the south post.
+        int drum = Math.max(3, eave - 2);
+        for (int dz = 1 - r; dz < r; dz++) log("stripped_spruce_log", 0, drum, dz, "z");
+        m.set(cx, drum, r + 1, "lever", "face", "wall", "facing", Mason.dir(0, 1), "powered", "false");
+        jar(drum);
+    }
+
+    private void wellHouse() {
+        // Piers at the corners of a square, a ring of wall over them at the level of the beam, and the roof on that.
+        int a = half - 2, e = a + 1, eave = height - 2 - e, beam = eave - 1;
+        shaft(2);
+        for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
+            for (int y = 0; y < beam; y++) {
+                Style.Mix mix = y == 0 ? s.plinth : y == beam - 1 ? s.trim : s.wall;
+                stone(mix, sx * a, y, sz * a);
+                if (a > 3) {
+                    stone(mix, sx * (a - 1), y, sz * a);
+                    stone(mix, sx * a, y, sz * (a - 1));
+                }
+            }
+            int k = a > 3 ? a - 2 : a - 1;
+            stairs(s.trim, sx * k, beam - 1, sz * a, true, Mason.dir(sx, 0));
+            stairs(s.trim, sx * a, beam - 1, sz * k, true, Mason.dir(0, sz));
+        }
+        for (int dx = -a; dx <= a; dx++) for (int dz = -a; dz <= a; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) == a) stone(dx == 0 || dz == 0 ? s.trim : s.wall, dx, beam, dz);
+        }
+        for (int dz = 1 - a; dz < a; dz++) log("dark_oak_log", 0, beam, dz, "z");
+        for (int i = 0; i <= e; i++) for (int dx = i - e; dx <= e - i; dx++) for (int dz = i - e; dz <= e - i; dz++) {
+            int d = Math.max(Math.abs(dx), Math.abs(dz));
+            if (i == e) stone(s.ridge, dx, eave + i, dz);
+            else if (d == e - i) stairs(s.roof, dx, eave + i, dz, false);
+            // The wall goes up behind the first course, for the roof to bear on.
+            else if (i == 0 && d == a) stone(s.wall, dx, eave, dz);
+        }
+        post(0, height - 1, 0);
+        for (int side : new int[]{-1, 1}) hang(0, beam - 1, side * 2);
+        jar(beam);
     }
 
     // ---- water ----------------------------------------------------------------------------------
