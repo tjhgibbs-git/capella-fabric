@@ -90,10 +90,10 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![Little cloister before](../images/pr-quality/courtyards/smallcloister-before.jpg) | ![Little cloister after](../images/pr-quality/courtyards/smallcloister-after.jpg) |
 | ![Great cloister before](../images/pr-quality/courtyards/greatcloister-before.jpg) | ![Great cloister after](../images/pr-quality/courtyards/greatcloister-after.jpg) |
 | ![Octagon court before](../images/pr-quality/courtyards/octagoncourt-before.jpg) | ![Octagon court after](../images/pr-quality/courtyards/octagoncourt-after.jpg) |
-| ![Inside the octagon before](../images/pr-quality/courtyards/octagoncourt-court-before.jpg) | ![Inside the octagon after](../images/pr-quality/courtyards/octagoncourt-court-after.jpg) |
+| ![Octagon court from the garth before](../images/pr-quality/courtyards/octagoncourt-court-before.jpg) | ![Octagon court from the garth after](../images/pr-quality/courtyards/octagoncourt-court-after.jpg) |
 | ![Hexagon court before](../images/pr-quality/courtyards/hexagoncourt-before.jpg) | ![Hexagon court after](../images/pr-quality/courtyards/hexagoncourt-after.jpg) |
 | ![Round court before](../images/pr-quality/courtyards/roundcourt-before.jpg) | ![Round court after](../images/pr-quality/courtyards/roundcourt-after.jpg) |
 
-| Loft over the cloister | Desks and books | Oak gallery with beds | Inside the round court |
+| Loft over the walk | Great cloister desks | Octagon gallery | Inside the round court |
 |---|---|---|---|
 | ![cloister-loft](../images/pr-quality/courtyards/cloister-loft.jpg) | ![greatcloister-desks](../images/pr-quality/courtyards/greatcloister-desks.jpg) | ![octagoncourt-gallery](../images/pr-quality/courtyards/octagoncourt-gallery.jpg) | ![roundcourt-court](../images/pr-quality/courtyards/roundcourt-court.jpg) |
