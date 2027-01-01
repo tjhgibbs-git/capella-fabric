@@ -43,3 +43,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - An open roof hatch lets "outside" into a building. Searches for the inside should not go downwards.
 - Small clock faces need hands only; make them of stone, as stained glass turns clear.
 - Walk the finished building in tests, not the plan: parapets and hoods had closed the crown's walk.
+
+### Courtyards ([courtyards.md](courtyards.md))
+- Slanted roofs leak between stair tiles: fill under any tile whose lower neighbour faces another way (`Courtyard.roof`).
+- A roof raised one block over its ceiling turns a dead void into a loft; slits under the eaves and dormers light it.
+- `CourtyardFittings` furnishes any wall by bay, side and storey, on curves too, and leaves the walk clear.
+- `ingame.py` needs `--cam="-8,..."` with the equals sign when the first number is negative.

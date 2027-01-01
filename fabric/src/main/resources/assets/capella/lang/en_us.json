@@ -487,7 +487,7 @@
   "capella.param.court_floors": "Floors",
   "capella.param.court_floors.desc": "Floors of walks, one over another, with stairs on the east side.",
   "capella.param.court_top": "Top",
-  "capella.param.court_top.desc": "A pitched roof, or a battlemented terrace the stairs carry on up to.",
+  "capella.param.court_top.desc": "A pitched roof with a loft in it, or a battlemented terrace. The stairs carry on up to either.",
   "capella.value.court_top.roof": "Pitched roof",
   "capella.value.court_top.terrace": "Terrace",
   "capella.param.garth": "Centrepiece",

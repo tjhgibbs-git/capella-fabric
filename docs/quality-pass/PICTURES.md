@@ -80,3 +80,20 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | Bell frame | Clock room | Ladder on the mast |
 |---|---|---|
 | ![westtower-bell-frame](../images/pr-quality/greattowers/westtower-bell-frame.jpg) | ![westtower-clock-room](../images/pr-quality/greattowers/westtower-clock-room.jpg) | ![spiretower-mast](../images/pr-quality/greattowers/spiretower-mast.jpg) |
+
+## Courtyards
+
+| Before | After |
+|---|---|
+| ![Cloister before](../images/pr-quality/courtyards/cloister-before.jpg) | ![Cloister after](../images/pr-quality/courtyards/cloister-after.jpg) |
+| ![Cloister walk before](../images/pr-quality/courtyards/cloister-walk-before.jpg) | ![Cloister walk after](../images/pr-quality/courtyards/cloister-walk-after.jpg) |
+| ![Little cloister before](../images/pr-quality/courtyards/smallcloister-before.jpg) | ![Little cloister after](../images/pr-quality/courtyards/smallcloister-after.jpg) |
+| ![Great cloister before](../images/pr-quality/courtyards/greatcloister-before.jpg) | ![Great cloister after](../images/pr-quality/courtyards/greatcloister-after.jpg) |
+| ![Octagon court before](../images/pr-quality/courtyards/octagoncourt-before.jpg) | ![Octagon court after](../images/pr-quality/courtyards/octagoncourt-after.jpg) |
+| ![Inside the octagon before](../images/pr-quality/courtyards/octagoncourt-court-before.jpg) | ![Inside the octagon after](../images/pr-quality/courtyards/octagoncourt-court-after.jpg) |
+| ![Hexagon court before](../images/pr-quality/courtyards/hexagoncourt-before.jpg) | ![Hexagon court after](../images/pr-quality/courtyards/hexagoncourt-after.jpg) |
+| ![Round court before](../images/pr-quality/courtyards/roundcourt-before.jpg) | ![Round court after](../images/pr-quality/courtyards/roundcourt-after.jpg) |
+
+| Loft over the cloister | Desks and books | Oak gallery with beds | Inside the round court |
+|---|---|---|---|
+| ![cloister-loft](../images/pr-quality/courtyards/cloister-loft.jpg) | ![greatcloister-desks](../images/pr-quality/courtyards/greatcloister-desks.jpg) | ![octagoncourt-gallery](../images/pr-quality/courtyards/octagoncourt-gallery.jpg) | ![roundcourt-court](../images/pr-quality/courtyards/roundcourt-court.jpg) |
