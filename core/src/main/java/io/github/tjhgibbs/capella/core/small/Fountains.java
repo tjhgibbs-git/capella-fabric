@@ -221,15 +221,17 @@ public final class Fountains {
         spring(0, last + 2, 0);
     }
 
-    /** A round bowl with its water at {@code y}, on a moulded underside, that brims over on the axes, and on the diagonals where {@code pool} below is there to catch it. */
+    /** A round bowl with its water at {@code y}, on a moulded underside, that brims over on the diagonals if it is broad and {@code pool} below is there to catch it, and otherwise on the axes. */
     private void bowl(int r, int y, boolean top, Plan pool) {
         Plan round = (x, z, k) -> disc(x, z, r - k);
+        // A broad bowl pours from its four corners, which leaves its sides to be seen.
+        boolean corners = r > 2 && pool.has(corner(round, 0) + 1, corner(round, 0), 0);
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (!disc(dx, dz, r)) continue;
             boolean rim = !disc(dx, dz, r - 1), stem = top ? dx == 0 && dz == 0 : disc(dx, dz, 1);
             if (rim) {
                 int a = Math.abs(dx), b = Math.abs(dz);
-                boolean lip = a * b == 0 || r > 2 && Math.abs(a - b) < 2 && pool.has(a + 1, b, 0) && pool.has(a, b + 1, 0);
+                boolean lip = corners ? Math.abs(a - b) < 2 && pool.has(a + 1, b, 0) && pool.has(a, b + 1, 0) : a * b == 0;
                 if (!lip || !running) stone(s.trim, dx, y, dz);
                 stairs(s.trim, dx, y - 1, dz, true, against(round, dx, dz, 1));
             } else {

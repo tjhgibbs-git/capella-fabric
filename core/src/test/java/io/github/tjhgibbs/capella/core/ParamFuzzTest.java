@@ -23,6 +23,8 @@ class ParamFuzzTest {
                 var type = p.get(Params.TYPE);
                 int minimum = type.wall() || type.bridge() || type == Params.BuildingType.FOUNTAIN ? 100 : 1_000;
                 if (type.compactTower() || type.group == Params.Group.HOUSES || type == Params.BuildingType.BUTTRESS_ROW) minimum = 300;
+                // A small tower of which only remnants stand.
+                if (type == Params.BuildingType.TOWER && p.get(Params.RUINATION) == Params.Ruination.REMNANTS) minimum = 300;
                 if (type.harbour()) minimum = 60;
                 assertTrue(b.volume().blockCount() > minimum, p.encode());
             } catch (RuntimeException e) {

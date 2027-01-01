@@ -1,6 +1,6 @@
 import io.github.tjhgibbs.capella.core.*;import io.github.tjhgibbs.capella.core.compose.*;import io.github.tjhgibbs.capella.core.params.*;import io.github.tjhgibbs.capella.core.preview.*;import io.github.tjhgibbs.capella.core.voxel.*;
 import java.awt.image.BufferedImage;import java.io.*;import java.nio.file.*;import java.util.*;
-/** Scene spec.txt out.json preview.png : lines "p name preset x z turns k=v,.." (fit base edge margin y lift steps are ground settings) and "k a b KIND k=v,.." (ya yb: nearest socket heights; a or b may be x/y/z). "d k=v,.." sets defaults. */
+/** Scene spec.txt out.json preview.png : lines "p name preset x z turns k=v,.." (fit base edge margin y lift steps stilts are ground settings) and "k a b KIND k=v,.." (ya yb: nearest socket heights; a or b may be x/y/z). "d k=v,.." sets defaults. */
 public class Scene{
  static final int SIZE=Integer.getInteger("size",512),HX=Integer.getInteger("hx",0),HZ=Integer.getInteger("hz",0);static short[] hm=new short[SIZE*SIZE];
  static int land(int x,int z){int a=Math.clamp(x-HX,0,SIZE-1),b=Math.clamp(z-HZ,0,SIZE-1);return hm[b*SIZE+a];}
@@ -17,7 +17,7 @@ public class Scene{
     var dec=BuildingParams.decode(e.toString());Params.clampSizes(dec);
     Piece q=Piece.of(w[2],dec);q.name=w[1];q.x=Integer.parseInt(w[3]);q.z=Integer.parseInt(w[4]);q.turns=Integer.parseInt(w[5]);
     if(o.containsKey("fit"))q.fit=Piece.Fit.valueOf(o.get("fit"));if(o.containsKey("base"))q.base=Piece.Base.valueOf(o.get("base"));if(o.containsKey("edge"))q.edge=Piece.Edge.valueOf(o.get("edge"));
-    if(o.containsKey("margin"))q.margin=Integer.parseInt(o.get("margin"));if(o.containsKey("lift"))q.lift=Integer.parseInt(o.get("lift"));if(o.containsKey("steps"))q.steps=o.get("steps").equals("true");
+    if(o.containsKey("margin"))q.margin=Integer.parseInt(o.get("margin"));if(o.containsKey("lift"))q.lift=Integer.parseInt(o.get("lift"));if(o.containsKey("steps"))q.steps=o.get("steps").equals("true");if(o.containsKey("stilts"))q.stilts=o.get("stilts").equals("true");
     if(o.containsKey("y")){q.autoY=false;q.y=Integer.parseInt(o.get("y"));}
     p.add(q);ids.put(w[1],q.id);}}
   Composer c=new Composer();Ground.Source g=Ground.of(Scene::land);var r=c.compose(p,g);
