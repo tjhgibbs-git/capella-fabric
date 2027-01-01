@@ -23,8 +23,8 @@ final class LighthouseRooms {
         boolean face(int dx, int dz, int y);
     }
 
-    /** @param rough wall of the stores, {@code plain} of other rooms, with {@code dado} at the foot of it, {@code tiled} in the kitchen; {@code beam} over an opening */
-    record Lining(String rough, String plain, String dado, String tiled, String beam, boolean logs) {
+    /** @param rough wall of the stores, {@code plain} of other rooms, with {@code dado} at the foot of it, {@code tiled} in the kitchen; {@code beam} over an opening, a log or not; {@code framed} where the building is of timber */
+    record Lining(String rough, String plain, String dado, String tiled, String beam, boolean logs, boolean framed) {
     }
 
     private static final Use[] ORDER = {Use.OIL, Use.STORE, Use.LOFT, Use.ARMOURY, Use.STORE, Use.WORKSHOP, Use.GAOL, Use.GUARD, Use.KITCHEN, Use.BUNKS,
@@ -169,6 +169,7 @@ final class LighthouseRooms {
     private TowerRoom room(int i) {
         // The last treads of the flight below are level with the floor, and stay clear.
         for (int[] c : cells.get(i)) if (stair.crosses(c[0], c[1], floors[i], floors[i] + 1)) way(i, c[0], c[1]);
-        return new TowerRoom(m, s, cx, 0, i, floors[i], stair.headroom(), cells.get(i), ways.get(i));
+        TowerRoom room = new TowerRoom(m, s, cx, 0, i, floors[i], stair.headroom(), cells.get(i), ways.get(i));
+        return lining.framed && i > 0 ? room.framed() : room;
     }
 }

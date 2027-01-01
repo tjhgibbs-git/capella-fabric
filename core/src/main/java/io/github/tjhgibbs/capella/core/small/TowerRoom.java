@@ -64,11 +64,17 @@ final class TowerRoom {
         radius = far;
     }
 
-    private boolean heated;
+    private boolean heated, framed;
 
     /** For a room that has a fire already. */
     TowerRoom heated() {
         heated = true;
+        return this;
+    }
+
+    /** For a room of a timber building: posts in place of stone piers. */
+    TowerRoom framed() {
+        framed = true;
         return this;
     }
 
@@ -394,6 +400,11 @@ final class TowerRoom {
         for (int a : new int[]{-1, 1}) for (int b : new int[]{-1, 1}) {
             int x = mid(cx, a, r), z = mid(cz, b, r), hi = height(x, z);
             if (hi < 4 || hi > 14 || !take(new int[]{x, z})) continue;
+            if (framed) {
+                for (int y = 0; y < hi; y++) put(x, y, z, s.timberLog, "axis", "y");
+                for (int[] d : SIDES) put(x + d[0], hi - 1, z + d[1], s.timberStairs, "facing", Mason.dir(-d[0], -d[1]), "half", "top");
+                continue;
+            }
             for (int y = 0; y < hi; y++) {
                 if (y == 0 || y >= hi - 2) trim(x, y, z);
                 else put(x, y, z, s.wall.blocks().get(1));
