@@ -157,7 +157,8 @@ final class KeepForebuilding {
     /** The cell under the porch: in from the undercroft by a low passage with a grille beside it. */
     private void cell(int l, Bay bay, int a, int c, int outer) {
         int x = bay.a();
-        for (int z = k.z0 - 3; z < k.z0 + k.t; z++) for (int y = 0; y < 3; y++) if (y < 2 || z < k.z0) b.way(x, y, z);
+        // On past the respond of the vault, where one stands in front of it.
+        for (int z = k.z0 - 3; z < k.z0 + k.t + 2; z++) for (int y = 0; y < 3; y++) if (y < 2 || z < k.z0) b.way(x, y, z);
         for (int z = k.z0 - 3; z < k.z0 + k.t; z++) b.trim(x, -1, z);
         for (int z = outer + 1; z < k.z0; z++) for (int q = a + 1; q < c; q++) for (int y = 0; y < l - 1; y++) m.clear(q, y, z);
         for (int q = a + 1; q < c; q++) if (q != x) for (int y = 0; y < Math.min(3, l - 1); y++) m.set(q, y, k.z0 - 3, "minecraft:iron_bars");

@@ -332,6 +332,12 @@ final class KeepRooms {
             m.clear(cx + ox * d, y + dy, cz);
             m.clear(cx, y + dy, cz + oz * d);
         }
+        // Each has a dressed frame, as the windows have.
+        for (int y : at) for (int dy = -1; dy <= 2; dy++) for (int e = -1; e <= 1; e++) {
+            if (e == 0 && dy >= 0 && dy < 2 || y + dy < 3) continue;
+            b.trim(cx + ox * k.r, y + dy, cz + e);
+            b.trim(cx + e, y + dy, cz + oz * k.r);
+        }
     }
 
     // ---- Stairs --------------------------------------------------------------------------------
