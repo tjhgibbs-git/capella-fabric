@@ -149,3 +149,20 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![boathouse-loft](../images/pr-quality/dockyards/boathouse-loft.jpg) | ![warehouse-treadwheel](../images/pr-quality/dockyards/warehouse-treadwheel.jpg) | ![granary-ground-floor](../images/pr-quality/dockyards/granary-ground-floor.jpg) |
 | **Paired dormers** | **Largest warehouse** | **Ship in frame** |
 | ![granary-dormers](../images/pr-quality/dockyards/granary-dormers.jpg) | ![warehouse-largest](../images/pr-quality/dockyards/warehouse-largest.jpg) | ![slipway-largest-frames](../images/pr-quality/dockyards/slipway-largest-frames.jpg) |
+
+## Garrison
+
+| Before | After |
+|---|---|
+| ![Barracks before](../images/pr-quality/garrison/barracks-before.jpg) | ![Barracks after](../images/pr-quality/garrison/barracks-after.jpg) |
+| ![Barracks long side before](../images/pr-quality/garrison/barracks-side-before.jpg) | ![Barracks long side after](../images/pr-quality/garrison/barracks-side-after.jpg) |
+| ![Tall barracks before](../images/pr-quality/garrison/barracks-tall-before.jpg) | ![Tall barracks after](../images/pr-quality/garrison/barracks-tall-after.jpg) |
+| ![Dormitory before](../images/pr-quality/garrison/barracks-dormitory-before.jpg) | ![Dormitory after](../images/pr-quality/garrison/barracks-dormitory-after.jpg) |
+| ![Stables before](../images/pr-quality/garrison/stables-before.jpg) | ![Stables after](../images/pr-quality/garrison/stables-after.jpg) |
+| ![Stables long side before](../images/pr-quality/garrison/stables-side-before.jpg) | ![Stables long side after](../images/pr-quality/garrison/stables-side-after.jpg) |
+| ![Tall stables before](../images/pr-quality/garrison/stables-tall-before.jpg) | ![Tall stables after](../images/pr-quality/garrison/stables-tall-after.jpg) |
+| ![Hayloft before](../images/pr-quality/garrison/stables-hayloft-before.jpg) | ![Hayloft after](../images/pr-quality/garrison/stables-hayloft-after.jpg) |
+
+| Guardroom | Kitchen | Stable aisle | Tie beams |
+|---|---|---|---|
+| ![barracks-guardroom](../images/pr-quality/garrison/barracks-guardroom.jpg) | ![barracks-kitchen](../images/pr-quality/garrison/barracks-kitchen.jpg) | ![stables-aisle](../images/pr-quality/garrison/stables-aisle.jpg) | ![stables-tiebeams](../images/pr-quality/garrison/stables-tiebeams.jpg) |
