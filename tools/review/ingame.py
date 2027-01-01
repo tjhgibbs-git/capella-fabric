@@ -94,6 +94,10 @@ def place(plan, function):
     run(f"execute in minecraft:overworld run tp @a {x}.5 {y + 40} {z}.5 0 20")
     send("wait", ticks=15)
     m = 14
+    # Far ends of long buildings lie in chunks the client has not asked for, where a fill would fail without a word.
+    area = f"{x + b[0] - m} {z + min(b[2], 0) - m} {x + b[3] + m} {z + b[5] + m}"
+    run("execute in minecraft:overworld run forceload add " + area)
+    send("wait", ticks=20)
     if plan["harbour"]:
         depth = min(14, max(5, -b[1]))
         y = GROUND + depth
@@ -130,6 +134,7 @@ def place(plan, function):
             print("warning: no 'Built' message", file=sys.stderr)
     run("gamemode spectator @a")
     send("wait", ticks=25)
+    run("execute in minecraft:overworld run forceload remove " + area)
     return x, y, z
 
 

@@ -31,12 +31,14 @@ final class Undercroft {
     /** Walls that a flight of steps leans on, which can have no door in them. */
     private final boolean[][] leaned;
     private int cellarAt = -1;
+    private final VaultRooms rooms;
 
     Undercroft(Quay k) {
         this.k = k;
         m = k.m;
         s = k.s;
         seed = k.seed;
+        rooms = new VaultRooms(k);
         xs = k.xLines;
         zs = k.zLines;
         nc = xs.length - 1;
@@ -335,7 +337,7 @@ final class Undercroft {
                 if (x >= from && z >= za && z <= za + 1) continue;
                 if (x < from || z < za || z > za + 1) hatch(x, z);
             }
-            for (int z : new int[]{za - 1, za + 2}) if (z == za + 2) HarbourKit.lampPost(m, s, to + 1, q, z, 0, -1);
+            for (int z : new int[]{za - 1, za + 2}) if (z == za + 2) k.wares.lamp(to + 1, z, 0, -1, true);
             else hatch(to + 1, z);
         }
     }
@@ -399,34 +401,44 @@ final class Undercroft {
             for (int x = xs[c] + 2; x <= xs[c] + 4; x++) m.set(x, 1, curb, s.trim.wall(seed, x, 1, curb, 0));
         }
         if (cellarRows().length < 2) return;
-        // Under the canal, or through the middle wall: low, narrow and unlit.
+        // Under the canal, or through the middle wall: low and narrow, a lamp in a niche every few steps.
         int xc = (xs[c + 2] + xs[c + 3]) / 2, r0 = cellarRows()[0], r1 = cellarRows()[1];
         for (int z = zs[r0 + 1]; z <= zs[r1]; z++) for (int x = xc; x <= xc + 1; x++) for (int y = CELLAR; y < CELLAR + 2; y++) m.clear(x, y, z);
+        for (int z = zs[r0 + 1] + 2; z < zs[r1]; z += 7) m.set(xc + 2, CELLAR + 1, z, "minecraft:lantern", "hanging", "false");
     }
 
     // ---- Contents ------------------------------------------------------------------------------
 
     private void furnish(int i, int r) {
         int xa = xs[i] + 1, xb = xs[i + 1] - 1, za = zs[r] + 1, zb = zs[r + 1] - 1, xc = (xs[i] + xs[i + 1]) / 2, zc = (zs[r] + zs[r + 1]) / 2;
-        if (top >= 3 && chance("vault-lamp", i, r) < (wet[i][r] ? .3 : .22)) {
-            for (int y = Math.max(3, top - 1); y <= top; y++) {
-                if (y == Math.max(3, top - 1)) m.set(xc, floor + y, zc, "minecraft:lantern", "hanging", "true");
-                else m.set(xc, floor + y, zc, "minecraft:iron_chain", "axis", "y");
-            }
-            if (!m.air(xc, floor + 1, zc) || !m.air(xc, floor + 2, zc)) for (int y = 3; y <= top; y++) if (y < 4) m.clear(xc, floor + y, zc);
-        }
+        // Lamps burn in every other bay, over the steps and low over the canal; the bays between borrow their light.
+        if (top >= 3 && (wet[i][r] ? i % 2 == 1 : stair[i][r] || Math.floorMod(i + r, 2) == 0)) lamp(xc, zc, wet[i][r] ? 3 : Math.max(3, top - 1));
+        if (wet[i][r] && i == nc - 2 && zb - za >= 4) k.wares.moor(xs[i] - 2, za + 1);
         if (cellarAt >= 0 && (i == cellarAt + 1 || i == cellarAt + 2) && overCellar(i, r)) cellarGoods(i, xa, xb, za, zb);
         if (!k.furnish || wet[i][r] || stair[i][r] || gate[i][r] || xb - xa < 3 || zb - za < 3) return;
-        boolean aisle = aisle(r);
-        for (int c = 0; c < 4; c++) {
-            if (chance("goods" + c, i, r) > (aisle ? .15 : .42)) continue;
-            int n = chance("size" + c, i, r) < .5 && !aisle && Math.min(xb - xa, zb - za) >= 4 ? 1 : 0;
-            int x = (c & 1) == 0 ? xa : xb - n, z = (c & 2) == 0 ? za : zb - n;
-            boolean ok = true;
-            for (int a = x; a <= x + n; a++) for (int b = z; b <= z + n; b++) for (int y = 0; y <= 2; y++) ok &= y == 0 ? !m.air(a, floor, b) : m.air(a, floor + y, b);
-            if (ok) HarbourKit.cargo(m, s, seed, x, x + n, floor + 1, z, z + n, chance("tall" + c, i, r) < .6 ? 2 : 1);
-        }
-        if (dead(i, r) && m.air(xb, floor + 1, za) && !m.air(xb, floor, za)) m.set(xb, floor + 1, za, "minecraft:chest", "facing", "south");
+        VaultRooms.Use[] all = VaultRooms.Use.values();
+        // A bay with one way in is a place to hide, or to be shut up in; through aisles hold only trade.
+        int turn = Math.floorMod(i * 2 + r * 3 + (int) (seed % 11), 7);
+        VaultRooms.Use use = dead(i, r) ? new VaultRooms.Use[]{VaultRooms.Use.DEN, VaultRooms.Use.CELL, VaultRooms.Use.ARMS}[turn % 3] : aisle(r) ? all[turn % 4] : all[turn];
+        rooms.fit(use, xa, xb, za, zb, floor + 1, (x, z) -> way(i, r, x, z, xa, xb, za, zb));
+    }
+
+    private void lamp(int x, int z, int at) {
+        if (!m.air(x, floor + at, z) || m.air(x, floor + top + 1, z)) return;
+        m.set(x, floor + at, z, "minecraft:lantern", "hanging", "true");
+        for (int y = at + 1; y <= top; y++) m.set(x, floor + y, z, "minecraft:iron_chain", "axis", "y");
+    }
+
+    /** Whether a cell lies before a door or an arch of this bay. */
+    private boolean way(int i, int r, int x, int z, int xa, int xb, int za, int zb) {
+        if (x == xa && before(alongX[i][r], z, za, zb) || x == xb && before(alongX[i + 1][r], z, za, zb)) return true;
+        if (z == za && before(alongZ[i][r], x, xa, xb) || z == zb && before(alongZ[i][r + 1], x, xa, xb)) return true;
+        return beside(i, r) && z >= zb - 1;
+    }
+
+    private static boolean before(Way w, int c, int a, int b) {
+        if (w == null || w == Way.WALL) return false;
+        return w == Way.OPEN ? c > a && c < b : Math.abs(2 * c - a - b) <= 3;
     }
 
     /** A bay with one way in, where something worth finding may be kept. */
@@ -444,7 +456,9 @@ final class Undercroft {
             m.set(xb, CELLAR, za, "minecraft:chest", "facing", "west");
             m.set(xb, CELLAR, za + 1, "minecraft:barrel", "facing", "up");
             m.set(xb, CELLAR + 1, za + 1, "minecraft:candle", "candles", "3", "lit", "true");
-            if (k.furnish) HarbourKit.cargo(m, s, seed, xb, xb, CELLAR, zb - 1, zb, 2);
-        } else if (k.furnish) HarbourKit.cargo(m, s, seed, xb - 1, xb, CELLAR, za, za, 2);
+            if (k.furnish) for (int z = zb - 1; z <= zb; z++) m.set(xb, CELLAR, z, "minecraft:hay_block", "axis", "z");
+        } else if (k.furnish) for (int x = xb - 1; x <= xb; x++) for (int y = CELLAR; y <= CELLAR + 1; y++) m.set(x, y, za, "minecraft:barrel", "facing", "south");
+        int x = (xa + xb) / 2, z = (za + zb) / 2;
+        if (!m.air(x, CELLAR + 4, z) && m.air(x, CELLAR + 3, z)) m.set(x, CELLAR + 3, z, "minecraft:lantern", "hanging", "true");
     }
 }

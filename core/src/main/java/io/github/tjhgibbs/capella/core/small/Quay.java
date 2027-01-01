@@ -102,12 +102,15 @@ final class Quay extends Wharf {
         if (vaults) new Undercroft(this).build();
         rampUp();
         for (WaterStair t : waterStairs) waterStair(t);
+        new QuayGate(this).build();
         new QuayDeck(this, headRect, seaward).build();
+        for (WaterStair t : waterStairs) for (int x = t.x; x <= t.x + 6; x++) if (wares.moor(x, z1 + 5)) break;
         return m;
     }
 
     private void layout() {
         take(0, ramp, -rampHalf - 1, rampHalf + 1);
+        take(0, 2, z0, z1);
         if (head == DockHead.BEACON) {
             int out = LightTower.outer(towerRoom(), false) + 1, cx = (headRect.x0() + headRect.x1()) / 2, cz = (headRect.z0() + headRect.z1()) / 2;
             take(cx - out, cx + out, cz - out, cz + out);
@@ -308,7 +311,7 @@ final class Quay extends Wharf {
             else if (x % 2 == 0) m.slab(x, x / 2, z, slab, false);
         }
         for (int z : new int[]{-rampHalf - 1, rampHalf + 1}) {
-            HarbourKit.lampPost(m, s, ramp, q, z, 0, z < 0 ? 1 : -1);
+            wares.lamp(ramp, z, 0, z < 0 ? 1 : -1, true);
         }
     }
 

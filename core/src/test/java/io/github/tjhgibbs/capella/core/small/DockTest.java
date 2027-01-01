@@ -40,14 +40,27 @@ class DockTest {
 
         /** {reached, all} of the places to stand at this level that are not on top of goods, kerbs or roofs. */
         int[] at(int y) {
+            return at(y, new StringBuilder());
+        }
+
+        private String missed(int y) {
+            StringBuilder out = new StringBuilder();
+            at(y, out);
+            return out.length() > 400 ? out.substring(0, 400) : out.toString();
+        }
+
+        private int[] at(int y, StringBuilder missed) {
             Walker.World w = world(m);
             int[] b = m.bounds(), n = new int[2];
             for (int x = 0; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
                 if (Walker.stand(w, x, y, z) != y) continue;
                 String under = w.at(x, y - 1, z);
-                if (under.matches(".*(_stairs|_wall|barrel|hay_block|_log|water).*")) continue;
+                if (under.matches(".*(_stairs|_wall|barrel|hay_block|_log|_wood|water).*")) continue;
+                // The gunwale of a boat made fast alongside is no part of the dock.
+                if (y == 1 && under.endsWith("_planks") && w.at(x, -1, z).endsWith("_planks")) continue;
                 n[1]++;
                 if (seen.contains(Walker.key(x, y, z))) n[0]++;
+                else missed.append(x).append(',').append(z).append(' ');
             }
             return n;
         }
@@ -55,7 +68,7 @@ class DockTest {
         void assertReached(int y, int least, String what) {
             int[] n = at(y);
             assertTrue(n[1] >= least, what + ": only " + n[1] + " places to stand at " + y);
-            assertTrue(n[0] >= n[1] * .985 - 2, what + ": " + n[0] + " of " + n[1] + " reached at " + y);
+            assertTrue(n[0] >= n[1] * .985 - 2, () -> what + ": " + n[0] + " of " + n[1] + " reached at " + y + ", not " + missed(y));
         }
     }
 

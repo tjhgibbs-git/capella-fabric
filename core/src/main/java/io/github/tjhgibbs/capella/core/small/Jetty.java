@@ -5,7 +5,9 @@ import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Params.DockHead;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * A timber jetty on driven piles. The deck is a union of rectangles (the walk, its head, finger piers, platforms for a
@@ -24,6 +26,8 @@ final class Jetty extends Wharf {
     private final List<int[]> edges = new ArrayList<>();
     private Rect headRect;
     private int seaward;
+    /** The number of the bent each outer pile belongs to, by (x, z): what stands on its head follows from it. */
+    private final Map<Long, Integer> bentAt = new HashMap<>();
     final int fingers;
 
     /** A stair two or three wide from the water up to the deck: its lowest step at (x, z), rising towards (dx, dz). */
@@ -73,6 +77,7 @@ final class Jetty extends Wharf {
         lowerStage();
         furnishHead();
         furnishWalk();
+        skiffs();
         return m;
     }
 
@@ -216,6 +221,9 @@ final class Jetty extends Wharf {
                 if (inFlight(x, z)) continue;
                 if (pile) pile(x, -d, q - 2, z);
                 else log(x, q - 2, z, alongX ? "z" : "x");
+                // Tall bents are tied again half way down.
+                if (!pile && q >= 6) dark(x, q / 2 - 1, z, alongX ? "z" : "x");
+                if (c == c0 || c == c1) bentAt.putIfAbsent(at(x, z), i);
             }
         }
     }
@@ -249,9 +257,16 @@ final class Jetty extends Wharf {
         }
     }
 
-    /** The edge beam under a kerb, bollards and ladders where boats make fast, posts at every corner, and lamps. */
+    private static long at(int x, int z) {
+        return (long) x << 32 | z & 0xffffffffL;
+    }
+
+    /**
+     * The edge beam under a kerb that runs unbroken but for ladders and steps. What the piles carry follows the bents, alike on
+     * both sides: bollards on every other one, lamps and ladders in turn between them, posts at the corners.
+     */
     private void edge() {
-        int lamps = 0;
+        List<int[]> ladders = new ArrayList<>();
         for (int x = 0; x <= l + 1; x++) for (int z = -90; z <= 90; z++) {
             if (deck(x, z) || inFlight(x, z)) continue;
             boolean e = deck(x + 1, z), wst = deck(x - 1, z), so = deck(x, z + 1), no = deck(x, z - 1);
@@ -263,22 +278,21 @@ final class Jetty extends Wharf {
                 continue;
             }
             boolean alongX = so || no;
-            log(x, q - 1, z, alongX ? "x" : "z");
+            dark(x, q - 1, z, alongX ? "x" : "z");
             boolean standing = m.is(x, q - 2, z, bark) || q == 1 && m.is(x, -1, z, bark);
             if (!standing) {
                 if (q >= 3) knee(x, z, alongX);
-                int along = alongX ? x : z;
-                boolean gap = Math.floorMod(along, BENT) == 0 || alongX && nearStep(x, z);
-                if (!gap) m.slab(x, q, z, s.timberSlab, false);
+                if (!(alongX && nearStep(x, z))) m.slab(x, q, z, s.timberSlab, false);
                 continue;
             }
             pile(x, q - 1, q - 1, z);
-            int kind = Math.floorMod(alongX ? x / 4 : z / 4 + 1, 3), ix = e ? 1 : wst ? -1 : 0, iz = ix != 0 ? 0 : so ? 1 : -1;
-            if (kind == 0 && !inFlight(x - ix, z - iz) && !deck(x - ix, z - iz)) {
-                for (int y = -2; y < q; y++) m.set(x - ix, y, z - iz, "minecraft:ladder", "facing", Mason.dir(-ix, -iz));
-            } else if (kind == 1 && lamps++ % 2 == 0) HarbourKit.lampPost(m, s, x, q, z, ix, iz);
-            else HarbourKit.bollard(m, s, x, q, z);
+            int bent = bentAt.getOrDefault(at(x, z), 1), ix = e ? 1 : wst ? -1 : 0, iz = ix != 0 ? 0 : so ? 1 : -1;
+            if (bent % 2 == 1) HarbourKit.bollard(m, s, x, q, z);
+            else if (bent % 4 == 2) wares.lamp(x, z, ix, iz, false);
+            else if (!inFlight(x - ix, z - iz) && !deck(x - ix, z - iz)) ladders.add(new int[]{x - ix, z - iz, -ix, -iz});
+            else m.slab(x, q, z, s.timberSlab, false);
         }
+        for (int[] a : ladders) for (int y = -2; y < q; y++) m.set(a[0], y, a[1], "minecraft:ladder", "facing", Mason.dir(a[2], a[3]));
     }
 
     private boolean nearStep(int x, int z) {
@@ -311,7 +325,7 @@ final class Jetty extends Wharf {
             int z = f.z > 0 ? z1 + 1 : z0 - 1;
             if (m.air(f.x + i, -1, z)) m.set(f.x + i, -1, z, s.timber);
         }
-        if (q >= 5) for (int x = from; x <= to; x++) if (m.is(x, q - 2, 0, s.timberLog) && x % 2 == 0) m.set(x, q - 3, 0, "minecraft:lantern", "hanging", "true");
+        if (q >= 5) for (int x = from; x <= to; x++) if (!m.air(x, q - 2, 0) && x % 2 == 0) m.set(x, q - 3, 0, "minecraft:lantern", "hanging", "true");
     }
 
     // ---- What stands on it ---------------------------------------------------------------------
@@ -348,7 +362,14 @@ final class Jetty extends Wharf {
                 take(r.x0(), r.x1(), r.z0(), r.z1());
             }
         }
-        cargo(h.x1() - 1, h.x1(), -1, 1, 2);
+        // The head is where the work is done: gear between the store and the crane, clear of the way.
+        boolean boat = h.x1() - h.x0() >= 8 && wares.put(Wares.Kind.BOAT, h.x0() + 2, h.z1() - 11, true, 3, 0);
+        wares.put(Wares.Kind.CABLE, h.x1() - 2, h.z0() + (sheds ? 11 : 1), true, 3, 0);
+        for (int z = h.z0(), i = boat ? 1 : 2; z <= h.z1() - 3; z++) {
+            if (wares.any(Wares.FISHING, i, h.x1() - 1, z, false, 2, 0) == null) continue;
+            i++;
+            z += 7;
+        }
     }
 
     private void craneAt(Rect r, String dir) {
@@ -369,13 +390,53 @@ final class Jetty extends Wharf {
     }
 
     private void furnishWalk() {
+        // Whatever opens off the walk keeps its mouth clear.
+        for (Rect r : rects) if (r != rects.get(0) && r != headRect) take(r.x0(), r.x1(), r.z0() > z1 ? z1 - 2 : z0, r.z0() > z1 ? z1 : z0 + 2);
+        gate();
         market();
-        if (w >= 5) for (int x = q + 6, i = 0; x < seaward - 3; x += 9, i++) {
+        if (w >= 5) for (int x = q + 6, i = 0; x < seaward - 3; x++) {
             boolean north = i % 2 == 0;
             int deep = w >= 9 ? 2 : 1;
-            cargo(x, x + 1, north ? z0 : z1 - deep + 1, north ? z0 + deep - 1 : z1, 2);
+            if (wares.any(w >= 9 ? Wares.TRADE : Wares.FISHING, i + (int) (seed % 5), x, north ? z0 : z1 - deep + 1, true, deep, 0) == null) continue;
+            x += 9;
+            i++;
         }
         if (furnish && w <= 5) nets();
+    }
+
+    /** Two tall piles and a beam over the walk where it leaves the shore, with a lamp to find it by. */
+    private void gate() {
+        if (w > 9) return;
+        for (int x = q + 3; x < Math.min(seaward - 1, q + 7); x++) {
+            boolean room = free(x, x, z0, z1);
+            for (int z : new int[]{z0 - 1, z1 + 1}) for (int a = x - 1; a <= x + 1; a++) room &= !deck(a, z) && !inFlight(a, z);
+            for (int z = z0 - 2; z <= z1 + 2 && room; z++) for (int y = q + 2; y <= q + 5; y++) room = m.air(x, y, z);
+            if (!room) continue;
+            for (int z : new int[]{z0 - 1, z1 + 1}) {
+                int in = z < 0 ? 1 : -1;
+                m.clear(x, q, z);
+                for (int y = -2; y < q; y++) if (m.is(x, y, z - in, "minecraft:ladder")) m.clear(x, y, z - in);
+                pile(x, -d, q + 3, z);
+                m.stairs(x, q + 3, z + in, s.timberStairs, Mason.dir(0, -in), true);
+            }
+            for (int z = z0 - 2; z <= z1 + 2; z++) {
+                dark(x, q + 4, z, "z");
+                m.slab(x, q + 5, z, s.timberSlab, false);
+            }
+            m.set(x, q + 3, (z0 + z1) / 2, "minecraft:lantern", "hanging", "true");
+            take(x, x, z0, z1);
+            return;
+        }
+    }
+
+    /** A rowing boat beside the steps, where there are no berths for anything larger. */
+    private void skiffs() {
+        if (fingers > 0) return;
+        for (Flight f : flights) {
+            if (!f.landing || f.dz != 0) continue;
+            int z = f.z > 0 ? f.z + 4 : f.z - 3;
+            for (int x = f.x - 1; x >= f.x - q - 4; x--) if (wares.moor(x, z)) return;
+        }
     }
 
     private void market() {
