@@ -205,6 +205,53 @@ class DockTest {
         return m.size() + ":" + h;
     }
 
+    /** Every dry bay of the vaults has a lamp in it or in a bay next to it, and the vaults are not all used alike. */
+    @Test
+    void vaultsAreLitAndUsed() {
+        for (String id : new String[]{"harbourmole", "grandquay"}) {
+            Mason m = Harbour.blocks(Presets.get(id).params(3));
+            int[] b = m.bounds();
+            java.util.Set<String> things = new java.util.HashSet<>();
+            java.util.List<int[]> lamps = new java.util.ArrayList<>();
+            for (int y = -6; y <= 5; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+                BlockState s = m.get(x, y, z);
+                if (s == null) continue;
+                things.add(s.name.substring(10));
+                if (s.name.endsWith("lantern") || s.name.endsWith("candle")) lamps.add(new int[]{x, y, z});
+            }
+            for (String t : new String[]{"barrel", "chest", "hay_block", "crafting_table", "bookshelf", "iron_bars", "candle"}) assertTrue(things.contains(t), id + ": no " + t);
+            Walked k = Walked.of(Presets.get(id).params(3));
+            for (int x = 8; x < b[3] - 2; x++) for (int z = b[2] + 4; z < b[5] - 4; z++) for (int y : new int[]{1, -6}) {
+                if (!k.seen.contains(Walker.key(x, y, z))) continue;
+                int near = 99;
+                for (int[] l : lamps) if (Math.abs(l[1] - y) <= 5) near = Math.min(near, Math.abs(l[0] - x) + Math.abs(l[2] - z));
+                assertTrue(near <= 15, id + ": dark at " + x + " " + y + " " + z);
+            }
+        }
+    }
+
+    /** What lies on the decks is of many kinds, and none of it is left when it is asked away. */
+    @Test
+    void decksCarryCargoOnlyWhenAsked() {
+        for (String id : new String[]{"jetty", "berthedjetty", "quay", "harbourmole", "grandquay"}) {
+            int with = wares(Presets.get(id).params(3)), without = wares(Presets.get(id).params(3).set(Params.FURNISHINGS, false));
+            assertTrue(with >= 3, id + ": only " + with + " kinds of goods");
+            assertEquals(0, without, id);
+        }
+    }
+
+    private static int wares(BuildingParams p) {
+        Mason m = Harbour.blocks(p);
+        int[] b = m.bounds();
+        int q = p.integer(Params.QUAY_HEIGHT);
+        java.util.Set<String> kinds = new java.util.HashSet<>();
+        for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+            BlockState s = m.get(x, q, z);
+            if (s != null && s.name.matches(".*(hay_block|white_wool|packed_mud|brown_wool|polished_blackstone|oak_planks)")) kinds.add(s.name);
+        }
+        return kinds.size();
+    }
+
     @Test
     void hangingThingsHang() {
         for (String id : new String[]{"jetty", "berthedjetty", "quay", "harbourmole", "grandquay"}) {

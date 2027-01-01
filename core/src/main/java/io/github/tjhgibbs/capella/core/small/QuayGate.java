@@ -38,7 +38,7 @@ final class QuayGate {
             for (int v = a; v <= b; v++) k.trim(0, q - 1, side * v);
             if (q < 3) continue;
             for (int y = 0; y < q - 1; y++) for (int v : new int[]{a, b}) k.trim(0, y, side * v);
-            if (q < 5) continue;
+            if (q < 6) continue;
             int bays = Math.max(1, Math.round((n - 1) / 5f));
             for (int i = 0; i < bays; i++) {
                 int va = a + Math.round(i * (n - 1) / (float) bays) + 1, vb = a + Math.round((i + 1) * (n - 1) / (float) bays) - 1;

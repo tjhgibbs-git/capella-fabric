@@ -196,6 +196,12 @@ final class Jetty extends Wharf {
     /** A stone sill at the shore, that the first planks and the shore steps bear on. */
     private void abutment() {
         for (int x = 0; x <= 1; x++) for (int z = z0; z <= z1; z++) for (int y = -d; y < q - 1; y++) stone(x, y, z);
+        // A high one is faced with piles and tied by a beam, in even bays.
+        if (q >= 4) {
+            int bays = Math.max(1, Math.round((w - 1) / 3f));
+            for (int z = z0; z <= z1; z++) dark(0, q - 2, z, "z");
+            for (int i = 0; i <= bays; i++) pile(0, -d, q - 2, z0 + Math.round(i * (w - 1) / (float) bays));
+        }
         for (Flight f : flights) {
             if (f.landing) continue;
             for (int i = 0; i < q; i++) for (int k = 0; k < f.wide; k++) for (int y = -d; y < i; y++) stone(f.x + i, y, f.z + k);
@@ -406,7 +412,6 @@ final class Jetty extends Wharf {
 
     /** Two tall piles and a beam over the walk where it leaves the shore, with a lamp to find it by. */
     private void gate() {
-        if (w > 9) return;
         for (int x = q + 3; x < Math.min(seaward - 1, q + 7); x++) {
             boolean room = free(x, x, z0, z1);
             for (int z : new int[]{z0 - 1, z1 + 1}) for (int a = x - 1; a <= x + 1; a++) room &= !deck(a, z) && !inFlight(a, z);
