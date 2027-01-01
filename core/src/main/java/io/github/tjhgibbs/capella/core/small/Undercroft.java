@@ -241,9 +241,9 @@ final class Undercroft {
             int clear = (int) Math.floor(h);
             for (int y = 1; y <= clear; y++) m.clear(x, floor + y, z);
             boolean rib = Math.min(x - xa, xb - x) == Math.min(z - za, zb - z);
-            if (h > clear && clear < top) m.slab(x, floor + clear + 1, z, rib ? s.trim.slab(seed, x, clear, z, 0) : s.wall.slab(seed, x, clear, z, 0), true);
+            if (h > clear && clear < top) m.slab(x, floor + clear + 1, z, rib ? s.trim.slab(seed, x, clear, z, 0) : k.wall.slab(seed, x, clear, z, 0), true);
             else if (rib && clear < top) m.set(x, floor + clear + 1, z, s.trim.block(seed, x, clear, z, 0));
-            m.set(x, floor, z, s.plinth.block(seed, x, 0, z, 0));
+            m.set(x, floor, z, k.setts.block(seed, x, 0, z, 0));
         }
         for (int x : new int[]{xs[i], xs[i + 1]}) for (int z : new int[]{zs[r], zs[r + 1]}) for (int y = 1; y <= top; y++) m.set(x, floor + y, z, s.trim.block(seed, x, y, z, 0));
     }
@@ -329,7 +329,7 @@ final class Undercroft {
             for (int t = 0; t < steps; t++) for (int z = za; z <= za + 1; z++) {
                 int x = x0 + t, tread = floor + 1 + t;
                 for (int y = tread + 1; y <= Math.min(q - 1, tread + 4); y++) m.clear(x, y, z);
-                for (int y = floor + 1; y < tread; y++) m.set(x, y, z, s.wall.block(seed, x, y, z, 0));
+                for (int y = floor + 1; y < tread; y++) m.set(x, y, z, k.wall.block(seed, x, y, z, 0));
                 m.stairs(x, tread, z, s.trim.stairs(seed, x, tread, z, 0), "east", false);
             }
             int from = x0 + Math.max(0, steps - 5), to = x0 + steps - 2;
@@ -382,7 +382,7 @@ final class Undercroft {
                 for (int x = xa; x <= xb; x++) for (int z = za; z <= zb; z++) {
                     double h = Math.max(rise(z - za, zb - za + 1, 4), rise(x - xa, xb - xa + 1, 4));
                     for (int y = 0; y < Math.floor(h); y++) m.clear(x, CELLAR + y, z);
-                    m.set(x, CELLAR - 1, z, s.plinth.block(seed, x, CELLAR - 1, z, 0));
+                    m.set(x, CELLAR - 1, z, k.setts.block(seed, x, CELLAR - 1, z, 0));
                 }
             }
             // The two rooms are parted by a grille with a gap at one end: whoever is inside sees who comes.

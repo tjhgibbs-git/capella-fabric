@@ -290,7 +290,7 @@ final class Quay extends Wharf {
             boolean edge = !deck(x + 1, z) || x > 0 && !deck(x - 1, z) || !deck(x, z + 1) || !deck(x, z - 1);
             int a = Math.abs(z);
             boolean way = a <= rampHalf + 1 && z >= z0 && z <= z1;
-            Style.Mix mix = edge ? s.trim : !way ? s.plinth : a == 1 || a > rampHalf ? s.wall : s.floorField;
+            Style.Mix mix = edge ? s.trim : !way ? setts : a == 1 || a > rampHalf ? wall : s.floorField;
             m.set(x, q - 1, z, mix.block(seed, x, q - 1, z, 0));
         }
     }
@@ -304,7 +304,7 @@ final class Quay extends Wharf {
                 continue;
             }
             for (int y = 0; y < q; y++) m.clear(x, y, z);
-            String slab = s.wall.slab(seed, x, 0, z, 0);
+            String slab = wall.slab(seed, x, 0, z, 0);
             int h = gentle ? (x + 1) / 2 : x;
             for (int y = 0; y < h; y++) m.set(x, y, z, s.floorField.block(seed, x, y, z, 0));
             if (!gentle) m.stairs(x, x, z, s.trim.stairs(seed, x, x, z, 0), "east", false);

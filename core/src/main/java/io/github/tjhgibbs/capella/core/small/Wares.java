@@ -66,7 +66,7 @@ final class Wares {
             }
             case CRATES -> {
                 for (int v = 0; v < d; v++) {
-                    crate(f, other ? 0 : 2, v, 2);
+                    crate(f, other ? 0 : 2, v, v == 0 ? 2 : 1);
                     crate(f, 1, v, 1);
                 }
                 f.set(other ? 2 : 0, 0, 0, "minecraft:barrel", "facing", "up");
@@ -144,7 +144,7 @@ final class Wares {
     }
 
     private void crate(HarbourKit.Frame f, int u, int v, int high) {
-        for (int h = 0; h < high; h++) f.set(u, h, v, wood + "_planks");
+        for (int h = 0; h < high; h++) f.set(u, h, v, (u + v + h) % 2 == 0 ? wood + "_planks" : s.timber);
         f.set(u, high, v, s.timberTrapdoor, "facing", f.dir(1, 0), "open", "false", "half", "bottom");
     }
 

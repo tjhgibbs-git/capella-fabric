@@ -10,6 +10,7 @@ final class LightTower {
     static final int STOREY = 6;
     private final Mason m;
     private final Style s;
+    private final Style.Mix wall;
     private final double seed;
     private final int cx, cz, y, in, out, storeys;
     private final boolean timber, furnish;
@@ -23,6 +24,7 @@ final class LightTower {
     LightTower(Wharf q, int cx, int cz, int in, int storeys, boolean timber) {
         m = q.m;
         s = q.s;
+        wall = q.wall;
         seed = q.seed;
         y = q.q;
         furnish = q.furnish;
@@ -64,7 +66,7 @@ final class LightTower {
     }
 
     private void wall(int x, int h, int z) {
-        m.set(x, h, z, s.wall.block(seed, x, h, z, 0));
+        m.set(x, h, z, wall.block(seed, x, h, z, 0));
     }
 
     private void trim(int x, int h, int z) {

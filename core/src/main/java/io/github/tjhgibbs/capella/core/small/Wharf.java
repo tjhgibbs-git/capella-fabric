@@ -21,6 +21,8 @@ abstract class Wharf {
     final boolean furnish, sheds, crane;
     final Params.DockHead head;
     final String bark;
+    /** The wall stone and the setts without their odd blocks, which read as patches on faces and decks as broad as these. */
+    final Style.Mix wall, setts;
     final Wares wares;
     private final Set<Long> deck = new HashSet<>(), taken = new HashSet<>();
 
@@ -39,6 +41,8 @@ abstract class Wharf {
         crane = p.bool(Params.CRANE);
         head = p.get(Params.DOCK_HEAD);
         bark = HarbourKit.bark(s);
+        wall = s.wall.without("stone", "andesite", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
+        setts = s.plinth.without("cobblestone");
         wares = new Wares(this);
     }
 
@@ -94,7 +98,7 @@ abstract class Wharf {
 
     /** Masonry, darker towards the water that wets it. */
     final void stone(int x, int y, int z) {
-        m.set(x, y, z, y < 0 ? s.plinth.block(seed, x, y, z, 0) : s.wall.block(seed, x, y, z, y < 2 ? .22 : 0));
+        m.set(x, y, z, (y < 1 ? setts : wall).block(seed, x, y, z, 0));
     }
 
     final void trim(int x, int y, int z) {
