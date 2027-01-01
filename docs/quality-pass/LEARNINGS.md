@@ -15,26 +15,25 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 
 ## Learnings by group
 
-(filled in as groups finish)
-
-Small churches ([churches.md](churches.md)):
+### Small churches ([churches.md](churches.md)):
 - Take before pictures from a worktree at the old commit with the same `--cam`: exact pairs, at any time.
 - Walk in through every door in a test, not only the front one. A church porch had been blocked at head height all along.
 - To tell your failures from other people's, lay only your files over the commit you started from and run all tests there.
 - `Detailer` carves at random, so take its work back where a front is drawn to be symmetrical; `SmallChurch.undress` shows how.
 - The setting for ruins is `ruination=ruined`. A misspelt one, such as `ruin=`, is ignored silently: compare the block counts.
 
-<<<<<<< HEAD
-Square keep ([keep.md](keep.md)):
+### Square keep ([keep.md](keep.md)):
 - Put the plan (floors, rooms, stairs, windows) in an object of its own, as `KeepPlan` does, and let builder, furniture and tests all ask it.
 - Reserve ways before windows and furniture are placed (`KeepKit.way` and `keep`, then `put` and `stand` stay off them). `KeepRooms` has newel stairs, groined vaults and wall galleries to borrow.
 - Check even widths and every floor-to-floor height: most blocked doors showed only at 13, 14, 17 or 26 broad.
 - The first picture after placing or after `--keep` may be taken before the land has loaded: repeat it.
 - Different rooms on every floor did more for the keep than any detail outside.
-=======
-### Towers
-
+### Castle towers ([towers.md](towers.md))
 - `TowerRoom` furnishes any storey by use and keeps the floor in one piece; `RoundStair`, `ViceStair` and `CompactTower` are reusable.
 - The ruin setting is `ruination=`; a wrong key is silently ignored, so check the picture shows a ruin.
 - In rooms under 10 wide the planned inside shots look out of the window: give `--cam` from a corner.
->>>>>>> 8b454f2 (Smaller towers: pictures, notes and what is not done)
+- `Style.Mix.without` calms one building's walls without moving the shared palettes.
+
+### Gabled keep, tiered spire, stately tower
+- `GabledKeepRooms` furnishes any stack of blocks built as shells; `NewelStair` and `GrandStair` are reusable. See [parts.md](parts.md) for what is left.
+- The point of a lower roof can stand inside the block above. Outside pictures of tall buildings may show chunks not yet drawn.
