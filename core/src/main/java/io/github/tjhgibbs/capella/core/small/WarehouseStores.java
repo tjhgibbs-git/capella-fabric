@@ -290,7 +290,7 @@ final class WarehouseStores {
                 case SACKS -> goods.sacks(x, x1, z, z1, y, high);
                 case RACKS -> rack(x, x1, z, z1, y);
                 case WELL -> cutting(x, x1, z, z1, y, kind);
-                case GROUND -> goods.crate(x, x1, z, z1, y, high);
+                case GROUND -> goods.any(b.chance("island-goods", x, y, z), x, x1, z, z1, y, high);
                 default -> goods.bales(x, x1, z, z1, y, 1);
             }
         }

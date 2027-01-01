@@ -225,6 +225,14 @@ final class Boathouse extends Houses {
         m.set(bed - 1, up + 1, -h + 1, "candle", "candles", "1", "lit", "true");
         m.stairs(bed - 2, up, -h + 2, "spruce_stairs", "south", false);
         box(p + 1, p + 1, up, up + 1, -h + 1, -h + 1, "bookshelf");
+        if (bed - p >= 9) {
+            // A long bedroom sleeps two, with a rug and a table between the beds.
+            bed(p + 3, up, -h + 1, "light_blue");
+            m.set(p + 5, up, -h + 1, "barrel", "facing", "up");
+            int mid = (p + bed) / 2;
+            for (int x = mid - 2; x <= mid + 2; x++) for (int z = -2; z <= 2; z++) m.set(x, up, z, Math.abs(z) == 2 || Math.abs(x - mid) == 2 ? "blue_carpet" : "light_blue_carpet");
+            table(mid, up, 0, 1);
+        }
         if (bed < end) {
             // The chart room of a long house.
             m.set(end - 1, up, h - 1, "cartography_table");
@@ -241,6 +249,11 @@ final class Boathouse extends Houses {
             else m.slab(x, y, -out, "bamboo_mosaic_slab", false);
         }
         for (int x = p + 2; x < Math.min(end - 1, p + 6); x++) m.set(x, y, out, "white_wool");
+        // In a broad loft more nets hang over rails down the middle.
+        if (h >= 7) for (int x = p + 3; x + 2 < end - 1; x += 6) for (int i = 0; i < 3; i++) {
+            m.set(x + i, y, 0, i == 1 ? "brown_wool" : "spruce_fence");
+            m.set(x + i, y + 1, 0, i == 1 ? "brown_carpet" : "spruce_fence");
+        }
         m.set(1, y, out, "barrel", "facing", "up");
         m.set(2, y, out, "barrel", "facing", "up");
         m.set(1, y, -out, "chest", "facing", "east");
