@@ -22,4 +22,4 @@ Small churches ([churches.md](churches.md)):
 - Walk in through every door in a test, not only the front one. A church porch had been blocked at head height all along.
 - To tell your failures from other people's, lay only your files over the commit you started from and run all tests there.
 - `Detailer` carves at random, so take its work back where a front is drawn to be symmetrical; `SmallChurch.undress` shows how.
-- `Style.Mix.without` calms one building's walls without moving the shared palettes.
+- The setting for ruins is `ruination=ruined`. A misspelt one, such as `ruin=`, is ignored silently: compare the block counts.

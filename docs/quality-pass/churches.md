@@ -23,7 +23,8 @@ The free-standing bell tower and the great towers have notes of their own. Cathe
 - Compose finds indoors by letting air in from outside. An open roof hatch lets it into the nave, and then a side door is only known by a clear straight way out.
 
 ## Not done
-- Nothing was looked at ruined in game (`ruin=ruined`). The tests build ruins; nobody has judged how the new lofts, crypts and vestries look broken.
+- Nothing was looked at ruined in game. The setting is `ruination=ruined`; the brief's `ruin=ruined` is ignored without a word, which was noticed too late.
+  The tests build ruins, but nobody has judged how the new lofts, crypts and vestries look broken.
 - Looked at in game at other sizes: chapel (19 broad in sandstone, and with a tower) and parish church (11 and 23 broad). The smallest and largest
   town, round and stave churches, and the smallest wayside chapel, were only checked by the tests. So were domes, and stones other than limestone and sandstone in the four small ones.
 - The round church's loft is low and plain brick inside, and the stave church's loft is dark.
