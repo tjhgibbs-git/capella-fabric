@@ -361,7 +361,7 @@ public final class Params {
             case CATHEDRAL -> new int[]{104, 52, 63};
             case GREAT_TOWER -> new int[]{21, 21, 84};
             case SENTRY_TOWER -> new int[]{9, 9, 16};
-            case TIMBER_WATCHTOWER -> new int[]{9, 9, 12};
+            case TIMBER_WATCHTOWER -> new int[]{9, 9, 18};
             case BARRACKS -> new int[]{29, 13, 10};
             case STABLES -> new int[]{29, 13, 9};
             case SQUARE_KEEP -> new int[]{23, 23, 32};

@@ -362,18 +362,4 @@ final class RoundTower extends CastleTower {
         }
         if (p.bool(Params.FURNISHINGS)) brazier();
     }
-
-    /** The beacon itself, in the middle of the deck, and lamps for the watch. */
-    private void brazier() {
-        for (int x = (int) Math.floor(cx); x <= Math.ceil(cx); x++) for (int z = (int) Math.floor(cz); z <= Math.ceil(cz); z++) {
-            if (kept.contains(TowerRoom.voxel(x, h, z)) || m.air(x, h - 1, z)) continue;
-            stone(x, h, z, true);
-            m.set(x, h + 1, z, "minecraft:campfire", "lit", "true", "signal_fire", "true", "facing", "west");
-            for (int[] q : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                int a = x + q[0], b = z + q[1];
-                if (!m.air(a, h, b) || m.air(a, h - 1, b) || kept.contains(TowerRoom.voxel(a, h, b))) continue;
-                trimStairs(a, h, b, Mason.dir(-q[0], -q[1]), false);
-            }
-        }
-    }
 }

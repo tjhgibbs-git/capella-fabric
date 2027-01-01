@@ -15,7 +15,7 @@ import java.util.Set;
  * the floor in two: whatever the plan, every cell left can be walked to.
  */
 final class TowerRoom {
-    enum Use { GUARD, STORE, ARMOURY, LODGING, MUNIMENT, GAOL, CHAPEL, GALLERY, WATCH, LOFT }
+    enum Use { GUARD, STORE, ARMOURY, LODGING, MUNIMENT, GAOL, CHAPEL, GALLERY, WATCH, LOFT, DECK }
 
     private static final int[][] SIDES = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
 
@@ -191,6 +191,11 @@ final class TowerRoom {
             }
             case CHAPEL -> chapel();
             case GALLERY -> wall("rack", "", "bench", "", "banner", "", "cask", "");
+            case DECK -> {
+                // The open fighting deck: shot and something to sit on, and the sky for a light.
+                wall("cask", "", "", "bench", "", "crate", "", "");
+                return;
+            }
             case LOFT -> {
                 barricades();
                 wall("crate", "", "", "bench", "", "sacks", "", "");
@@ -361,6 +366,8 @@ final class TowerRoom {
 
     /** Breast-high stone screens, one each side of the middle, to fight round. */
     private void barricades() {
+        // In the smallest rooms they would be all there is.
+        if (radius < 3.5) return;
         int r = Math.max(2, (int) Math.round(radius * 0.55));
         boolean along = chance("barricade", 0, 0) < 0.5;
         for (int a : new int[]{-1, 1}) for (int k = -1; k <= 1; k++) {

@@ -13,7 +13,7 @@ class GarrisonTest {
      *  slit loops with dressed sills and heads, and a door under a one-block-proud arch. */
     @Test void sentryTowerHasThinWallsLoopsAndADoor() {
         for(int w:new int[]{7,8,9,13}) for(int h:new int[]{8,17,32}) {
-            var p=Presets.get("sentrytower").params(7).set(Params.WIDTH,w).set(Params.HEIGHT,h);
+            var p=Presets.get("sentrytower").params(7).set(Params.WIDTH,w).set(Params.HEIGHT,h).set(Params.FURNISHINGS,false);
             Volume v=Fortification.build(p,0);
             int z1=-w/2+w-1;
             assertFalse(v.isAirAt(2,2,z1),"wall");

@@ -27,6 +27,10 @@ abstract class CastleTower {
     final Set<Long> kept = new HashSet<>();
 
     CastleTower(BuildingParams source) {
+        this(source, TowerInterior.floorLevels(source));
+    }
+
+    CastleTower(BuildingParams source, List<Integer> floors) {
         p = source.copy();
         Params.clampSizes(p);
         w = p.integer(Params.WIDTH);
@@ -37,7 +41,7 @@ abstract class CastleTower {
         cz = z0 + (w - 1) / 2.0;
         m = new Mason(p.seed());
         style = Style.of(p.get(Params.STONE));
-        floors = TowerInterior.floorLevels(p);
+        this.floors = floors;
     }
 
     static Volume build(BuildingParams p, int turns) {
@@ -149,12 +153,13 @@ abstract class CastleTower {
     /** A continuous ladder with holes through each floor and the deck. */
     final void climb() {
         int[] l = ladder();
-        for (int y = 0; y < h; y++) {
+        int top = floors.getLast();
+        for (int y = 0; y < top; y++) {
             stone(l[0] + l[2], y, l[1] + l[3], false);
             m.set(l[0], y, l[1], "minecraft:ladder", "facing", Mason.dir(-l[2], -l[3]));
             kept.add(TowerRoom.voxel(l[0], y, l[1]));
         }
-        for (int y = h; y < h + 2; y++) {
+        for (int y = top; y < top + 2; y++) {
             m.clear(l[0], y, l[1]);
             kept.add(TowerRoom.voxel(l[0], y, l[1]));
         }
@@ -174,5 +179,19 @@ abstract class CastleTower {
         if (storey == floors.size() - 2) return TowerRoom.Use.WATCH;
         int shift = (int) (Hash.hash(p.seed(), "tower-uses", w) * between.length);
         return between[(storey - 1 + shift) % between.length];
+    }
+
+    /** The beacon, in the middle of the deck, with a step all round it. Four blocks of it where the middle falls between cells and there is room. */
+    final void brazier() {
+        for (int x = (int) Math.floor(cx); x <= (w < 13 ? Math.floor(cx) : Math.ceil(cx)); x++) for (int z = (int) Math.floor(cz); z <= (w < 13 ? Math.floor(cz) : Math.ceil(cz)); z++) {
+            if (kept.contains(TowerRoom.voxel(x, h, z)) || m.air(x, h - 1, z)) continue;
+            stone(x, h, z, true);
+            m.set(x, h + 1, z, "minecraft:campfire", "lit", "true", "signal_fire", "true", "facing", "west");
+            for (int[] q : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int a = x + q[0], b = z + q[1];
+                if (!m.air(a, h, b) || m.air(a, h - 1, b) || kept.contains(TowerRoom.voxel(a, h, b))) continue;
+                trimStairs(a, h, b, Mason.dir(-q[0], -q[1]), false);
+            }
+        }
     }
 }

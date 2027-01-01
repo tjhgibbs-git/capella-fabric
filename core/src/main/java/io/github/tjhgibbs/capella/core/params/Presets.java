@@ -200,7 +200,7 @@ public final class Presets {
         add("sentrytower", "Sentry tower", "A compact stone tower with chamfered corners, arrow loops, a guarded fighting deck and ladder access.",
                 p -> size(p, BuildingType.SENTRY_TOWER, 9, 9, 16).set(Params.ACCESS, Params.Access.LADDER));
         add("timberwatchtower", "Timber watchtower", "A compact timber-framed lookout on a stone base, with an open roofed watch gallery and ladder access.",
-                p -> size(p, BuildingType.TIMBER_WATCHTOWER, 9, 9, 12).set(Params.ACCESS, Params.Access.LADDER));
+                p -> size(p, BuildingType.TIMBER_WATCHTOWER, 9, 9, 18).set(Params.ACCESS, Params.Access.LADDER));
         add("lighthouse", "Lighthouse", "A tapering sea light in red and white bands to climb, past a room on every floor to the watch room and the lamp, with the keeper's house at its foot.",
                 p -> size(p, BuildingType.LIGHTHOUSE, 17, 17, 42).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("timberlighthouse", "Timber lighthouse", "An eight-sided light of pale boards and dark posts on a fieldstone storey, under a copper cap, with the keeper's house at its foot.",
