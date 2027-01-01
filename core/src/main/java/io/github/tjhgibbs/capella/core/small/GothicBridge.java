@@ -1,5 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.blockstate.BlockState;
+import io.github.tjhgibbs.capella.core.geom.Dir;
 import io.github.tjhgibbs.capella.core.params.*;
 import io.github.tjhgibbs.capella.core.params.Params.BridgeArch;
 import io.github.tjhgibbs.capella.core.params.Params.BridgeParapet;
@@ -89,7 +91,22 @@ final class GothicBridge {
         for (BridgeTower t : towers) t.raise();
         Mason world = level.rotatedHeading(heading);
         b.turrets(world, heading, towers);
+        if (!square) b.settle(world);
         return world.toVolume(0);
+    }
+
+    /** Off the grid, things of more than one block may come apart and hung ones lose their hold: puts that right. */
+    private void settle(Mason world) {
+        int[] at = world.bounds();
+        for (int x = at[0]; x <= at[3]; x++) for (int y = at[1]; y <= at[4]; y++) for (int z = at[2]; z <= at[5]; z++) {
+            BlockState here = world.get(x, y, z);
+            if (here == null || !here.name.endsWith("_bed")) continue;
+            Dir d = Dir.of(here.prop("facing"));
+            int k = "head".equals(here.prop("part")) ? -1 : 1;
+            BlockState other = world.get(x + k * d.dx, y, z + k * d.dz);
+            if (other == null || !other.name.equals(here.name) || here.prop("part").equals(other.prop("part"))) world.slab(x, y, z, s.timberSlab, false);
+        }
+        Loose.drop(world);
     }
 
     /** Gallery walking surfaces (bridge frame, before the grade), lowest first; for tests. */

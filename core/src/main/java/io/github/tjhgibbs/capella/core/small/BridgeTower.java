@@ -4,6 +4,7 @@ import io.github.tjhgibbs.capella.core.params.Params;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A gate tower astride a bridge, after the Pont Valentré at Cahors: the road runs through it under a guarded arch, rooms
@@ -65,6 +66,7 @@ final class BridgeTower {
         for (int i = 0; i < floors.length - 1; i++) floor(floors[i]);
         loops();
         head();
+        if (furnished) fit(TowerRoom.Use.DECK, top(), a + 1, c - 1, b.z0, b.z1);
         if (cellar < road) cellar();
         lamps();
         if (furnished) for (int i = 0; i < floors.length - 1; i++) furnish(i);
@@ -193,28 +195,17 @@ final class BridgeTower {
         }
         int mid = middle(), zc = b.z0 + b.w / 2;
         m.set(mid, f + 4, zc, "minecraft:lantern", "hanging", "true");
-        if (!furnished || b.w < 7) return;
-        if (n % 2 == 0) {
-            // A barred cell across the far end, its gate left open.
-            for (int z = b.z0 + 1; z < b.z1; z++) for (int y = f; y <= f + 4; y++) {
-                if (off(z) <= 2 && y <= f + 2) continue;
-                if (m.air(x1 - 1, y, z)) m.set(x1 - 1, y, z, "minecraft:iron_bars");
-            }
-            m.slab(x1, f, b.z0 + 1, s.timberSlab, false);
-            m.slab(x1, f, b.z0 + 2, s.timberSlab, false);
-            m.set(x1, f, b.z1 - 1, "minecraft:cauldron");
-            m.set(x0, f, b.z0 + 1, "minecraft:barrel", "facing", "up");
-            m.set(x0, f, b.z1 - 1, "minecraft:crafting_table");
-            m.set(x0, f + 1, b.z1 - 1, "minecraft:candle", "candles", "2", "lit", "true");
-        } else {
-            for (int z = b.z0 + 1; z < b.z1; z++) {
-                if (off(z) <= 2) continue;
-                m.set(x0, f, z, "minecraft:barrel", "facing", "east");
-                m.set(x1, f, z, "minecraft:barrel", "facing", "west");
-                if (off(z) > 4) for (int x : new int[]{x0, x1}) m.set(x, f + 1, z, "minecraft:barrel", "facing", x == x0 ? "east" : "west");
-            }
-            for (int x : new int[]{x0, x1}) m.set(x, f, zc, s.lining);
+        if (furnished) fit(n % 2 == 0 ? TowerRoom.Use.GAOL : TowerRoom.Use.STORE, f, x0, x1, b.z0 + 1, b.z1 - 1);
+    }
+
+    /** Furnishes a floor, clear of the stair doors in both flanks and the way between them. */
+    private void fit(TowerRoom.Use use, int f, int x0, int x1, int z0, int z1) {
+        List<int[]> floor = new ArrayList<>(), ways = new ArrayList<>();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            floor.add(new int[]{x, z});
+            if (Math.abs(x - middle()) <= 2 && (z == z0 || z == z1)) ways.add(new int[]{x, z});
         }
+        new TowerRoom(m, s, (x0 + x1) / 2.0, (z0 + z1) / 2.0, f + 7 * n, f, Set.of(), floor, ways).furnish(use);
     }
 
     private void lamps() {
@@ -237,78 +228,23 @@ final class BridgeTower {
 
     private void furnish(int i) {
         int f = floors[i], x0 = a + 1, x1 = c - 1, z0 = b.z0, z1 = b.z1, mid = middle();
-        boolean roomy = b.w >= 7 && c - a >= 8;
-        if (!roomy) {
-            m.set(x0, f, z0, "minecraft:barrel", "facing", "up");
-            m.set(x1, f, z1, "minecraft:barrel", "facing", "up");
+        if (i > 0 || n % 2 == 1 || b.w < 7 || c - a < 8) {
+            // No two floors alike on the way from one end of the bridge to the other.
+            TowerRoom.Use[] uses = {TowerRoom.Use.ARMOURY, TowerRoom.Use.GUARD, TowerRoom.Use.LODGING, TowerRoom.Use.WATCH, TowerRoom.Use.MUNIMENT};
+            fit(uses[Math.floorMod(i - 1 + 2 * n, uses.length)], f, x0, x1, z0, z1);
             return;
         }
-        switch (i + 2 * (n % 2)) {
-            case 0 -> {
-                // The winding room: a drum between two posts for each portcullis.
-                for (int x : new int[]{x0 + 1, x1 - 1}) for (int z = z0; z <= z1; z++) {
-                    if (off(z) > 4) continue;
-                    if (off(z) > 2) for (int y = f; y <= f + 1; y++) m.set(x, y, z, s.timberLog, "axis", "y");
-                    else {
-                        m.set(x, f + 1, z, s.timberLog, "axis", "z");
-                        m.set(x, f, z, "minecraft:iron_chain", "axis", "y");
-                    }
-                }
-                corner(x0, f, z0, "minecraft:barrel", 2);
-                corner(x1, f, z1, "minecraft:barrel", 1);
-                // Stones to drop, heaped within reach of the grates.
-                for (int z : new int[]{z0, z1}) m.set(mid, f, z, "minecraft:cobblestone");
-            }
-            case 1 -> {
-                // The armoury.
-                m.set(x0, f, z0, "minecraft:smithing_table");
-                m.set(x0 + 1, f, z0, "minecraft:grindstone", "face", "floor", "facing", "south");
-                m.set(x1, f, z0, "minecraft:fletching_table");
-                m.set(x1 - 1, f, z0, "minecraft:barrel", "facing", "up");
-                corner(x0, f, z1, "minecraft:chest", 1);
-                corner(x1, f, z1, "minecraft:barrel", 2);
-                table(mid, f);
-            }
-            case 2 -> {
-                // Where the watch eats.
-                table(mid, f);
-                for (int z = z0; z <= z1; z++) if (off(z) == (b.w % 2 == 0 ? 3 : 4)) {
-                    m.stairs(mid - 1, f, z, s.timberStairs, "west", false);
-                    m.stairs(mid + 1, f, z, s.timberStairs, "east", false);
-                }
-                corner(x0, f, z0, "minecraft:smoker", 1);
-                m.set(x0 + 1, f, z0, "minecraft:cauldron");
-                corner(x1, f, z0, "minecraft:barrel", 2);
-                corner(x0, f, z1, "minecraft:barrel", 1);
-                m.set(x1, f, z1, "minecraft:bookshelf");
-            }
-            default -> {
-                // Where it sleeps: beds heads to the wall, clear of the lights and the stair doors.
-                for (int x : new int[]{x0, x1}) for (int z : new int[]{z0, z1}) {
-                    boolean north = z == z0;
-                    if (square) {
-                        m.set(x, f, z, "minecraft:red_bed", "part", "head", "facing", north ? "north" : "south");
-                        m.set(x, f, north ? z + 1 : z - 1, "minecraft:red_bed", "part", "foot", "facing", north ? "north" : "south");
-                    } else {
-                        m.slab(x, f, z, s.timberSlab, false);
-                        m.slab(x, f, north ? z + 1 : z - 1, s.timberSlab, false);
-                    }
-                }
-                for (int z : new int[]{z0, z1}) m.set(x1 - 1, f, z, "minecraft:chest", "facing", z == z0 ? "south" : "north");
-                table(mid, f);
+        // The winding room: a drum between two posts for each portcullis.
+        for (int x : new int[]{x0 + 1, x1 - 1}) for (int z = z0; z <= z1; z++) {
+            if (off(z) > 4) continue;
+            if (off(z) > 2) for (int y = f; y <= f + 1; y++) m.set(x, y, z, s.timberLog, "axis", "y");
+            else {
+                m.set(x, f + 1, z, s.timberLog, "axis", "z");
+                m.set(x, f, z, "minecraft:iron_chain", "axis", "y");
             }
         }
-    }
-
-    private void corner(int x, int y, int z, String block, int high) {
-        for (int i = 0; i < high; i++) {
-            if (block.endsWith("barrel")) m.set(x, y + i, z, block, "facing", "up");
-            else m.set(x, y + i, z, block, "facing", z == b.z0 ? "south" : "north");
-        }
-    }
-
-    private void table(int x, int y) {
-        for (int z = b.z0; z <= b.z1; z++) if (off(z) <= 2) m.slab(x, y, z, s.timberSlab, true);
-        m.set(x, y + 1, b.z0 + b.w / 2, "minecraft:candle", "candles", "3", "lit", "true");
+        for (int y = f; y <= f + 1; y++) for (int x : new int[]{x0, x1}) m.set(x, y, x == x0 ? z0 : z1, "minecraft:barrel", "facing", "up");
+        // Stones to drop, within reach of the grates.
+        for (int x : new int[]{x0, x1}) m.set(x, f, x == x0 ? z1 : z0, "minecraft:cobblestone");
     }
 }
