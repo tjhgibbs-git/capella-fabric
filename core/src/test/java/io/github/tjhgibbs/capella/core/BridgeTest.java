@@ -211,4 +211,49 @@ class BridgeTest {
             }
         assertTrue(bad.isEmpty(),bad.size()+" e.g. "+bad.subList(0,Math.min(25,bad.size())));
     }
+
+    /** Both legs of both pylons have an unbroken ladder from a door on the road to the walk over it. */
+    @Test void pylonsAreClimbedByLadder() {
+        for(int[] size:new int[][]{{17,5,5},{65,9,16},{48,8,13},{129,17,32}}) for(int slope:new int[]{-25,0,7}) {
+            var p=Presets.get("suspensionbridge").params(1).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2]).set(Params.BRIDGE_SLOPE,slope);
+            Volume v=Bridge.build(p,0);
+            int a=Math.max(3,size[0]/5),z0=-size[1]/2,z1=z0+size[1]-1;
+            for(int x:new int[]{a,size[0]-1-a}) for(int side:new int[]{-1,1}) {
+                int z=side<0?z0:z1,half=surface(x,0,1,0,size[0],slope),y=Math.floorDiv(half+1,2);
+                String tag=Arrays.toString(size)+" slope "+slope+" pylon "+x+" side "+side;
+                assertTrue(v.isAirAt(x,y,z)&&v.isAirAt(x,y+1,z)||v.keyAt(x,y-1,z).contains("_slab"),tag+" door");
+                int top=y;
+                while(v.keyAt(x,top,z+side).contains("ladder")) { assertFalse(v.isAirAt(x,top,z+2*side),tag+" backing"); top++; }
+                assertTrue(top-y>=8,tag+" climbs "+(top-y));
+                assertTrue(v.isAirAt(x,top,z+side)&&v.isAirAt(x,top+1,z+side)&&v.isAirAt(x,top,z)&&!v.isAirAt(x,top-1,z),tag+" steps off at the walk");
+            }
+        }
+    }
+
+    /** No sky through the roofs of the houses: every cell to stand on upstairs has something over it. */
+    @Test void housesOnTheBridgeKeepTheRainOut() {
+        for(int[] size:new int[][]{{65,13,12},{44,8,10},{17,5,5}}) for(int heading=0;heading<8;heading++) {
+            var p=Presets.get("townbridge").params(2).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2]).set(Params.BRIDGE_HEADING,heading);
+            Volume v=Bridge.build(p,0);
+            for(int[] at:Bridge.buildings(p)) for(long k:Walker.walk((x,y,z)->v.contains(x,y,z)?v.keyAt(x,y,z):"minecraft:air",0,0,0,200000)) {
+                int x=(int)(k>>40)-4096,y=(int)((k>>20)&0xFFFFF)-512,z=(int)(k&0xFFFFF)-4096;
+                if(y!=at[at.length-1]) continue;
+                int up=y+1; while(up<v.minY+v.sizeY && v.isAirAt(x,up,z)) up++;
+                assertTrue(up<v.minY+v.sizeY,Arrays.toString(size)+" heading "+heading+" open over "+x+","+y+","+z);
+            }
+        }
+    }
+
+    /** Each gallery and each stair turret has lamps. */
+    @Test void galleriesAreLit() {
+        for(int heading:new int[]{0,2,5}) {
+            var p=Presets.get("arcadedviaduct").params(1).set(Params.BRIDGE_HEADING,heading);
+            Volume v=Bridge.build(p,0);
+            for(int g:Bridge.galleryLevels(p)) {
+                int n=0;
+                for(int x=v.minX;x<v.minX+v.sizeX;x++) for(int z=v.minZ;z<v.minZ+v.sizeZ;z++) if(v.keyAt(x,g+3,z).contains("lantern")) n++;
+                assertTrue(n>=4,"heading "+heading+" gallery "+g+": "+n+" lamps");
+            }
+        }
+    }
 }

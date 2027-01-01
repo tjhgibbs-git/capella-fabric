@@ -94,7 +94,7 @@ final class GothicBridge {
         for (BridgeTower t : towers) t.raise();
         Mason world = level.rotatedHeading(heading);
         b.turrets(world, heading, towers);
-        if (!square) b.settle(world);
+        if (!square) b.settle(level, world, heading);
         return world.toVolume(0);
     }
 
@@ -111,7 +111,16 @@ final class GothicBridge {
     }
 
     /** Off the grid, things of more than one block may come apart and hung ones lose their hold: puts that right. */
-    private void settle(Mason world) {
+    private void settle(Mason level, Mason world, int heading) {
+        // The turn takes each new cell from the nearest old one, and can pass a lone lamp by: hang those again.
+        double a = Math.floorMod(heading, 16) * Math.PI / 8, c = Math.cos(a), sn = Math.sin(a);
+        int[] was = level.bounds();
+        for (int x = was[0]; x <= was[3]; x++) for (int y = was[1]; y <= was[4]; y++) for (int z = was[2]; z <= was[5]; z++) {
+            BlockState lamp = level.get(x, y, z);
+            if (lamp == null || !lamp.name.endsWith("lantern")) continue;
+            int wx = (int) Math.round(c * x - sn * z), wz = (int) Math.round(sn * x + c * z);
+            if (world.air(wx, y, wz) && !world.air(wx, y + ("true".equals(lamp.prop("hanging")) ? 1 : -1), wz)) world.put(wx, y, wz, lamp);
+        }
         int[] at = world.bounds();
         for (int x = at[0]; x <= at[3]; x++) for (int y = at[1]; y <= at[4]; y++) for (int z = at[2]; z <= at[5]; z++) {
             BlockState here = world.get(x, y, z);
@@ -326,6 +335,7 @@ final class GothicBridge {
     /** Order offset for slice z: faces one larger where there is room, ribs one smaller. */
     private int order(Tier t, Arch ar, int z) {
         if (z == z0 || z == z1) return t.top - t.crown >= 4 ? 1 : 0;
+        if (round) return 0;
         int d = Math.min(z - z0, z1 - z);
         return ar.width() >= 7 && d >= 2 && (d - 2) % 3 == 0 ? -1 : 0;
     }
@@ -602,11 +612,9 @@ final class GothicBridge {
                 int mid = (pier[0] + pier[1]) / 2;
                 for (int x = pier[0]; x <= pier[1]; x++) {
                     stone(x, -1, z + (z == z0 ? -1 : 1), true);
-                    stone(x, 1, z, x == mid);
+                    stone(x, 1, z, true);
                 }
                 stone(mid, 0, z, true);
-                m.slab(pier[0], 2, z, s.trim.slab(seed, pier[0], 2, z, 0), false);
-                m.slab(pier[1], 2, z, s.trim.slab(seed, pier[1], 2, z, 0), false);
                 m.set(mid, 2, z, "minecraft:lantern", "hanging", "false");
             }
             if (f == Cutwaters.CAPPED) continue;

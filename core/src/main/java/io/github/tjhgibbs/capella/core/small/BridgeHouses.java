@@ -200,7 +200,7 @@ final class BridgeHouses {
             int y = main(u), two = 2 * u + jetty - DEEP;
             boolean joined = i >= lo && i <= hi;
             if (u < -jetty && joined) continue;
-            if (!eave && joined && cross(i) > y) {
+            if (!eave && joined && two < 0 && cross(i) > y) {
                 tile(x(i), cross(i), z(u), i < (len - 1) / 2.0 ? along() : against(), 2 * i == len - 1, true);
                 continue;
             }
