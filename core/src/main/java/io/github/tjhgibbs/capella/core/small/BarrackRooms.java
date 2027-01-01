@@ -57,8 +57,7 @@ final class BarrackRooms {
     private void only(int i, int[] r) {
         if (b.n == 1) {
             arms();
-            b.beds(0, 1, 9, l - 4, b.h >= 6);
-            b.beds(0, -1, 9, l - 4, b.h >= 6);
+            for (int side : new int[]{-1, 1}) b.beds(0, side, 7, l - 2, b.h >= 6);
             lamps(i, r);
         } else if (i == 0) {
             arms();
@@ -145,7 +144,7 @@ final class BarrackRooms {
         if (i < b.n && (stair(x, z - 1) || stair(x, z + 1) || stair(x - 1, z) || stair(x + 1, z))) return true;
         // Both ends of the room, across the breadth of the openings, and a front door.
         boolean end = x == r[0] || x == r[1];
-        if (i < b.n && end && Math.abs(z) <= 3) return true;
+        if (end && Math.abs(z) <= 3) return true;
         if (i == 0 && x <= 2 && Math.abs(z) <= 1) return true;
         if (i == b.n && z == 0) return true;
         for (int[] q : b.attic ? b.loftLadderFeet() : new int[0][])

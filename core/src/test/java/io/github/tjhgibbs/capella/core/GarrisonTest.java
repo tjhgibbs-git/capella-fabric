@@ -120,6 +120,45 @@ class GarrisonTest {
             }
     }
 
+    /** In by every door, up at both ends and on into the roof, for somebody who cannot jump except up a ladder. */
+    @Test void everyWayIntoAGarrisonRangeReachesItsRoofFloor() {
+        for(String id:List.of("barracks","stables")) for(int w:new int[]{11,12,13,16,21}) for(int h:new int[]{9,13,15,24}) for(int l:new int[]{21,26,29,41}) for(boolean furnished:new boolean[]{true,false}) {
+            Volume v=Fortification.build(Presets.get(id).params(5).set(Params.WIDTH,w).set(Params.HEIGHT,h).set(Params.LENGTH,l).set(Params.FURNISHINGS,furnished),0);
+            String tag=id+" w"+w+" h"+h+" l"+l+" "+furnished;
+            boolean stables=id.equals("stables");
+            int z0=-w/2, z1=z0+w-1, storeys=(h+1)/5, roof=stables?h+1:5*storeys, door=stables && w<13?z0+2:0;
+            List<int[]> doors=new ArrayList<>(List.of(new int[]{0,door}));
+            if(stables) doors.add(new int[]{l-1,door});
+            else for(int z:new int[]{z0,z1}) doors.add(new int[]{(l-1)/2,z});
+            for(int[] d:doors) {
+                Set<Long> seen=walk(v,d[0],0,d[1]);
+                assertTrue(seen.size()>1,tag+" door "+d[0]+","+d[1]);
+                for(int end:new int[]{1,l-4}) {
+                    int n=0;
+                    for(int x=end;x<end+3;x++) for(int z=z0+1;z<z1;z++) if(seen.contains(key(x,roof,z))) n++;
+                    assertTrue(n>0,tag+" roof floor at "+end+" from door "+d[0]+","+d[1]);
+                }
+            }
+        }
+    }
+
+    /** The long sides of both mirror about their middle, door, dormers and all. */
+    @Test void longSidesMirrorAboutTheirMiddle() {
+        for(int l:new int[]{15,20,21,26,29,41,65}) {
+            Volume v=Fortification.build(Presets.get("barracks").params(3).set(Params.LENGTH,l),0);
+            for(int y=0;y<14;y++) for(int x=0;x<l;x++) for(int z:new int[]{-7,-6,6,7})
+                assertEquals(shape(v,x,y,z),shape(v,l-1-x,y,z),"l"+l+" "+x+","+y+","+z);
+        }
+    }
+
+    /** What sort of block it is, whatever it is made of. */
+    private static String shape(Volume v,int x,int y,int z) {
+        if(v.isAirAt(x,y,z)) return "";
+        String k=v.keyAt(x,y,z).replaceAll("\\[.*","");
+        for(String s:List.of("stairs","slab","pane","bars","door")) if(k.contains(s)) return s;
+        return "block";
+    }
+
     @Test void barracksAndStablesAreDifferentBuildings() {
         Volume b=Fortification.build(Presets.get("barracks").params(3),0), s=Fortification.build(Presets.get("stables").params(3),0);
         var bk=b.blockCounts(); var sk=s.blockCounts();

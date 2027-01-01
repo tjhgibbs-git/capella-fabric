@@ -96,7 +96,7 @@ final class Stables extends Range {
                     if (i == 0) {
                         trim(x, y - 1, z);
                         trim(x, y + 2, z);
-                    } else log(x, y - 1, z, "x");
+                    }
                 }
             }
             // Lights in the gables too, clear of the ladders.
@@ -121,9 +121,11 @@ final class Stables extends Range {
     private int ceiling(int z) {
         int d = depth(z);
         if (d == 0) return h;
-        if (d <= knee) return h + 2 * d - 1;
+        if (d == 1) return h + 1;
+        // Boarded inside: two courses down, to cover the backs of the tiles in the next row out.
+        if (d <= knee) return h + 2 * d - 3;
         int j = d - knee;
-        return h + 2 * knee + 1 + (j - 1) / 2 - j % 2;
+        return j == 1 ? h + 2 * knee - 1 : h + 2 * knee + 1 + (j - 1) / 2 - j % 2;
     }
 
     /** Steep stairs from the eaves to the knee, then slabs rising half a block a row. Returns the top of the ridge. */
@@ -139,12 +141,15 @@ final class Stables extends Range {
                 if (j <= 0) {
                     if (end) m.stairs(x, t, z, s.timberStairs, facing, false);
                     else m.stairs(x, t, z, roofing.stairs(seed, x, t, z, 0), facing, false);
-                } else m.slab(x, t, z, end ? s.timberSlab : roofing.slab(seed, x, t, z, 0), j % 2 == 0);
+                } else if (j % 2 == 0 && (end || gable)) m.set(x, t, z, end ? s.timber : roofing.block(seed, x, t, z, 0));
+                else m.slab(x, t, z, end ? s.timberSlab : roofing.slab(seed, x, t, z, 0), j % 2 == 0);
                 if (ridge) m.slab(x, t + 1, z, s.ridge.slab(seed, x, t + 1, z, 0), false);
+                // On a half step the crest needs a whole block to sit on.
+                if (ridge && j > 0 && j % 2 == 1) m.set(x, t, z, end ? s.timber : roofing.block(seed, x, t, z, 0));
                 // Nothing of the covering shows its edge to the gables: bargeboards close the steps.
-                for (int y = ceiling(z); y < t; y++) {
+                for (int y = end ? Math.max(ceiling(z), t - 1) : ceiling(z); y < t; y++) {
                     if (end) m.set(x, y, z, s.timber);
-                    else if (j <= 0) m.set(x, y, z, roofing.block(seed, x, y, z, 0));
+                    else if (j <= 0 && y == t - 1) m.set(x, y, z, roofing.block(seed, x, y, z, 0));
                     else m.set(x, y, z, s.lining);
                 }
                 if (end || d == 0) continue;
@@ -346,6 +351,13 @@ final class Stables extends Range {
                 else if (last) feedStore(p0, p1, fr, wallRow, side);
                 else box(p0, p1, fr, wallRow, side, b == 0);
             }
+        }
+        // The farrier keeps his stores under the stair.
+        if (stair) {
+            m.set(5, 0, z0 + 1, "minecraft:barrel", "facing", "south");
+            m.set(6, 0, z0 + 1, "minecraft:barrel", "facing", "south");
+            m.set(7, 0, z0 + 1, "minecraft:anvil", "facing", "north");
+            m.set(7, 0, z0 + 2, "minecraft:water_cauldron", "level", "3");
         }
         for (int i = 1; i < n; i++) {
             int L = level(i);

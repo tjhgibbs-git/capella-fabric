@@ -146,6 +146,8 @@ final class Barracks extends Range {
         if (dMax() < 5) return;
         for (int b = 1; b < nb - 1; b++) {
             if (nb == 5 ? b == 2 : (b - nb / 2) % 2 != 0) continue;
+            // Two middle columns leave no place for one over the middle.
+            if (2 * b == nb - 1 && l % 2 == 0) continue;
             int x = mid(b);
             for (int side : new int[]{-1, 1}) {
                 int face = side < 0 ? z0 : z1;
@@ -282,20 +284,21 @@ final class Barracks extends Range {
             int lintel = L + 3;
             if (lintel > h - 1) continue;
             for (int b = 0; b + 1 < posts.length; b++) {
-                int x = mid(b);
+                // In a building an even number long the middle light is a pair.
+                int from = mid(b), to = 2 * b == posts.length - 2 && l % 2 == 0 ? from + 1 : from;
                 for (int z : new int[]{z0, z1}) {
-                    for (int y = L + 1; y <= L + 2; y++) m.set(x, y, z, i == 0 ? "minecraft:iron_bars" : "minecraft:glass_pane");
-                    trim(x, L, z);
-                    trim(x, lintel, z);
-                    if (i != 1) continue;
                     int out = z == z0 ? z0 - 1 : z1 + 1;
                     String face = z == z0 ? "north" : "south", in = z == z0 ? "south" : "north";
-                    // The first floor is the grand one: projecting sills, and shutters folded back against the wall.
-                    trimStairs(x, L, out, in, true);
-                    for (int dx : new int[]{-1, 1})
-                        if (m.air(x + dx, L + 1, out))
-                            for (int y = L + 1; y <= L + 2; y++)
-                                m.set(x + dx, y, out, s.timberTrapdoor, "facing", face, "open", "true", "half", "bottom");
+                    for (int x = from; x <= to; x++) {
+                        for (int y = L + 1; y <= L + 2; y++) m.set(x, y, z, i == 0 ? "minecraft:iron_bars" : "minecraft:glass_pane");
+                        trim(x, L, z);
+                        trim(x, lintel, z);
+                        // The first floor is the grand one: projecting sills, and shutters folded back against the wall.
+                        if (i == 1) trimStairs(x, L, out, in, true);
+                    }
+                    if (i == 1) for (int x : new int[]{from - 1, to + 1}) if (m.air(x, L + 1, out))
+                        for (int y = L + 1; y <= L + 2; y++)
+                            m.set(x, y, out, s.timberTrapdoor, "facing", face, "open", "true", "half", "bottom");
                 }
             }
             // Gable lights: either side of the door upstairs, clear of the chimney to the east.
