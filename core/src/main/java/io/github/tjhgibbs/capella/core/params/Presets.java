@@ -291,6 +291,10 @@ public final class Presets {
                         .set(Params.GATE_STYLE, Params.GateStyle.TIMBER));
         add("plainwall", "Low enclosure wall", "A low, solid castle boundary with stone coping; enable Wall walk to add a guarded deck.",
                 p -> size(p, BuildingType.PLAIN_WALL, 24, 5, 6).set(Params.WALKABLE, false));
+        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lantern on top.",
+                p -> Params.changeType(p, BuildingType.FOUNTAIN));
+        add("grandfountain", "Grand fountain", "Two pale bowls under a jet, each brimming over into the next, in a lobed basin up a step from the square.",
+                p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
     }
 
     private static BuildingParams size(BuildingParams p, BuildingType type, int[] lwh) {

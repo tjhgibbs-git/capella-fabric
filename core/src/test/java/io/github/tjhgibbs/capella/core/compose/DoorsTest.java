@@ -157,7 +157,7 @@ class DoorsTest {
             cut++;
         }
         if (road) assertEquals(0, cut);
-        else if (!preset.equals("flyingbuttresses")) assertTrue(cut >= 3, preset + " takes a door in only " + cut + " places");
+        else if (!preset.equals("flyingbuttresses") && !preset.endsWith("fountain")) assertTrue(cut >= 3, preset + " takes a door in only " + cut + " places");
     }
 
     @Test

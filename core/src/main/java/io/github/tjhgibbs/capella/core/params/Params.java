@@ -228,6 +228,9 @@ public final class Params {
     /** What a lighthouse is painted, so that sailors can tell it by day. */
     public enum LighthousePaint { RED_BANDS, BLACK_BANDS, SPIRAL, WHITE, STONE }
     public static final Param.Choice<LighthousePaint> LIGHTHOUSE_PAINT = reg(new Param.Choice<>("lighthouse_paint", "Daymark", Category.STYLE, LighthousePaint.class, LighthousePaint.RED_BANDS));
+    /** How a fountain is built: see small.Fountains. */
+    public enum Fountain { MARKET, TIERED }
+    public static final Param.Choice<Fountain> FOUNTAIN = reg(new Param.Choice<>("fountain", "Fountain", Category.PLAN, Fountain.class, Fountain.MARKET));
     public static final Param.Bool KEEPERS_HOUSE = reg(new Param.Bool("keepers_house", "Keeper's house", Category.PLAN, true));
 
     private Params() {
@@ -271,6 +274,7 @@ public final class Params {
             case BOATHOUSE -> new int[][]{{15, 31}, {11, 17}, {9, 9}}[i];
             case TOWNHOUSE, COTTAGE, FARMHOUSE, CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
             case LIGHTHOUSE -> new int[][]{{11, 25}, {11, 25}, {18, 80}}[i];
+            case FOUNTAIN -> new int[][]{{9, 33}, {9, 33}, {9, 24}}[i];
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[][]{{17, 129}, {5, 17}, {5, 32}}[i];
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}}[i];
@@ -320,6 +324,7 @@ public final class Params {
             case MANOR_HOUSE -> new int[]{17, 33, 10};
             case COACHING_INN -> new int[]{23, 27, 10};
             case LIGHTHOUSE -> new int[]{17, 17, 42};
+            case FOUNTAIN -> new int[]{13, 13, 11};
             case CHAPEL -> new int[]{25, 11, 9};
             case PARISH -> new int[]{46, 15, 12};
             case TOWN_CHURCH -> new int[]{66, 29, 16};
@@ -355,7 +360,8 @@ public final class Params {
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.harbour()) return harbour(p, type);
         if (type == BuildingType.LIGHTHOUSE) return p == TYPE || p == WIDTH || p == HEIGHT || p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE || p == FURNISHINGS || p == LIGHTING;
-        if (p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE) return false;
+        if (type == BuildingType.FOUNTAIN) return p == TYPE || p == FOUNTAIN || p == WIDTH || p == HEIGHT || p == STONE || p == LIGHTING;
+        if (p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE || p == FOUNTAIN) return false;
         if (p == SHIP_TIMBER && type == BuildingType.STAVE_CHURCH) return true;
         if (harbourOnly(p)) return false;
         if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
@@ -432,7 +438,7 @@ public final class Params {
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
         return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
-                && type.group != Group.PARTS;
+                && type.group != Group.PARTS && type != BuildingType.FOUNTAIN;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
@@ -487,6 +493,7 @@ public final class Params {
             case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> List.of(TYPE, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, LIGHTHOUSE_PAINT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
+            case FOUNTAIN -> List.of(TYPE, FOUNTAIN, WIDTH, HEIGHT, STONE, LIGHTING);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
@@ -552,6 +559,8 @@ public final class Params {
             int[] r = range(p, t);
             bp.set(p, Math.max(r[0], Math.min(r[1], bp.integer(p))));
         }
+        // Bowls that brim over need a basin wide enough to catch them.
+        if (t == BuildingType.FOUNTAIN && bp.get(FOUNTAIN) == Fountain.TIERED) bp.set(WIDTH, Math.max(15, bp.integer(WIDTH)));
     }
 
     // ---- Enumerations --------------------------------------------------------------------------
@@ -591,7 +600,9 @@ public final class Params {
         BOATHOUSE(Group.DOCKYARDS),
         TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES),
         /** Two more small houses and two great ones (see small.SmallHouses, small.GreatHouses). */
-        CABIN(Group.HOUSES), FISHER_COTTAGE(Group.HOUSES), MANOR_HOUSE(Group.HOUSES), COACHING_INN(Group.HOUSES);
+        CABIN(Group.HOUSES), FISHER_COTTAGE(Group.HOUSES), MANOR_HOUSE(Group.HOUSES), COACHING_INN(Group.HOUSES),
+        /** For the middle of a square (see small.Fountains). */
+        FOUNTAIN(Group.FOUNTAINS);
 
         /** Set out from the water's surface, not from a floor: see small.Harbour. */
         public boolean harbour() {
@@ -716,7 +727,7 @@ public final class Params {
         CHURCHES, ABBEYS, CATHEDRALS,
         /** Offered in compose mode; the generator's list leaves them out. */
         PARTS,
-        TOWERS, WALLS, GARRISON, BRIDGES, DOCKS, SHIPS, DOCKYARDS, HOUSES
+        TOWERS, WALLS, GARRISON, BRIDGES, DOCKS, SHIPS, DOCKYARDS, HOUSES, FOUNTAINS
     }
 
     public enum Belfry {

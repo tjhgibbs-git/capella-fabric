@@ -123,7 +123,7 @@ public final class Piece {
                 steps = false;
                 margin = 0;
             }
-            case HOUSES -> {
+            case HOUSES, FOUNTAINS -> {
                 margin = 2;
                 base = Base.PLAIN;
             }
