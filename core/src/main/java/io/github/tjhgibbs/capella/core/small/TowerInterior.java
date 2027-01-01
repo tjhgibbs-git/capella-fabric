@@ -144,40 +144,10 @@ public final class TowerInterior {
             if (p.bool(Params.FURNISHINGS) && floor < plan.floors.size() - 1)
                 furnish(m, style, p, plan, floor);
         }
-        if (p.get(Params.TYPE) == Params.BuildingType.SQUARE_KEEP) keepRooms(m, style, p, plan);
         if (p.get(Params.ACCESS).stairs()) stairs(m, style, plan, p.bool(Params.HANDRAILS));
         // A clear three-wide ground approach connects the west portal to the first stair ring.
         for (int x = 3; x <= cx; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y < 3; y++)
             if (!isStep(plan, x, y, z)) m.clear(x, y, z);
-    }
-
-    /** The corner drums are usable firing rooms, with level doorways back into the keep. */
-    private static void keepRooms(Mason m, Style style, BuildingParams p, Plan plan) {
-        int w = p.integer(Params.WIDTH), h = p.integer(Params.HEIGHT), radius = w >= 21 ? 3 : 2;
-        int z0 = -w / 2;
-        for (int cx : new int[]{1, w - 2}) for (int cz : new int[]{z0 + 1, z0 + w - 2}) {
-            for (int x = cx - radius + 1; x < cx + radius; x++) for (int z = cz - radius + 1; z < cz + radius; z++) {
-                for (int y = 0; y < h + 2; y++) m.clear(x, y, z);
-                for (int feet : plan.floors) m.set(x, feet - 1, z, style.timber);
-            }
-            int exitX = cx < w / 2 ? 4 : w - 5, exitZ = cz < 0 ? z0 + 4 : z0 + w - 5;
-            List<int[]> door = new ArrayList<>();
-            for (int x = Math.min(cx, exitX); x <= Math.max(cx, exitX); x++) door.add(new int[]{x, cz});
-            for (int z = Math.min(cz, exitZ); z <= Math.max(cz, exitZ); z++) door.add(new int[]{exitX, z});
-            for (int feet : plan.floors) for (int[] cell : door) {
-                m.set(cell[0], feet - 1, cell[1], style.timber);
-                for (int dy = 0; dy < 3; dy++) m.clear(cell[0], feet + dy, cell[1]);
-            }
-            // The turret ladders are the only way onto the turret tops, so any access keeps them.
-            if (p.get(Params.ACCESS) != Params.Access.NONE) {
-                for (int y = h; y <= h + Fortification.KEEP_TURRET_RISE; y++)
-                    m.set(cx, y, cz - radius + 1, "minecraft:ladder", "facing", "south");
-            }
-            if (p.bool(Params.FURNISHINGS)) for (int i = 1; i < plan.floors.size(); i++) {
-                int ceiling = plan.floors.get(i) - 1;
-                m.set(cx, ceiling - 1, cz, "minecraft:lantern", "hanging", "true");
-            }
-        }
     }
 
     /** Cells retained by the shell-free review, including the keep's corner firing rooms. */

@@ -1,0 +1,325 @@
+package io.github.tjhgibbs.capella.core.small;
+
+import io.github.tjhgibbs.capella.core.hash.Hash;
+import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
+import io.github.tjhgibbs.capella.core.raster.Volume;
+
+/** The castle's big towers: the round watchtower and the Gothic turret. West doorway at the origin;
+ * the height is that of the fighting deck, and parapets, turrets and roofs rise above it.
+ */
+final class CastleTower {
+    private final BuildingParams p;
+    private final Mason m;
+    private final Style style;
+    private final BuildingType type;
+    private final int w, h;
+    private java.util.List<Integer> floors;
+
+    private CastleTower(BuildingParams source) {
+        p = source.copy();
+        Params.clampSizes(p);
+        type = p.get(Params.TYPE);
+        w = p.integer(Params.WIDTH);
+        h = p.integer(Params.HEIGHT);
+        m = new Mason(p.seed());
+        style = Style.of(p.get(Params.STONE));
+    }
+
+    static Volume build(BuildingParams p, int turns) {
+        CastleTower t = new CastleTower(p);
+        t.tower();
+        return t.m.toVolume(turns);
+    }
+
+    private void stone(int x, int y, int z, boolean trim) {
+        // Keep large surfaces coherent; reserve the noisier mix for broad weathered patches.
+        String block = trim ? style.trim.block(p.seed(), x, y, z, 0)
+                : Hash.noise3(p.seed(), "castle-masonry", x, y, z, 5) < 0.36
+                ? style.wall.block(p.seed(), x, y, z, 0) : style.wall.blocks().get(1);
+        m.set(x, y, z, block);
+    }
+
+    private boolean inside(int x, int z, int inset) {
+        if (x < inset || x >= w - inset || z < -w / 2 + inset || z >= -w / 2 + w - inset) return false;
+        if (type != BuildingType.ROUND_WATCHTOWER) return true;
+        double radius = w / 2.0 - inset;
+        double dx = x - (w - 1) / 2.0, dz = z - (-w / 2 + (w - 1) / 2.0);
+        return dx * dx + dz * dz <= radius * radius;
+    }
+
+    private void tower() {
+        floors = TowerInterior.floorLevels(p);
+        int z0 = -w / 2, z1 = z0 + w - 1;
+        for (int y = -1; y < h; y++) {
+            for (int x = 0; x < w; x++) for (int z = z0; z <= z1; z++) {
+                if (!inside(x, z, 0)) continue;
+                boolean shell = !inside(x, z, 3);
+                boolean floor = y == -1 || y == h - 1;
+                if (shell || floor) {
+                    if (shell || y == -1 || y == h - 1) stone(x, y, z, false);
+                    else m.set(x, y, z, style.timber);
+                }
+            }
+        }
+        towerMasonry();
+        facadeDetails();
+        if (type == BuildingType.ROUND_WATCHTOWER) roundCrown();
+        if (type == BuildingType.GOTHIC_TURRET) gothicRoof();
+        towerWindows();
+        portal();
+        TowerInterior.build(m, style, p);
+        if (p.get(Params.ACCESS).ladder()) {
+            // A continuous ladder shaft, including holes through each floor and the roof deck.
+            // Use z=2 to keep its backing clear of both the portal and the arrow loops.
+            for (int y = 0; y < h; y++) {
+                stone(2, y, 2, false);
+                m.set(3, y, 2, "minecraft:ladder", "facing", "east");
+            }
+            m.clear(3, h, 2);
+            m.clear(3, h + 1, 2);
+        }
+    }
+
+    /** Projecting plinths, set-off buttresses, string courses, and a machicolated cornice. */
+    private void towerMasonry() {
+        int z0 = -w / 2, z1 = z0 + w - 1;
+        for (int y = -1; y <= h + 1; y++) {
+            boolean band = y == 2 || y == h - 3 || y > 4 && floors.contains(y + 1);
+            int spread = y < 0 ? 2 : y < 2 || band ? 1 : 0;
+            if (spread > 0) {
+                for (int x = -spread; x < w + spread; x++) for (int z = z0 - spread; z <= z1 + spread; z++) {
+                    if (!inside(x, z, -spread) || inside(x, z, 0)) continue;
+                    if (band) m.slab(x, y, z, style.trim.slab(p.seed(), x, y, z, 0), true);
+                    else stone(x, y, z, y == -1);
+                }
+            }
+            if (type == BuildingType.GOTHIC_TURRET && y < h) {
+                int depth = y < h / 3 ? 3 : y < 2 * h / 3 ? 2 : 1;
+                for (int face = 0; face < 4; face++) for (int u : new int[]{-w / 2 + 2, w / 2 - 2})
+                    for (int side = -1; side <= 1; side++) for (int d = -depth; d <= 0; d++)
+                        faceStone(face, u + side, y, d, side != 0 || y % 7 == 5);
+            }
+        }
+        // A supported, overhanging fighting platform with individual corbels under it.
+        for (int x = -1; x <= w; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+            if (!inside(x, z, -1) || inside(x, z, 1)) continue;
+            stone(x, h - 1, z, true);
+            if (!inside(x, z, 0) && Math.floorMod(x + z, 3) == 0) {
+                String face = x < 0 ? "east" : x >= w ? "west" : z < z0 ? "south" : "north";
+                m.stairs(x, h - 2, z, style.trim.stairs(p.seed(), x, h - 2, z, 0), face, true);
+            }
+            if (!inside(x, z, 0)) {
+                stone(x, h, z, false);
+                if (type == BuildingType.GOTHIC_TURRET) {
+                    // The pavilion roof's eaves bear on this course: a solid wall-head, not
+                    // battlements, or the crenels read as holes under the roof.
+                    stone(x, h + 1, z, false);
+                    stone(x, h + 2, z, true);
+                } else if (Math.floorMod(x + z, 4) < 2) {
+                    stone(x, h + 1, z, false);
+                    m.slab(x, h + 2, z, style.trim.slab(p.seed(), x, h + 2, z, 0), false);
+                }
+            }
+        }
+    }
+
+    /** Restrained quoin chains leave clear wall fields round the windows. */
+    private void facadeDetails() {
+        if (type == BuildingType.ROUND_WATCHTOWER) return;
+        for (int face = 0; face < 4; face++) {
+            // Staggered dressed stones at the corners tie the elevation to its buttresses.
+            for (int y = 3; y < h - 3; y += 3)
+                for (int side : new int[]{-1, 1})
+                    for (int u = 0; u < 2; u++) faceStone(face, side * (w / 2 - 1 - u), y, 0, true);
+        }
+    }
+
+    private int[] facePoint(int face, int u, int y, int depth) {
+        return switch (face) {
+            case 0 -> new int[]{depth, y, u};
+            case 1 -> new int[]{w - 1 - depth, y, u};
+            case 2 -> new int[]{w / 2 + u, y, -w / 2 + depth};
+            default -> new int[]{w / 2 + u, y, -w / 2 + w - 1 - depth};
+        };
+    }
+
+    private void faceStone(int face, int u, int y, int depth, boolean trim) {
+        int[] q = facePoint(face, u, y, depth);
+        stone(q[0], q[1], q[2], trim);
+    }
+
+    private void faceClear(int face, int u, int y, int depth) {
+        int[] q = facePoint(face, u, y, depth);
+        m.clear(q[0], q[1], q[2]);
+    }
+
+    private void faceSlab(int face, int u, int y, int depth) {
+        int[] q = facePoint(face, u, y, depth);
+        m.slab(q[0], y, q[2], style.trim.slab(p.seed(), q[0], y, q[2], 0), true);
+    }
+
+    private void towerWindows() {
+        boolean gothic = type == BuildingType.GOTHIC_TURRET;
+        var levels = floors;
+        for (int face = 0; face < 4; face++) for (int level = 0; level < levels.size() - 1; level++) {
+            int y = levels.get(level) + 1;
+            int clear = levels.get(level + 1) - levels.get(level);
+            int[] offsets = new int[]{0};
+            for (int offset : offsets) {
+                int rise = Math.min(gothic ? 4 : 3, clear - 2);
+                int radius = gothic ? 1 : 0;
+                for (int u = -radius; u <= radius; u++) for (int dy = 0; dy < rise - Math.abs(u); dy++) {
+                    for (int d = -1; d < 3; d++) faceClear(face, offset + u, y + dy, d);
+                    int[] glass = facePoint(face, offset + u, y + dy, 1);
+                    if (gothic) m.set(glass[0], glass[1], glass[2], "minecraft:cyan_stained_glass");
+                }
+                for (int dy = 0; dy < rise - 1; dy++) for (int side : new int[]{-radius - 1, radius + 1})
+                    faceStone(face, offset + side, y + dy, -1, true);
+                for (int u = -radius - 1; u <= radius + 1; u++) {
+                    faceSlab(face, offset + u, y - 1, -1);
+                    int hood = y + rise - Math.min(radius + 1, Math.abs(u));
+                    faceStone(face, offset + u, hood, -1, true);
+                    faceSlab(face, offset + u, hood + 1, -1);
+                }
+                if (gothic) for (int dy = 0; dy < 2; dy++) faceStone(face, offset, y + dy, 0, true);
+            }
+        }
+    }
+
+    private void portal() {
+        for (int z = -3; z <= 3; z++) {
+            int top = 6 - Math.abs(z);
+            for (int y = 0; y <= top; y++) {
+                if (Math.abs(z) == 3 || y == top) {
+                    for (int x = -2; x <= 0; x++) stone(x, y, z, true);
+                } else for (int x = -2; x < 3; x++) m.clear(x, y, z);
+            }
+        }
+    }
+
+    private void roundCrown() {
+        int z0 = -w / 2, z1 = z0 + w - 1;
+        for (int x = -2; x <= w + 1; x++) for (int z = z0 - 2; z <= z1 + 2; z++) {
+            if (!inside(x, z, -2)) continue;
+            boolean edge = !inside(x, z, -1);
+            stone(x, h - 1, z, true);
+            if (!inside(x, z, 0)) {
+                stone(x, h - 2, z, true);
+                if (Math.floorMod(x + z, 3) == 0) stone(x, h - 3, z, true);
+            }
+            m.clear(x, h, z); m.clear(x, h + 1, z); m.clear(x, h + 2, z);
+            if (edge) {
+                stone(x, h, z, false);
+                // Merlons by angle: a whole number of periods per quarter (about three blocks
+                // each), a merlon centred on every axis, so all four quarters mirror.
+                double angle = Math.atan2(z - (z0 + (w - 1) / 2.0), x - (w - 1) / 2.0);
+                int periods = 4 * Math.max(2, (int) Math.round(Math.PI * (w + 4) / 12.0));
+                double t = angle * periods / (2 * Math.PI);
+                if (Math.abs(t - Math.rint(t)) < 0.3) {
+                    stone(x, h + 1, z, false);
+                    m.slab(x, h + 2, z, style.trim.slab(p.seed(), x, h, z, 0), false);
+                }
+            }
+        }
+    }
+
+    private void gothicRoof() {
+        int z0 = -w / 2, z1 = z0 + w - 1;
+        // A tall concave pavilion: flared eaves, steep lower slopes and a needle finial.
+        for (int y = h + 3; y <= h + 4 + w; y++) {
+            int inset = (y - h - 4) / 2;
+            int lo = y == h + 3 ? -2 : Math.max(0, inset), hi = w - 1 - lo;
+            if (lo > hi) break;
+            for (int x = lo; x <= hi; x++) for (int z = z0 + lo; z <= z1 - lo; z++) {
+                String block = style.roof.block(p.seed(), x, y, z, 0);
+                boolean edge = x <= lo + 1 || x >= hi - 1 || z <= z0 + lo + 1 || z >= z1 - lo - 1;
+                if (!edge) continue;
+                m.set(x, y, z, block);
+                if (y > h + 3 && (y - h - 4) % 2 == 1 && (x == lo || x == hi || z == z0 + lo || z == z1 - lo)) {
+                    String facing = x == lo ? "east" : x == hi ? "west" : z == z0 + lo ? "south" : "north";
+                    m.stairs(x, y, z, style.roof.stairs(p.seed(), x, y, z, 0), facing, false);
+                }
+            }
+        }
+        int tip = h + w + 4;
+        for (int y = tip; y < tip + 4; y++) m.set(w / 2, y, 0, style.trim.wall(p.seed(), w / 2, y, 0, 0));
+        // Turret pinnacles continue the buttress axes beside the eaves.
+        for (int cx : new int[]{0, w - 1}) for (int cz : new int[]{z0, z1}) {
+            for (int y = h - 2; y < h + 6; y++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
+                stone(cx + dx, y, cz + dz, y % 3 == 0);
+            for (int y = h + 6; y <= h + 10; y++) {
+                stone(cx, y, cz, true);
+                if (y == h + 6) for (int d : new int[]{-1, 1}) { stone(cx + d, y, cz, true); stone(cx, y, cz + d, true); }
+            }
+            m.set(cx, h + 11, cz, style.trim.wall(p.seed(), cx, h, cz, 0));
+        }
+        gothicDormers();
+        for (int x : new int[]{2, w - 3}) for (int z : new int[]{z0 + 2, z1 - 2})
+            for (int y = h; y < h + 3; y++) m.set(x, y, z, style.timberLog, "axis", "y");
+    }
+
+    /** Depth of the outer roof shell from the face plane at height {@code y} (see gothicRoof). */
+    private int roofDepth(int y) {
+        return Math.max(0, (y - h - 4) / 2);
+    }
+
+    private void faceStairs(int face, int u, int y, int depth, Style.Mix mix, int towardsU, boolean top) {
+        int[] q = facePoint(face, u, y, depth);
+        String facing = face < 2 ? (towardsU > 0 ? "south" : "north") : (towardsU > 0 ? "east" : "west");
+        m.stairs(q[0], y, q[2], mix.stairs(p.seed(), q[0], y, q[2], 0), facing, top);
+    }
+
+    /** Copper-clad dormers with a dressed stone front. The front carries a pointed two-light
+     * window (haunch stairs, a slender wall-block mullion, panes recessed one block), a 1:1
+     * coped gable and a finial. Behind it a small copper gable roof and cheeks run back into
+     * the main roof, and the opening is cut through both roof shells into the hollow attic. */
+    private void gothicDormers() {
+        int mid = w % 2 == 0 ? -1 : 0;
+        int sill = h + 4, head = h + 8, apex = h + 10;
+        // Broad roofs take a pair per face so the dormers stay in scale with the slope.
+        int[] centres = w >= 27 ? new int[]{mid - w / 4, mid + w / 4} : new int[]{mid};
+        for (int c : centres) for (int face = 0; face < 4; face++) {
+            for (int u = -2; u <= 2; u++) faceStone(face, c + u, sill, 0, true);
+            // Opening, cheeks and the void behind it, cut through both roof shells.
+            for (int y = sill + 1; y < apex; y++) {
+                int span = y <= head ? 1 : 0;
+                for (int u = -span; u <= span; u++)
+                    for (int d = y <= head ? 0 : 1; d <= roofDepth(y) + 1; d++) faceClear(face, c + u, y, d);
+                if (y > head) continue;
+                for (int u = -1; u <= 1; u++) {
+                    int[] q = facePoint(face, c + u, y, 1);
+                    m.set(q[0], y, q[2], "minecraft:cyan_stained_glass_pane");
+                }
+                if (y == head) continue;
+                for (int side : new int[]{-2, 2}) {
+                    faceStone(face, c + side, y, 0, true);
+                    for (int d = 1; d < Math.max(2, roofDepth(y)); d++) {
+                        int[] q = facePoint(face, c + side, y, d);
+                        m.set(q[0], y, q[2], style.roof.block(p.seed(), q[0], y, q[2], 0));
+                    }
+                }
+                int[] q = facePoint(face, c, y, 0);
+                m.set(q[0], y, q[2], style.trim.wall(p.seed(), q[0], y, q[2], 0));
+            }
+            // Pointed head: haunches spring from the jambs, leaving a glazed point at the centre.
+            faceStairs(face, c - 1, head, 0, style.trim, -1, true);
+            faceStairs(face, c + 1, head, 0, style.trim, 1, true);
+            faceStone(face, c, head + 1, 0, true);
+            // Coped gable in front, copper gable roof behind, both at 1:1 to a slab ridge.
+            for (int k = 0; k < 2; k++) for (int side : new int[]{-1, 1}) {
+                int u = side * (2 - k), y = head + k;
+                for (int d = 0; d < Math.max(2, roofDepth(y)); d++)
+                    faceStairs(face, c + u, y, d, d == 0 ? style.trim : style.roof, -side, false);
+            }
+            faceStone(face, c, apex, 0, true);
+            int[] fin = facePoint(face, c, apex + 1, 0);
+            m.set(fin[0], apex + 1, fin[2], style.trim.wall(p.seed(), fin[0], apex, fin[2], 0));
+            for (int d = 1; d < Math.max(2, roofDepth(apex)); d++) {
+                int[] q = facePoint(face, c, apex, d);
+                m.slab(q[0], apex, q[2], style.roof.slab(p.seed(), q[0], apex, q[2], 0), false);
+            }
+        }
+    }
+}
