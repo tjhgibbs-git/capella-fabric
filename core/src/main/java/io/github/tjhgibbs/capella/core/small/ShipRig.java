@@ -23,7 +23,7 @@ final class ShipRig {
         else if (s.type == BuildingType.COG) cog();
         else caravel();
         if (s.l >= 25) anchors();
-        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, a == s.main ? Math.max(7, s.l / 7) : Math.max(4, s.l / 11));
+        for (Ship.Mast a : s.masts()) canvas.pennant(a.x() + 1, a.top() - 2, 0, a == s.main ? Math.max(s.l < 27 ? 5 : 7, s.l / 7) : Math.max(4, s.l / 11));
     }
 
     private void cog() {

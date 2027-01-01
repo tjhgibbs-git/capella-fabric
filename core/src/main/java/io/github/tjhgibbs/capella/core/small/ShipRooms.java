@@ -124,12 +124,12 @@ final class ShipRooms {
         for (int i = 0; i < s.aft.length; i++) {
             int y = s.weather + i * s.storey, x0 = castles.stern(i) + 2, x1 = s.aft[i] - 2;
             if (i == s.aft.length - 1) {
-                fittings.row(y, x0 + 4, x1, 0, 2, Kind.TABLE, Kind.CHARTS);
+                fittings.row(y, x0 + 3, x1, 0, 2, Kind.TABLE, Kind.CHARTS);
                 fittings.sides(y, x0 + 4, x1, lane1, 2, Kind.CHARTS, Kind.TABLE);
                 continue;
             }
             if (i == 0) {
-                fittings.row(y, x0, x1, 0, 3, Kind.HELM, Kind.PIKES, Kind.TABLE);
+                fittings.row(y, x0, x1, 0, 1, Kind.HELM, Kind.PIKES, Kind.TABLE, Kind.ARMOURER, Kind.CHARTS);
                 continue;
             }
             fittings.row(y, x0, x1, 0, 2, Kind.CHARTS, Kind.TABLE, Kind.PIKES);
@@ -379,6 +379,16 @@ final class ShipRooms {
                 if (s.storey > 4) m.set(x, y + 1, z, "minecraft:bookshelf");
             } else if (n == 3) m.set(x, y, z, sd > 0 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -sd));
         }
+        if (side.applyAsInt(Math.max(0, x0)) - 1 <= lane1 && x1 - x0 >= 4) {
+            // So narrow a cabin has its things right aft, and one walks between them.
+            boolean clear = true;
+            for (int x = x0; x <= x0 + 1; x++) for (int z = -1; z <= 1; z++) clear &= s.pass(x, y, z) && m.air(x, y, z);
+            if (clear) {
+                bed(x0, y, -1, "red");
+                m.set(x0, y, 1, "minecraft:chest", "facing", "north");
+                m.set(x0 + 1, y, 1, "minecraft:bookshelf");
+            }
+        }
         int desk = x0 + 2;
         if (s.b >= 6 && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
             // Across the cabin if there is a way round behind it, else to one side.
@@ -497,6 +507,8 @@ final class ShipRooms {
             seats(y, x0, x1);
         }
         boolean cable = s.b < 7;
+        // Without a forecastle the cable comes in over the open bow.
+        if (s.fore.length == 0 && s.b >= 4) windlass(s.weather, s.main.x() + 4, s.l * 80 / 100);
         for (int i = 0; i < s.fore.length; i++) {
             int y = s.weather + (i + 1) * s.storey, x0 = s.fore[i] + 1;
             boolean head = i == s.fore.length - 1;
@@ -547,10 +559,12 @@ final class ShipRooms {
 
     /** The barrel that heaves the cable in, between its two bitts. */
     private boolean windlass(int y, int x0, int x1) {
-        int half = Math.min(3, s.b / 3);
+        int half = Math.max(2, Math.min(3, s.b / 3));
         for (int x = x1; x >= x0; x--) {
             boolean room = true;
             for (int z = -half; z <= half; z++) for (int dx = -1; dx <= 1; dx++) room &= m.air(x + dx, y, z) && s.full(x + dx, y - 1, z);
+            // And a way past it on both sides.
+            for (int z = half + 1; z <= half + 2; z++) for (int dx = -1; dx <= 1; dx++) room &= s.pass(x + dx, y, z) && s.pass(x + dx, y, -z);
             if (!room) continue;
             for (int z = -half; z <= half; z++) {
                 if (Math.abs(z) == half) for (int q = 0; q < 2; q++) s.log(x, y + q, z, t.wale(), "y");
@@ -623,7 +637,7 @@ final class ShipRooms {
             s.goals.add(new int[]{x, y, z + 2});
             for (int k = 2; k <= 3; k++) s.keep(x, y, z + k);
             // From the door to the lane.
-            for (int q = z + 2; q < 0; q++) s.keep(x, y, q);
+            for (int q = z + 2; q <= -lane0; q++) s.keep(x, y, q);
         }
     }
 

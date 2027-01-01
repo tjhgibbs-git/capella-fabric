@@ -119,8 +119,8 @@ final class ShipWays {
                 s.keep(at, hi, z);
             }
         }
-        // Clear ground from both landings in to the middle of the ship.
-        for (int z = z0 - wide; z >= 0; z--) for (int i = 1; i <= 2; i++) {
+        // Clear ground from both landings in to the nearest lane: see ShipRooms.
+        for (int z = z0 - wide; z >= (s.b >= 9 ? 3 : 0); z--) for (int i = 1; i <= 2; i++) {
             s.keep(x - up * i, lo, side * z);
             s.keep(x + up * (n + i - 1), hi, side * z);
         }
