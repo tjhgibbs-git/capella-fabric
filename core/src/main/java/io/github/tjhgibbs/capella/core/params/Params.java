@@ -149,6 +149,8 @@ public final class Params {
     public static final Param.Choice<BridgeWalkways> BRIDGE_WALKWAYS = reg(new Param.Choice<>("bridge_walkways", "Walkways", Category.PLAN, BridgeWalkways.class, BridgeWalkways.DECK));
     public static final Param.Choice<BridgeParapet> BRIDGE_PARAPET = reg(new Param.Choice<>("bridge_parapet", "Parapet", Category.STYLE, BridgeParapet.class, BridgeParapet.SOLID));
     public static final Param.Choice<Cutwaters> CUTWATERS = reg(new Param.Choice<>("cutwaters", "Cutwaters", Category.STYLE, Cutwaters.class, Cutwaters.REFUGES));
+    /** Gothic bridge: what stands on the deck, over piers made broad enough to carry it. */
+    public static final Param.Choice<BridgeBuildings> BRIDGE_BUILDINGS = reg(new Param.Choice<>("bridge_buildings", "On the bridge", Category.TOWERS, BridgeBuildings.class, BridgeBuildings.NONE));
 
     public static final Param.Int FLOOR_HEIGHT = reg(new Param.Int("floor_height", "Floor spacing", Category.INTERIOR, 5, 12, 7));
     public static final Param.Bool VARY_FLOORS = reg(new Param.Bool("vary_floor_heights", "Vary floor heights", Category.INTERIOR, true));
@@ -408,7 +410,7 @@ public final class Params {
         boolean small = !type.cathedralPlan();
         if (p == TYPE || p == WIDTH || p == HEIGHT || p == STONE || p == LIGHTING) return true;
         if (gothicBridgeOnly(p)) return type == BuildingType.GOTHIC_BRIDGE;
-        if (type.bridge()) return p == LENGTH || p == BRIDGE_HEADING || p == BRIDGE_SLOPE;
+        if (type.bridge()) return p == LENGTH || p == BRIDGE_HEADING || p == BRIDGE_SLOPE || p == FURNISHINGS && type == BuildingType.GOTHIC_BRIDGE;
         if (p == BRIDGE_HEADING || p == BRIDGE_SLOPE) return false;
         if (p == WINDOWS) return glazed(type);
         if (p == FOREBUILDING || p == TURRET_TOPS || p == HOARDING) return type == BuildingType.SQUARE_KEEP;
@@ -456,7 +458,7 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && type != BuildingType.SAILBOAT
+        return (!type.bridge() || type == BuildingType.GOTHIC_BRIDGE) && type != BuildingType.SAILBOAT
                 && (type.group != Group.PARTS || roomy(type)) && type != BuildingType.FOUNTAIN;
     }
 
@@ -466,7 +468,7 @@ public final class Params {
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
-        return p == BRIDGE_TIERS || p == BRIDGE_TIER_HEIGHT || p == BRIDGE_SPAN || p == BRIDGE_ARCH || p == BRIDGE_WALKWAYS || p == BRIDGE_PARAPET || p == CUTWATERS;
+        return p == BRIDGE_TIERS || p == BRIDGE_TIER_HEIGHT || p == BRIDGE_SPAN || p == BRIDGE_ARCH || p == BRIDGE_WALKWAYS || p == BRIDGE_PARAPET || p == CUTWATERS || p == BRIDGE_BUILDINGS;
     }
 
     /**
@@ -521,7 +523,7 @@ public final class Params {
             case LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, LIGHTHOUSE_PAINT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
             case FOUNTAIN -> List.of(TYPE, FOUNTAIN, WIDTH, HEIGHT, STONE, LIGHTING);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
-            case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
+            case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_BUILDINGS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, PORCH, TRACERY, STONE);
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, PORCH, STONE);
@@ -768,6 +770,8 @@ public final class Params {
     public enum BridgeParapet { SOLID, PIERCED, BATTLEMENTED }
     /** What the pier cutwaters become at the walk above them. */
     public enum Cutwaters { CAPPED, REFUGES, PINNACLES }
+    /** GATE_TOWERS: towers astride the road, as at Cahors. HOUSES: shops in facing pairs, joined over the street, as on old London Bridge. */
+    public enum BridgeBuildings { NONE, GATE_TOWERS, HOUSES }
 
     public enum Group {
         CHURCHES, ABBEYS, CATHEDRALS,
