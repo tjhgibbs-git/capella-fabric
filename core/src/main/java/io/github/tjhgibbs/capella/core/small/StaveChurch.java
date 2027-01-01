@@ -570,8 +570,18 @@ final class StaveChurch extends ChurchKit {
         for (int y = 0; y <= h; y++) m.set(lx, y, s * zs, "minecraft:ladder", "facing", "east");
         for (int z = 2; z < zs; z++) m.set(lx, h, s * z, plank);
         m.clear(lx, h + 1, s);
+        // On from the walk a second ladder goes up a post into the turret: a floor to stand on under the bell, with the whole country to see.
+        boolean lookout = ni >= 4;
+        if (lookout) {
+            m.set(cx, h, -2 * s, plank);
+            for (int y = h + 1; y < ridge - 3; y++) log(cx, y, -2 * s);
+            for (int dx = -1; dx <= 1; dx++) for (int z = -1; z <= 1; z++) m.set(cx + dx, ridge - 1, z, plank);
+            for (int y = h + 1; y < ridge; y++) m.set(cx, y, -s, "minecraft:ladder", "facing", s > 0 ? "south" : "north");
+            m.set(cx, ridge + 2, s, "minecraft:lantern", "hanging", "true");
+            place("turret", cx + 1, ridge, 0);
+        }
         // The bell.
-        int by = ridge - 3 + 5;
+        int by = ridge + (lookout ? 3 : 2);
         for (int z = -1; z <= 1; z++) rail(cx, by, z, false);
         m.set(cx, by - 1, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
     }

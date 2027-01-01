@@ -146,6 +146,29 @@ class ChurchTest {
         return small;
     }
 
+    /** No hole in a floor under a roof: bare ground, or a drop, where a flagstone was left out. */
+    @Test
+    void floorsHaveNoHoles() {
+        List<String> bad = new ArrayList<>();
+        for (BuildingType type : TYPES) for (BuildingParams p : spread(type, 20)) {
+            Mason m = ChurchKit.of(p).m;
+            int[] b = m.bounds();
+            for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+                if (!m.air(x, -1, z) || !m.air(x, 0, z)) continue;
+                boolean roofed = false, below = false;
+                for (int y = 1; y <= b[4]; y++) roofed |= !m.air(x, y, z);
+                for (int y = b[1]; y < -1; y++) below |= !m.air(x, y, z);
+                int n = 0;
+                for (int[] d : ChurchKit.SIDES) for (int k = 1; k <= 3; k++) if (!m.air(x + d[0] * k, -1, z + d[1] * k)) {
+                    n++;
+                    break;
+                }
+                if (roofed && !below && n == 4) bad.add(type + " " + x + " " + z + " " + p.encode());
+            }
+        }
+        assertTrue(bad.isEmpty(), bad.size() + ":\n" + String.join("\n", bad.subList(0, Math.min(20, bad.size()))));
+    }
+
     @Test
     void statesAreLegalAndSettingsAndSeedsShow() {
         for (BuildingType type : TYPES) {

@@ -95,6 +95,9 @@ final class TownChurch extends ChurchKit {
         fittings();
         lights();
         doorstep(-3, -2, -1, 2);
+        // No patch of bare ground is left in the nooks where the turrets stand against the walls.
+        base(tx - 2, -1, -side * (th + 1));
+        if (porch) base(pier(porchBay) + BAY / 2 - 5, -1, side * (hv + 1));
         plinth();
         place("tower base", 3, 0, 1);
         place("ringing chamber", th, ringing, 1);
@@ -226,7 +229,11 @@ final class TownChurch extends ChurchKit {
         // The west wall beside the tower and the east wall, with its chancel arch.
         for (int s : new int[]{-1, 1}) block(tx - 1, 0, s * (th + 1), tx, h - 1, s * (arc + 1));
         block(xe, -1, -arc - 1, xe + 1, h - 1, arc + 1);
-        for (int s : new int[]{-1, 1}) block(xe, 0, s * (arc + 2), xe + 1, ah - 1, s * hv);
+        for (int s : new int[]{-1, 1}) {
+            block(xe, 0, s * (arc + 2), xe + 1, ah - 1, s * hv);
+            // Paved through, for the arch that opens here.
+            for (int x = xe; x <= xe + 1; x++) for (int a = arc + 2; a <= hv; a++) base(x, -1, s * a);
+        }
         for (int x = xe; x <= xe + 1; x++) for (int a = -arc - 1; a <= arc + 1; a++) {
             int top = (int) Math.ceil(nave(Math.abs(a)) - 1e-6);
             for (int y = h; y <= top; y++) wall(x, y, a);
