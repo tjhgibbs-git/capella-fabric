@@ -114,3 +114,20 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![fortifiedbridge-gate](../images/pr-quality/bridges/fortifiedbridge-gate.jpg) | ![fortifiedbridge-armoury](../images/pr-quality/bridges/fortifiedbridge-armoury.jpg) | ![townbridge-street](../images/pr-quality/bridges/townbridge-street.jpg) | ![townbridge-upstairs](../images/pr-quality/bridges/townbridge-upstairs.jpg) |
 | **Pylon walk** | **Viaduct gallery** | **Gothic bridge** | **Ruined** |
 | ![suspensionbridge-walk](../images/pr-quality/bridges/suspensionbridge-walk.jpg) | ![arcadedviaduct-gallery](../images/pr-quality/bridges/arcadedviaduct-gallery.jpg) | ![gothicbridge-after](../images/pr-quality/bridges/gothicbridge-after.jpg) | ![fortifiedbridge-ruined](../images/pr-quality/bridges/fortifiedbridge-ruined.jpg) |
+
+## Ships
+
+| Before | After |
+|---|---|
+| ![Fishing boat before](../images/pr-quality/ships/fishingboat-before.jpg) | ![Fishing boat after](../images/pr-quality/ships/fishingboat-after.jpg) |
+| ![Cog before](../images/pr-quality/ships/cog-before.jpg) | ![Cog after](../images/pr-quality/ships/cog-after.jpg) |
+| ![Caravel before](../images/pr-quality/ships/caravel-before.jpg) | ![Caravel after](../images/pr-quality/ships/caravel-after.jpg) |
+| ![Carrack before](../images/pr-quality/ships/carrack-before.jpg) | ![Carrack after](../images/pr-quality/ships/carrack-after.jpg) |
+| ![Carrack cabin before](../images/pr-quality/ships/carrack-cabin-before.jpg) | ![Carrack cabin after](../images/pr-quality/ships/carrack-cabin-after.jpg) |
+| ![Great ship before](../images/pr-quality/ships/greatship-before.jpg) | ![Great ship after](../images/pr-quality/ships/greatship-after.jpg) |
+
+| Cog's hold | Caravel's poop | Berth deck | Officers' cabin |
+|---|---|---|---|
+| ![cog-hold](../images/pr-quality/ships/cog-hold.jpg) | ![caravel-poop](../images/pr-quality/ships/caravel-poop.jpg) | ![carrack-berths](../images/pr-quality/ships/carrack-berths.jpg) | ![greatship-mess](../images/pr-quality/ships/greatship-mess.jpg) |
+| **Galley** | **Great cabin** | **Side lights** | **Armoury** |
+| ![greatship-galley](../images/pr-quality/ships/greatship-galley.jpg) | ![greatship-greatcabin](../images/pr-quality/ships/greatship-greatcabin.jpg) | ![greatship-sidelights](../images/pr-quality/ships/greatship-sidelights.jpg) | ![greatship-armoury](../images/pr-quality/ships/greatship-armoury.jpg) |
