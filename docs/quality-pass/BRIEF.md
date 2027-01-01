@@ -63,3 +63,7 @@ Every section has its own agent, and they work one after another (the first six 
   work, kept in case the machine is lost: your worktree has the original, so just delete the patch in your first commit.
 - **Finishing**: add what the next one should know to LEARNINGS.md under your section's name, five lines at most, the most useful first: reusable classes
   by name, traps, what looked good or bad in game, limits of the rig. Detail belongs on your own page.
+
+## Extra for fountains and wells
+The owner asked for **two more presets** in this section, chosen to fill gaps in the present range: a different form, size or use, not a recoloured
+version of one that exists. Each gets its name and description strings, a place in the preset list and the tests, and the same quality and pictures as the rest.
