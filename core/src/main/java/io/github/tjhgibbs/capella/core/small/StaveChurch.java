@@ -570,6 +570,12 @@ final class StaveChurch extends ChurchKit {
         for (int y = 0; y <= h; y++) m.set(lx, y, s * zs, "minecraft:ladder", "facing", "east");
         m.clear(lx, h + 1, s);
         place("loft walk", lx + 1, h + 1, 0);
+        if (furnished) {
+            // At the far end, what the parish would not want found.
+            m.set(x1 - 1, h + 1, 0, "minecraft:chest", "facing", "west", "type", "single");
+            for (int z : new int[]{-1, 1}) m.set(x1 - 1, h + 1, z, "minecraft:barrel", "facing", "up");
+        }
+        for (int x : new int[]{x0 + 3, x1 - 3}) hang(x, h + 4, 0);
         // On from the walk a second ladder goes up a post into the turret: a floor to stand on under the bell, with the whole country to see.
         boolean lookout = ni >= 4;
         if (lookout) {

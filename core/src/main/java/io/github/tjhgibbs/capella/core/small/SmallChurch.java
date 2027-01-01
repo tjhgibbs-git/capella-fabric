@@ -878,6 +878,8 @@ public final class SmallChurch {
                 }
             }
             altar(ix1 - 1, rise, Math.min(1, iz - 1));
+            // With no crypt and no vestry to keep it in, the plate is out of sight behind the altar.
+            if (!crypt && iz >= 2) m.set(ix1, rise, 0, "minecraft:chest", "facing", "west", "type", "single");
         }
         if (crypt) rooms.crypt(ix1, iz, -porchSide);
         if (gallery) {

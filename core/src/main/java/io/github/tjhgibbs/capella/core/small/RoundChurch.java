@@ -505,8 +505,9 @@ final class RoundChurch extends ChurchKit {
         // Collars across the rafters, with a lamp on the middle one.
         for (int x = xa; x > x0 + 3 + rise; x -= 5) {
             int y = floor + 3;
-            for (int z = -ci; z <= ci; z++) if (m.air(x, y, z)) beam(x, y, z, false);
-            m.set(x, y - 1, 0, "minecraft:lantern", "hanging", "true");
+            // Only under the slope: at its full length a collar would come out through the tiles.
+            for (int z = -ci; z <= ci; z++) if (chancelRoof(Math.abs(z)) > y && m.air(x, y, z)) beam(x, y, z, false);
+            if (!m.air(x, y, 0)) m.set(x, y - 1, 0, "minecraft:lantern", "hanging", "true");
         }
         place("relic loft", xa - 2, floor, 0);
         if (!furnished) return;
