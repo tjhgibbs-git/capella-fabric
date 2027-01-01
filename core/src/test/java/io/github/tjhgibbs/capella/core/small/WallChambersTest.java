@@ -110,4 +110,20 @@ class WallChambersTest {
                 if (towers != Params.GateTower.ROOFED) assertTrue(got.contains(Walker.key(a.centre(), a.gateDeck(), 0)), what + ": gate deck");
             }
     }
+
+    /** A round tower has no room in the corners of its square, and nothing stands there. */
+    @Test
+    void furnitureStaysInsideTheRoundTowers() {
+        for (int[] size : new int[][]{{32, 5, 8}, {48, 7, 16}, {80, 11, 40}}) {
+            BuildingParams p = wall(BuildingType.CURTAIN_WALL, size).set(Params.GATEHOUSE, true).set(Params.GATE_TOWERS, Params.GateTower.ROUND);
+            CastleGatehouse.Layout a = CastleGatehouse.layout(p);
+            Volume v = Fortification.build(p, 0);
+            for (int x = a.x0(); x <= a.x1(); x++) if (x < a.gate0() || x > a.gate1()) for (int y = 0; y < a.towerHeight(); y++) for (int z = a.z0(); z < 0; z++) {
+                if (!v.keyAt(x, y, z).matches(".*(barrel|_bed|chest|oak|spruce|candle|cobblestone$).*")) continue;
+                boolean wall = false;
+                for (int out = z - 1; out >= a.z0(); out--) wall |= !v.isAirAt(x, y + 2, out) || !v.isAirAt(x, y, out);
+                assertTrue(wall, size[0] + "x" + size[1] + "x" + size[2] + ": " + v.keyAt(x, y, z) + " out of doors at " + x + "," + y + "," + z);
+            }
+        }
+    }
 }

@@ -280,6 +280,9 @@ public final class CastleGatehouse {
         return !footprint(x-1,z,x0,x1)||!footprint(x+1,z,x0,x1)||!footprint(x,z-1,x0,x1)||!footprint(x,z+1,x0,x1);
     }
 
+    /** Inside the walls: a round front leaves the corners of its square out in the open. */
+    private boolean within(int x,int z,int x0,int x1) { return footprint(x,z,x0,x1)&&!edge(x,z,x0,x1); }
+
     /** Loops on every floor, the ladder from the ground to the top, and something different in each room. */
     private void inside(int x0,int x1,int[] lv) {
         int h=a.wallHeight(),top=a.towerHeight(),cx=(x0+x1)/2,ladderZ=a.z1()-1;
@@ -324,7 +327,7 @@ public final class CastleGatehouse {
         int cx=(x0+x1)/2,side=which==0?x0+1:x1-1,in=which==0?1:-1;
         // Cells along the wall away from the gate, from the front; the doorway of the walk and the foot of the ladder stay clear.
         java.util.List<Integer> row=new java.util.ArrayList<>();
-        for(int z=a.z0()+1;z<a.z1();z++) if(m.air(side,y,z)&&!(y==a.wallHeight()&&Math.abs(z)<=1)) row.add(z);
+        for(int z=a.z0()+1;z<a.z1();z++) if(within(side,z,x0,x1)&&m.air(side,y,z)&&!(y==a.wallHeight()&&Math.abs(z)<=1)) row.add(z);
         String toRoom=in>0?"east":"west",toWall=in>0?"west":"east";
         String kind=y==a.wallHeight()?"walk":y==0?which==0?"guard":"cell":y==a.towerHeight()?"lookout":y>a.wallHeight()?which==0?"captain":"arrows":(i+which)%2==1?"beds":"arms";
         String bed=s.carpet.replace("_carpet","_bed");
@@ -370,16 +373,16 @@ public final class CastleGatehouse {
                 }
             }
         }
-        acrossTheRoom(kind,which==0?x1-1:x0+1,y,in);
+        acrossTheRoom(kind,x0,x1,which==0?x1-1:x0+1,y,in);
         if(kind.equals("captain")) for(int z=a.z0()+2;z<a.z1()-1;z++) if(m.air(cx,y,z)) m.set(cx,y,z,s.carpet);
     }
 
     /** The wall towards the gate: something to sit at, or the other half of the stores. */
-    private void acrossTheRoom(String kind,int side,int y,int in) {
+    private void acrossTheRoom(String kind,int x0,int x1,int side,int y,int in) {
         java.util.List<Integer> row=new java.util.ArrayList<>();
         boolean door=y==0||y==a.wallHeight()||y==a.gateDeck();
         for(int z=a.z0()+1;z<a.z1()-1;z++)
-            if(m.air(side,y,z)&&!m.air(side+in,y+1,z)&&!(door&&Math.abs(z)<=1)) row.add(z);
+            if(within(side,z,x0,x1)&&m.air(side,y,z)&&!m.air(side+in,y+1,z)&&!(door&&Math.abs(z)<=1)) row.add(z);
         String toRoom=in>0?"west":"east";
         for(int j=0;j<row.size();j++) {
             int z=row.get(j);
