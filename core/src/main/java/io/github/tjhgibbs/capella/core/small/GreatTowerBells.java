@@ -68,7 +68,8 @@ final class GreatTowerBells {
             for (int k = -p + 1; k < p; k++) m.set(cx + k, beam, s * c, log, "axis", "x");
             for (int sz : new int[]{-1, 1}) m.set(cx + s * c, beam - 1, sz * c, "minecraft:bell", "attachment", "ceiling", "facing", "north");
         }
-        rooms.lamps(y, up > 0 ? up : ht);
+        if (g.spec.furnished()) rooms.fit(TowerRoom.Use.LOFT, y);
+        else rooms.lamps(y, up > 0 ? up : ht);
         if (up > 0) rooms.lamps(up, ht);
     }
 }

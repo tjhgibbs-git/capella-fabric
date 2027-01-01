@@ -61,6 +61,7 @@ public final class GreatTower {
     final int a, q;
     /** Where the stair and the heads of those on it pass: nothing else may stand here. */
     final Set<Long> way = new HashSet<>();
+    private GreatTowerRooms rooms;
     /** Stage lines, bottom to top; the last is the wall top under the parapet. */
     private final List<Integer> lines = new ArrayList<>();
 
@@ -206,7 +207,7 @@ public final class GreatTower {
             }
         }
         inside(ht);
-        new GreatTowerCrown(this, ht).build();
+        new GreatTowerCrown(this, rooms, ht).build();
     }
 
     /**
@@ -288,7 +289,7 @@ public final class GreatTower {
             if (hollow[n]) units.getLast()[1] = n;
             else units.add(new int[]{n, n});
         }
-        GreatTowerRooms rooms = new GreatTowerRooms(this);
+        rooms = new GreatTowerRooms(this);
         int face = (lines.get(lines.size() - 3 < 0 ? 0 : lines.size() - 3) + lines.get(lines.size() - 2)) / 2, clock = units.size() - 1;
         for (int i = 0; i < units.size(); i++) if (levels.get(units.get(i)[0]) <= face) clock = i;
         List<GreatTowerRooms.Room> kinds = rooms.choose(units.size(), clock);
@@ -542,8 +543,8 @@ public final class GreatTower {
     }
 
     /**
-     * A clock face in the middle of the stage under the bells: a dressed ring round a disc of milky glass set back a block,
-     * with the lights of the clock room behind it. The same on all four sides, the hands at ten past ten.
+     * A clock face in the middle of the stage under the bells: a dressed ring round a pale disc set back a block,
+     * the same on all four sides, the hands at ten past ten.
      */
     private void dial(Face f, int lo, int hi) {
         int r = w >= 27 && hi - lo >= 15 ? 4 : w >= 19 && hi - lo >= 11 ? 3 : 2, y0 = (lo + hi) / 2;
@@ -557,7 +558,7 @@ public final class GreatTower {
             m.clear(f.x(b, 0), y0 + k, f.z(b, 0));
             boolean hour = d > r - 0.5 && (b == 0 || k == 0);
             boolean hand = b == 0 && k == 0 || k > 0 && Math.abs(b) == k && (b < 0 ? k <= r - 2 || r == 2 && k == 1 : d <= r);
-            m.set(f.x(b, 1), y0 + k, f.z(b, 1), hour || hand ? "minecraft:polished_blackstone" : "minecraft:white_stained_glass");
+            m.set(f.x(b, 1), y0 + k, f.z(b, 1), hour || hand ? "minecraft:polished_blackstone" : "minecraft:calcite");
             for (int n = 2; n < t; n++) m.clear(f.x(b, n), y0 + k, f.z(b, n));
         }
     }

@@ -20,13 +20,15 @@ final class GreatTowerCrown {
     private static final int STAGE = 9;
 
     private final GreatTower g;
+    private final GreatTowerRooms rooms;
     private final Mason m;
     private final Style st;
     private final double seed;
     private final int ht, cx, h, a;
 
-    GreatTowerCrown(GreatTower g, int ht) {
+    GreatTowerCrown(GreatTower g, GreatTowerRooms rooms, int ht) {
         this.g = g;
+        this.rooms = rooms;
         this.ht = ht;
         m = g.m;
         st = g.st;
@@ -174,6 +176,7 @@ final class GreatTowerCrown {
         }
         m.set(x, ht, 0, "minecraft:barrel", "facing", "up");
         m.set(x, ht + 1, 0, "minecraft:candle", "candles", "4", "lit", "true");
+        rooms.fit(TowerRoom.Use.WATCH, ht, new int[]{cx, a}, new int[]{cx, -a}, new int[]{x - e, 2}, new int[]{x - e, -2});
     }
 
     // ---- spire --------------------------------------------------------------------------------
@@ -183,7 +186,9 @@ final class GreatTowerCrown {
             int y = ht + k;
             for (int dx = -r0; dx <= r0; dx++) for (int z = -r0; z <= r0; z++) {
                 if (!in(dx, z, k, r0, height)) continue;
-                boolean shell = !in(dx + 1, z, k, r0, height) || !in(dx - 1, z, k, r0, height) || !in(dx, z + 1, k, r0, height) || !in(dx, z - 1, k, r0, height);
+// Cells that only touch the outside by an edge or from above count too, or the facets let in the sky.
+                boolean shell = !in(dx, z, k + 1, r0, height);
+                for (int i = -1; i <= 1; i++) for (int n = -1; n <= 1; n++) shell |= !in(dx + i, z + n, k, r0, height);
                 if (!shell) continue;
                 int x = cx + dx;
                 boolean band = k > 4 && k % 8 == 0;
@@ -204,6 +209,10 @@ final class GreatTowerCrown {
                 int d = h - radius(y - ht + 1, r0, height);
                 m.set(f.x(0, d), y + 1, f.z(0, d), "minecraft:iron_bars");
             }
+        }
+        if (g.spec.furnished()) for (int y = ht; y <= last; y += STAGE) {
+            int r = radius(y - ht, r0, height) - 1;
+            rooms.fit(TowerRoom.Use.LOFT, y, new int[]{cx + 1, 0}, new int[]{cx + 2, 0}, new int[]{cx + r, 0}, new int[]{cx - r, 0}, new int[]{cx, r}, new int[]{cx, -r});
         }
         int top = ht + height;
         g.trimWall(cx, top, 0);

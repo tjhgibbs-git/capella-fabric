@@ -197,11 +197,12 @@ final class GreatTowerRooms {
         if (gallery) along(room, up, true);
     }
 
-    private void fit(TowerRoom.Use use, int y) {
-        List<int[]> floor = new ArrayList<>(), ways = new ArrayList<>();
+    /** As a storey of a watchtower; {@code ways} are kept clear besides the stair. */
+    void fit(TowerRoom.Use use, int y, int[]... keep) {
+        List<int[]> floor = new ArrayList<>(), ways = new ArrayList<>(List.of(keep));
         for (int x = cx - a; x <= cx + a; x++) for (int z = -a; z <= a; z++) {
             floor.add(new int[]{x, z});
-            if (free(x, y, z) && !clearOfStair(x, y, z)) ways.add(new int[]{x, z});
+            if (!m.air(x, y - 1, z) && free(x, y, z) && !clearOfStair(x, y, z)) ways.add(new int[]{x, z});
         }
         new TowerRoom(m, st, cx, 0, y, y, g.way, floor, ways).furnish(use);
     }
