@@ -184,3 +184,21 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![townhouse-kitchen](../images/pr-quality/houses/townhouse-kitchen.jpg) | ![cottage-hall](../images/pr-quality/houses/cottage-hall.jpg) | ![farmhouse-hall](../images/pr-quality/houses/farmhouse-hall.jpg) |
 | **Manor library** | **Manor from the street** | **Inn bedroom** |
 | ![manorhouse-library](../images/pr-quality/houses/manorhouse-library.jpg) | ![manorhouse-outside](../images/pr-quality/houses/manorhouse-outside.jpg) | ![coachinginn-attic](../images/pr-quality/houses/coachinginn-attic.jpg) |
+
+## Lighthouses
+
+| Before | After |
+|---|---|
+| ![Lighthouse before](../images/pr-quality/lighthouses/lighthouse-before.jpg) | ![Lighthouse after](../images/pr-quality/lighthouses/lighthouse-after.jpg) |
+| ![Foot and keeper's house before](../images/pr-quality/lighthouses/lighthouse-foot-before.jpg) | ![Foot and keeper's house after](../images/pr-quality/lighthouses/lighthouse-foot-after.jpg) |
+| ![Lighthouse floor before](../images/pr-quality/lighthouses/lighthouse-room-before.jpg) | ![The same floor as a kitchen](../images/pr-quality/lighthouses/lighthouse-kitchen.jpg) |
+| ![Timber lighthouse before](../images/pr-quality/lighthouses/timberlighthouse-before.jpg) | ![Timber lighthouse after](../images/pr-quality/lighthouses/timberlighthouse-after.jpg) |
+| ![Pharos before](../images/pr-quality/lighthouses/pharos-before.jpg) | ![Pharos after](../images/pr-quality/lighthouses/pharos-after.jpg) |
+
+| 66 high, second gallery | At night | Ruined |
+|---|---|---|
+| ![lighthouse-tall](../images/pr-quality/lighthouses/lighthouse-tall.jpg) | ![lighthouse-night](../images/pr-quality/lighthouses/lighthouse-night.jpg) | ![lighthouse-ruined](../images/pr-quality/lighthouses/lighthouse-ruined.jpg) |
+| **Oil store** | **Keeper's loft** | **Timber kitchen** |
+| ![lighthouse-oilstore](../images/pr-quality/lighthouses/lighthouse-oilstore.jpg) | ![lighthouse-keepers-loft](../images/pr-quality/lighthouses/lighthouse-keepers-loft.jpg) | ![timberlighthouse-kitchen](../images/pr-quality/lighthouses/timberlighthouse-kitchen.jpg) |
+| **Pharos upper stages** | **Pharos hall** | **Large timber lighthouse** |
+| ![pharos-stages](../images/pr-quality/lighthouses/pharos-stages.jpg) | ![pharos-hall](../images/pr-quality/lighthouses/pharos-hall.jpg) | ![timberlighthouse-largest](../images/pr-quality/lighthouses/timberlighthouse-largest.jpg) |
