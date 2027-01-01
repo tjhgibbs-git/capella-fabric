@@ -37,3 +37,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 ### Gabled keep, tiered spire, stately tower
 - `GabledKeepRooms` furnishes any stack of blocks built as shells; `NewelStair` and `GrandStair` are reusable. See [parts.md](parts.md) for what is left.
 - The point of a lower roof can stand inside the block above. Outside pictures of tall buildings may show chunks not yet drawn.
+
+### Bell tower and great towers ([greattowers.md](greattowers.md))
+- Fill the inside before `Detailer` runs and restore it afterwards: the outside is dressed and the rooms stay clear (`GreatTower.build`).
+- An open roof hatch lets "outside" into a building. Searches for the inside should not go downwards.
+- Small clock faces need hands only; make them of stone, as stained glass turns clear.
+- Walk the finished building in tests, not the plan: parapets and hoods had closed the crown's walk.

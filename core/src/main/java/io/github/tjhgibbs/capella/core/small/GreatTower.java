@@ -574,6 +574,11 @@ public final class GreatTower {
             m.clear(f.x(b, 0), y0 + k, f.z(b, 0));
             boolean hour = d > r - 0.5 && (b == 0 || k == 0);
             boolean hand = b == 0 && k == 0 || k > 0 && Math.abs(b) == k && (b < 0 ? k <= r - 2 || r == 2 && k == 1 : d <= r);
+            // A dial this small has room for the hands alone.
+            if (r <= 2) {
+                hour = false;
+                hand = b == 0 && (k == 0 || k == 1) || b == 1 && k == 0;
+            }
             m.set(f.x(b, 1), y0 + k, f.z(b, 1), hour || hand ? "minecraft:polished_blackstone" : "minecraft:calcite");
             for (int n = 2; n < t; n++) m.clear(f.x(b, n), y0 + k, f.z(b, n));
         }
