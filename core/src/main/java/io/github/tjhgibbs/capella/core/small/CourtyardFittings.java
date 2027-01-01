@@ -56,9 +56,10 @@ final class CourtyardFittings {
         if (bay < 0) return;
         Use use = use(out, floor, bay, loft);
         int off = (int) Math.round(a - mid);
-        // A slanting wall has room for one thing a bay.
+        // A slanting wall has room for two things a bay.
         if (q.t() > 1.05) {
             if (q.on(mid) || q.on(-mid)) single(use, x, y, z, in, out);
+            else if (q.on(mid + 1) || q.on(-mid - 1)) beside(use, x, y, z, in, out);
             return;
         }
         if (Math.abs(off) <= 1) bay(use, off, q, x, y, z, in, out, bay);
@@ -156,6 +157,19 @@ final class CourtyardFittings {
                 candle(x, y + 1, z, 1);
             }
             case STORE -> m.set(x, y, z, "minecraft:barrel", "facing", "up");
+        }
+    }
+
+    /** What goes with it. */
+    private void beside(Use use, int x, int y, int z, String in, String out) {
+        switch (use) {
+            case BENCH, WASH -> single(use, x, y, z, in, out);
+            case DESK -> shelf(x, y, z, 1);
+            case WORK -> m.set(x, y, z, "minecraft:loom", "facing", in);
+            default -> {
+                m.set(x, y, z, "minecraft:barrel", "facing", "up");
+                candle(x, y + 1, z, 2);
+            }
         }
     }
 

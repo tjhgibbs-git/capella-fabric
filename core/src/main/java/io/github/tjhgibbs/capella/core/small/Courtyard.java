@@ -461,7 +461,7 @@ public final class Courtyard {
             int y = base + r;
             boolean wall = q.d >= 0 && q.d < q.t;
             if (wall || arcade(q)) {
-                for (int yy = top; yy < y; yy++) stone(s.wall, x, yy, z);
+                for (int yy = top; yy < y; yy++) stone(yy > base ? s.roof : s.wall, x, yy, z);
                 // A slit under the eaves at each bay, all the light the loft has but for its dormers.
                 if (bayMiddle(q, false)) m.set(x, top, z, s.glassPlain.block(seed, x, top, z, 0));
             }
