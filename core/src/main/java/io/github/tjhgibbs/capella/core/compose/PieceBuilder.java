@@ -128,6 +128,7 @@ final class PieceBuilder {
             if (linked.contains(s.id())) for (int d = 0; d < 4; d++) crossed[d] |= Sockets.DIRS[d][0] == s.dx() && Sockets.DIRS[d][1] == s.dz();
         }
         if (p.fit != Piece.Fit.FLOAT) earthworks(margin);
+        else if (p.stilts) stilts();
         List<Socket> sockets = new ArrayList<>();
         for (Socket s : local) sockets.add(s.at(p.x, y + shiftAt(s.x() + v.originX, s.z() + v.originZ), p.z));
         Set<String> hung = new HashSet<>();
@@ -281,6 +282,86 @@ final class PieceBuilder {
         }
         if (p.fit == Piece.Fit.DRAPE) walkSteps(body);
         lamps(body);
+    }
+
+    /**
+     * Carries a floating building down to whatever is under it. What was made to stand in the water goes on down as it is,
+     * pile by pile; anything else gets posts of its own, along its edges and under its floor.
+     */
+    private void stilts() {
+        Params.BuildingType type = p.type();
+        if (type.group == Params.Group.SHIPS) return;
+        boolean timber = type.group == Params.Group.HOUSES;
+        int x0 = v.width, x1 = -1, z0 = v.length, z1 = -1;
+        boolean[] bears = bearing();
+        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) if (bears[z * v.width + x]) {
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            z0 = Math.min(z0, z);
+            z1 = Math.max(z1, z);
+        }
+        List<int[]> posts = type.harbour() ? List.of() : posts(bears, x0, x1, z0, z1);
+        for (int[] at : posts) {
+            int i = at[1] * v.width + at[0], x = ox + at[0], z = oz + at[1];
+            for (int yy = y - v.originY + shift[i] + low[i] - 1; yy > ground.bed(x, z); yy--) out.put(x, yy, z, timber ? "minecraft:spruce_log[axis=y]" : style.wall.block(seed, x, yy, z, 0), Layer.MASONRY);
+        }
+        if (type.harbour()) for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
+            int i = z * v.width + x;
+            if (high[i] < 0) continue;
+            int foot = y - v.originY + shift[i] + low[i], land = ground.bed(ox + x, oz + z);
+            String s = v.get(x, low[i], z);
+            // Only what goes well under the water: not steps, ladders, or a boat in its berth.
+            if (low[i] > v.originY - 3 || !Sea.holds(s)) continue;
+            for (int yy = foot - 1; yy > land; yy--) out.put(ox + x, yy, oz + z, s, Layer.MASONRY);
+        }
+    }
+
+    /** Where posts go: about every five blocks, and under every outer corner that has none near it. */
+    private List<int[]> posts(boolean[] bears, int x0, int x1, int z0, int z1) {
+        List<int[]> posts = new ArrayList<>();
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) if (touches(bears, x, z) && post(x, x0, x1) && post(z, z0, z1)) posts.add(new int[]{x, z});
+        for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
+            if (!touches(bears, x, z) || touches(bears, x - 1, z) && touches(bears, x + 1, z) || touches(bears, x, z - 1) && touches(bears, x, z + 1)) continue;
+            int cx = x, cz = z;
+            if (posts.stream().allMatch(p -> Math.abs(p[0] - cx) > 2 || Math.abs(p[1] - cz) > 2)) posts.add(new int[]{x, z});
+        }
+        return posts;
+    }
+
+    /**
+     * The columns that carry the building: its floor and the foot of its walls. A sill, a barrel or a wood stack by the wall
+     * comes down to the ground too, but needs nothing under it; a stone stair does.
+     */
+    private boolean[] bearing() {
+        boolean[] out = new boolean[contact.length];
+        boolean any = false;
+        for (int z = 0; z < v.length; z++) for (int x = 0; x < v.width; x++) {
+            int i = z * v.width + x;
+            if (!contact[i]) continue;
+            boolean bears = low[i] < v.originY;
+            if (!bears) {
+                int high = 0;
+                while (high < 3 && low[i] + high < v.height && masonry(v.get(x, low[i] + high, z))) high++;
+                bears = high == 3;
+            }
+            out[i] = bears;
+            any |= bears;
+        }
+        return any ? out : contact;
+    }
+
+    private static boolean masonry(String s) {
+        return Sea.holds(s) && !s.contains("_log[") && !s.contains("_wood[") && !s.contains("barrel") && !s.contains("hay_block");
+    }
+
+    private boolean touches(boolean[] bears, int x, int z) {
+        return x >= 0 && z >= 0 && x < v.width && z < v.length && bears[z * v.width + x];
+    }
+
+    private static boolean post(int at, int from, int to) {
+        int n = Math.max(1, Math.round((to - from) / 5f));
+        for (int k = 0; k <= n; k++) if (at == from + Math.round(k * (to - from) / (float) n)) return true;
+        return false;
     }
 
     /** Lanterns under the ceilings of a building that comes without a single light: somewhere to live, not only to look at. */

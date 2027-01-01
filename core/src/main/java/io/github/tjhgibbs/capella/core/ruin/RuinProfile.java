@@ -135,6 +135,11 @@ public final class RuinProfile {
             case CHURCHES, ABBEYS, CATHEDRALS, PARTS -> SacredRuins.adjust(r, p, state);
             case TOWERS, WALLS, GARRISON, BRIDGES -> CastleRuins.adjust(r, p, state);
             case HOUSES, DOCKS, SHIPS, DOCKYARDS -> TownRuins.adjust(r, p, state);
+            case FOUNTAINS -> {
+                // Nothing to break into, and no floors to fall.
+                r.breaches = 0;
+                r.punch = 0;
+            }
         }
         return r;
     }

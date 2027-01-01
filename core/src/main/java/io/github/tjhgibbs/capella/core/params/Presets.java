@@ -201,6 +201,12 @@ public final class Presets {
                 p -> size(p, BuildingType.SENTRY_TOWER, 9, 9, 16).set(Params.ACCESS, Params.Access.LADDER));
         add("timberwatchtower", "Timber watchtower", "A compact timber-framed lookout on a stone base, with an open roofed watch gallery and ladder access.",
                 p -> size(p, BuildingType.TIMBER_WATCHTOWER, 9, 9, 12).set(Params.ACCESS, Params.Access.LADDER));
+        add("lighthouse", "Lighthouse", "A tapering sea light in red and white bands to climb, past a room on every floor to the watch room and the lamp, with the keeper's house at its foot.",
+                p -> size(p, BuildingType.LIGHTHOUSE, 17, 17, 42).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("timberlighthouse", "Timber lighthouse", "An eight-sided light of pale boards and dark posts on a fieldstone storey, under a copper cap, with the keeper's house at its foot.",
+                p -> size(p, BuildingType.TIMBER_LIGHTHOUSE, 15, 15, 28).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("pharos", "Pharos", "A lighthouse after the ancients: a square stage with a battlemented terrace, an eight-sided stage and a round one, in sandstone, and an open fire between columns at the top.",
+                p -> size(p, BuildingType.PHAROS, 21, 21, 60).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("barracks", "Barracks", "A buttressed stone garrison block with crow-stepped gables and a gable chimney: armoury and mess hall below, bunk dormitories up a switchback stair. Height adds storeys.",
                 p -> size(p, BuildingType.BARRACKS, 29, 13, 10));
         add("stables", "Stables", "A timber stable range under a gambrel roof and cupola: loose boxes with their own yard doors, tack room, feed store and a hayloft with a hoist door. Height adds lofts.",
@@ -236,6 +242,11 @@ public final class Presets {
                 p -> size(p, BuildingType.BOATHALL, 45, 17, 14));
         add("arsenal", "Arsenal", "A row of great galley halls behind one gabled front, joined by arches and a high walk.",
                 p -> size(p, BuildingType.BOATHALL, 73, 23, 22).set(Params.HALL_BAYS, 4).set(Params.QUAY_HEIGHT, 3).set(Params.STONE, Stone.SANDSTONE));
+        add("boathouse", "Boathouse", "A red boarded house standing over the water: a skiff in its berth below, rooms above, and a balcony out over the sea.",
+                p -> {
+                    Params.changeType(p, BuildingType.BOATHOUSE);
+                    p.set(Params.LIGHTING, Params.Lighting.BRIGHT);
+                });
         add("warehouse", "Harbour warehouse", "Storeys of goods behind a gabled front, with a hoist, a loading door on every floor and arches to the quay.",
                 p -> size(p, BuildingType.WAREHOUSE, 33, 17, 15));
         add("granary", "Great granary", "A towering harbour store: six floors of bins and gangways round a hoist well.",
@@ -257,6 +268,17 @@ public final class Presets {
                     p.set(Params.HOUSE_ROOF, Params.HouseRoof.HIP);
                     p.set(Params.HOUSE_LAYOUT, Params.HouseLayout.MANOR);
                 });
+        add("cabin", "Woodcutter's cabin", "Notched logs on a fieldstone footing, with a sleeping loft, a wide stone hearth and a store of split wood.",
+                p -> Params.changeType(p, BuildingType.CABIN));
+        add("fishercottage", "Fisherman's cottage", "A tall whitewashed cottage living over its net store: a stone stair outside, sea-green slates and a hoist in the gable.",
+                p -> Params.changeType(p, BuildingType.FISHER_COTTAGE));
+        add("manorhouse", "Tudor manor house", "A great half-timbered house between two cross wings: hall, parlour, library and kitchens below, four chambers and a gallery above.",
+                p -> {
+                    Params.changeType(p, BuildingType.MANOR_HOUSE);
+                    p.set(Params.HOUSE_ROOF, Params.HouseRoof.STEEP);
+                });
+        add("coachinginn", "Coaching inn", "A long street front with a carriageway through to a cobbled yard, galleried lodgings, a taproom and stables.",
+                p -> Params.changeType(p, BuildingType.COACHING_INN));
         // Walls: modular castle walls with open ends, for joining to towers (Fortification).
         add("curtainwall", "Curtain wall", "A modular castle wall with flush ends for joining towers. Buttresses and battlements face the builder's left as it is laid; the court side is plain.",
                 p -> size(p, BuildingType.CURTAIN_WALL, 40, 5, 12));
@@ -276,6 +298,14 @@ public final class Presets {
                         .set(Params.GATE_STYLE, Params.GateStyle.TIMBER));
         add("plainwall", "Low enclosure wall", "A low, solid castle boundary with stone coping; enable Wall walk to add a guarded deck.",
                 p -> size(p, BuildingType.PLAIN_WALL, 24, 5, 6).set(Params.WALKABLE, false));
+        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lantern on top.",
+                p -> Params.changeType(p, BuildingType.FOUNTAIN));
+        add("grandfountain", "Grand fountain", "Two pale bowls under a jet, each brimming over into the next, in a lobed basin up a step from the square.",
+                p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
+        add("villagewell", "Village well", "A stone curb over a deep shaft, with a jar on a windlass under a little shingled roof.",
+                p -> size(p, BuildingType.FOUNTAIN, 9, 9, 10).set(Params.FOUNTAIN, Params.Fountain.WELL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("wellhouse", "Well house", "A well under a pointed stone roof, open on all four sides through arches.",
+                p -> size(p, BuildingType.FOUNTAIN, 13, 13, 13).set(Params.FOUNTAIN, Params.Fountain.WELL_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
     }
 
     private static BuildingParams size(BuildingParams p, BuildingType type, int[] lwh) {

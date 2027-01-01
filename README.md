@@ -90,6 +90,23 @@ Press **H** to open the generator.
   colossal), *Towers* (bell tower, great west tower, spire tower, belfry, square keep, round
   watchtower, Gothic turret) and *Walls* (curtain wall, high curtain wall, arcaded wall, low
   enclosure wall). Hover a preset for a description.
+- **Houses**: `townhouse`, `cottage` and `farmhouse`, with their House layout and House roof settings, and four more on
+  plans of their own. Two are small: `cabin` (round logs, a fieldstone chimney and a sleeping loft up a ladder) and `fishercottage`
+  (rubble net store below, limewashed rooms above, reached by an outside stair). Two are big: `manorhouse` (a Tudor E-plan
+  in brick and timber framing, a hall between two wings) and `coachinginn` (an arch through to a galleried
+  yard, with taproom, lodgings and stables). House roof and Furnishings apply to all of them.
+- **Lighthouse** (`lighthouse`, with the towers). A round tower that narrows from a broad foot, 18 to 80 blocks to its
+  gallery and 11 to 25 across, with a room on every floor, and a stair, then a ladder, all the way up to the lamp. **Daymark** is red
+  or black bands, a red spiral, white, or bare stone. **Keeper's house** adds or leaves out the cottage at its foot.
+  `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
+  ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
+- **Fountains and wells** (`marketfountain`, `grandfountain`, `villagewell`, `wellhouse`, a group of their own). The market fountain is a stone column in a basin with a
+  spout on each side; the grand one is a four-lobed pool with bowls that brim over one into the next. They are up to 33 across and take any
+  stone. The water is placed as it would run, so it stays where it is.
+  The village well has a jar on a windlass under a small shingled roof; the well house is an arcaded stone one with a pointed roof. Both
+  are real shafts with a ladder out. The **Fountain** setting switches between the four.
+- **Side entrance** (wayside chapel, chapel, village and parish church): the door in the side and its porch. Switch it off for a plain
+  wall, for instance on a cliff.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
   has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
   porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
@@ -167,7 +184,8 @@ floats the building at the right level whatever the depth; `/capella place carra
   bare; **Sailcloth** is plain, striped, crossed or tanned; **Timber** picks the planking; **Gangplank** goes out to port or
   starboard and comes down at the *Quay height*.
 - **Dockyards**: `slipway` and `greatslip` (a hull on the stocks among climbable staging), `boathall` and `arsenal` (1 to 6
-  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well). **Ship on the stocks** runs from
+  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well), and
+  `boathouse` (a wet berth with a skiff in it, rooms above, and a balcony over the water). **Ship on the stocks** runs from
   an empty slip through keel and frames to a planked hull.
 
 Give neighbours the same **Quay height** (blocks from the water to the deck, 1 to 9) and their decks and gangplanks meet. Docks and yards grow from the shore
@@ -185,6 +203,9 @@ it; everything rebuilds itself round the change, and undo puts the land back, tr
 - **Meeting the land.** Each building is a *terrace* (a level yard, cut in and built up), a *foundation*, *draped* (walls that
   step with the slope) or *floating*. Its edge is an earth bank, a wall, or whichever suits the drop. Walls hold back cuts
   as well as fills. A tall walled terrace gets a parapet, corner look-outs and, where no link crosses it, a vaulted undercroft.
+- **Water.** Buildings take the water as they find it: stairs, slabs and posts under the real surface are waterlogged, those above it
+  are dry, and rooms below it stay dry behind their doors and windows. *Stilts to the bottom* carries the piles of a jetty, boathouse or quay down to the sea floor, however
+  deep; on any other *floating* building it puts posts under the floor. New docks and dockyards have it on.
 - **Joining up.** Doors, wall-walks and upper floors are connection points. Join two with an arcade, roofed gallery, flying
   arch, timber trestle, rope bridge, curtain wall, steps or a lit path. Links work out their own length, slope and piers, open
   a doorway where they arrive, and keep their piers off other buildings and paths.

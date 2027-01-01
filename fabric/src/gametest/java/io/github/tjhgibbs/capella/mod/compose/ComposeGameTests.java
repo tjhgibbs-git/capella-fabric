@@ -6,14 +6,17 @@ import io.github.tjhgibbs.capella.core.compose.Doors;
 import io.github.tjhgibbs.capella.core.compose.JsonOut;
 import io.github.tjhgibbs.capella.core.compose.Piece;
 import io.github.tjhgibbs.capella.core.compose.Project;
+import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.util.Json;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.LevelResource;
@@ -74,6 +77,63 @@ public class ComposeGameTests {
 
     private static void settled(GameTestHelper h, ComposeSite s) {
         h.assertTrue(!s.composing && !s.working() && s.result != null, "still building");
+    }
+
+    /** A pool with a stony bed: a jetty set down in it stands on the bed, wet below the surface and dry above it, and moves with its water. */
+    @GameTest(structure = EMPTY_64, maxTicks = 1200)
+    public void aJettyTakesTheWaterItStandsIn(GameTestHelper h) {
+        jetty(h, false);
+    }
+
+    /** The same pool frozen over. */
+    @GameTest(structure = EMPTY_64, maxTicks = 1200)
+    public void aJettyTakesTheWaterUnderIce(GameTestHelper h) {
+        jetty(h, true);
+    }
+
+    private static void jetty(GameTestHelper h, boolean frozen) {
+        int surface = 24;
+        for (int x = 0; x < 64; x++) for (int z = 0; z < 64; z++) {
+            int bed = x == 0 || z == 0 || x == 63 || z == 63 ? surface + 1 : 4 + (x / 9 + z / 7) % 4;
+            for (int y = 1; y <= surface; y++) h.getLevel().setBlock(h.absolutePos(new BlockPos(x, y, z)), (y <= bed ? Blocks.STONE : frozen && y == surface ? Blocks.ICE : Blocks.WATER).defaultBlockState(), 2);
+        }
+        BlockState[] before = snapshot(h);
+        ComposeSite s = ComposeServer.create(h.getLevel(), "gametest water");
+        Piece p = Piece.of("jetty", Presets.get("jetty").params(7).set(Params.LENGTH, 30));
+        BlockPos at = h.absolutePos(new BlockPos(14, surface + 1, 30));
+        p.x = at.getX();
+        p.y = at.getY();
+        p.z = at.getZ();
+        p.autoY = false;
+        h.startSequence().thenExecute(() -> edit(h, s, op("piece", "piece", p.toJson())))
+                .thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    wet(h, surface);
+                    int feet = 0;
+                    for (int x = 1; x < 63; x++) for (int z = 1; z < 63; z++) if (h.getBlockState(new BlockPos(x, 5 + (x / 9 + z / 7) % 4, z)).is(BlockTags.LOGS)) feet++;
+                    h.assertTrue(feet >= 6, "only " + feet + " piles reach the bed");
+                    Piece q = s.project.pieces.get(0).copy();
+                    q.y += 4;
+                    edit(h, s, op("piece", "piece", q.toJson()));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> {
+                    wet(h, surface);
+                    edit(h, s, op("remove", "id", s.project.pieces.get(0).id));
+                }).thenExecuteAfter(5, () -> {
+                }).thenWaitUntil(() -> settled(h, s)).thenExecute(() -> h.assertTrue(differs(before, snapshot(h)) == 0, "the water is not as it was: " + difference(before, snapshot(h)))).thenSucceed();
+    }
+
+    /** Everything that can hold water does below the surface, where the water is, and nothing above it; no air is left in it. */
+    private static void wet(GameTestHelper h, int surface) {
+        int built = 0;
+        for (int x = 1; x < 63; x++) for (int z = 1; z < 63; z++) for (int y = 9; y < 50; y++) {
+            BlockPos at = new BlockPos(x, y, z);
+            BlockState b = h.getBlockState(at);
+            if (!b.isAir() && !b.is(Blocks.WATER) && !b.is(Blocks.ICE)) built++;
+            if (y <= surface) h.assertTrue(!b.isAir(), "air in the water at " + at.toShortString());
+            if (b.hasProperty(BlockStateProperties.WATERLOGGED)) h.assertTrue(b.getValue(BlockStateProperties.WATERLOGGED) == y <= surface, b + " at " + at.toShortString());
+        }
+        h.assertTrue(built > 100, "nothing was built");
     }
 
     @GameTest(structure = EMPTY_64, maxTicks = 1200)

@@ -205,6 +205,7 @@ public final class Doors {
     public Fit fit(int x, int y, int z, int dx, int dz, Door.Kind kind) {
         // What carries a road has no indoors.
         if (type.group == Params.Group.BRIDGES) return new Fit(null, x, y, z, dx, dz, kind.height, "bridge");
+        if (type.group == Params.Group.FOUNTAINS) return new Fit(null, x, y, z, dx, dz, kind.height, "fountain");
         int vx = x + v.originX, vy = y + v.originY, vz = z + v.originZ, side = side(dx, dz);
         Object at = resolve(side, across(side, vx, vz), vy, inward(side, vx, vz), kind, 3, false);
         // Pointed at from indoors, the wall's outside is the far side.
@@ -774,9 +775,9 @@ public final class Doors {
         return !passable(k);
     }
 
-    /** Whether there is a floor to step on to behind the wall. */
+    /** Whether there is a floor to step on to behind the wall, and not a hearth. */
     private boolean stands(int d, int c, int y, int in) {
-        return in < reach(d) && clear(d, c, y, in) && at(d, c, y - 1, in) == 1 && (at(d, c, y - 1, in + 1) == 1 || at(d, c, y, in + 1) != 0);
+        return in < reach(d) && clear(d, c, y, in) && !v.get(x(d, c, in), y, z(d, c, in)).contains("candle") && at(d, c, y - 1, in) == 1 && (at(d, c, y - 1, in + 1) == 1 || at(d, c, y, in + 1) != 0);
     }
 
     /** Whether a way through a castle's wall would come out in the open at the far side. */

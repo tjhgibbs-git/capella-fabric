@@ -100,7 +100,7 @@ final class VariationGrid implements AutoCloseable {
                 case Param.Num n -> p.set(n, p.num(n) + rng.nextGaussian() * variety.amount * (n.max() - n.min()));
                 // Sizes move across the type's own range, so a chapel varies as visibly as a cathedral.
                 case Param.Int i when i == Params.LENGTH || i == Params.WIDTH || i == Params.HEIGHT -> {
-                    int[] r = Params.range(i, base.get(Params.TYPE));
+                    int[] r = Params.range(i, base);
                     p.set(i, (int) Math.round(p.integer(i) + rng.nextGaussian() * variety.amount * 2.5 * (r[1] - r[0])));
                 }
                 // Heights vary relative to themselves; small counts by whole steps.

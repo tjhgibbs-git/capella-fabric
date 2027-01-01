@@ -22,6 +22,7 @@ public final class BlockColors {
 
     static {
         // Bark (log side) colours.
+        put("water", 0x3F76E4);
         put("oak_log", 0x6D5532); put("oak_wood", 0x6D5532);
         put("spruce_log", 0x3B2812); put("spruce_wood", 0x3B2812);
         put("birch_log", 0xD8D7D2); put("birch_wood", 0xD8D7D2);

@@ -82,6 +82,8 @@ public final class BuildingGenerator {
             return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
                     new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
         }
+        if (params.get(Params.TYPE) == Params.BuildingType.FOUNTAIN) return generateFountain(params, turns);
+        if (params.get(Params.TYPE).lighthouse()) return generateLighthouse(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.COURTYARD) return generateCourtyard(params, turns);
         if (params.get(Params.TYPE).fortification()) return generateFortification(params, turns);
         if (params.get(Params.TYPE) == Params.BuildingType.GREAT_TOWER) return generateGreatTower(params, turns);
@@ -163,6 +165,28 @@ public final class BuildingGenerator {
     private static GeneratedBuilding generatePart(BuildingParams params, int turns, int[] levels) {
         long start = System.nanoTime();
         Volume volume = io.github.tjhgibbs.capella.core.small.Masses.build(params, turns, levels);
+        Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private static GeneratedBuilding generateLighthouse(BuildingParams params, int turns) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Lighthouse.build(params, turns);
+        Finish.apply(volume, params);
+        Ruin.apply(volume, params, turns, 0);
+        Normalize.normalizeVolume(volume);
+        var out = ToBlockVolume.convert(volume, 0, 0, 0);
+        return new GeneratedBuilding(params.copy(), Math.floorMod(turns, 4), out, Map.of(),
+                new GeneratedBuilding.Timings(0, (System.nanoTime() - start) / 1_000_000));
+    }
+
+    private static GeneratedBuilding generateFountain(BuildingParams params, int turns) {
+        long start = System.nanoTime();
+        Volume volume = io.github.tjhgibbs.capella.core.small.Fountains.build(params, turns);
         Finish.apply(volume, params);
         Ruin.apply(volume, params, turns, 0);
         Normalize.normalizeVolume(volume);

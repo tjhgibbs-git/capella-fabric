@@ -264,6 +264,9 @@ public final class Composer {
         links.keySet().removeIf(id -> p.link(id) == null);
         lookouts(all, built, joined);
         fell(all, grounds);
+        List<Cells> afloat = new ArrayList<>();
+        for (Piece piece : p.pieces) if (piece.type().harbour()) afloat.add(built.get(piece.id).cells());
+        Sea.settle(all, grounds, afloat);
         connect(all);
         return new Result(all, info, linkInfo);
     }

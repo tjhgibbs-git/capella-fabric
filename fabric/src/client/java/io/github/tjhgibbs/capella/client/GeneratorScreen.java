@@ -97,6 +97,7 @@ public final class GeneratorScreen extends Screen {
     private GeneratedBuilding building;
     private BuildingViews views;
     private boolean shownGate;
+    private Params.Fountain shownFountain;
     /** The last building's views, kept on screen until the new building's first view is ready (no blank flash). */
     private BuildingViews previousViews;
     private boolean lookedAround;
@@ -272,6 +273,7 @@ public final class GeneratorScreen extends Screen {
 
         shownType = params.get(Params.TYPE);
         shownGate = params.bool(Params.GATEHOUSE);
+        shownFountain = params.get(Params.FOUNTAIN);
         settings.clear();
         settings.bounds(x + 2, bodyTop() + 12, w - 2, by - 2 - bodyTop() - 12);
         int iw = settings.innerWidth();
@@ -508,8 +510,8 @@ public final class GeneratorScreen extends Screen {
         dirty = true;
         changedAt = System.currentTimeMillis();
         remember();
-        if (params.bool(Params.GATEHOUSE) != shownGate) {
-            // The gate's own settings appear and disappear with the gatehouse.
+        if (params.bool(Params.GATEHOUSE) != shownGate || params.get(Params.FOUNTAIN) != shownFountain) {
+            // The gate's own settings appear and disappear with the gatehouse; each kind of fountain has its own sizes.
             rememberScroll();
             rebuildWidgets();
             return;

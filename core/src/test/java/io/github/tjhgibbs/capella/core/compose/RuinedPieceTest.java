@@ -56,6 +56,26 @@ class RuinedPieceTest {
         }
     }
 
+    /** A fountain keeps every drop where it was when it is set in a site, whole or broken. */
+    @Test
+    void aFountainIsTheSameInCompose() {
+        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) for (Ruination state : Ruination.values()) {
+            BuildingParams p = Presets.get(id).params(4).set(Params.RUINATION, state);
+            var ghost = Composer.shape(p.encode(), 1).volume();
+            Project project = new Project();
+            Piece a = Piece.of(id, p);
+            a.turns = 1;
+            project.add(a);
+            Composer.Result r = new Composer().compose(project, Ground.of((x, z) -> LAND));
+            int y0 = r.pieces().get(a.id).y(), wrong = 0;
+            for (int y = 0; y < ghost.height; y++) for (int z = 0; z < ghost.length; z++) for (int x = 0; x < ghost.width; x++) {
+                String want = ghost.get(x, y, z), got = world(r).at(x - ghost.originX, y0 + y - ghost.originY, z - ghost.originZ);
+                if (!StateIds.isAir(want) && !want.equals(got) || StateIds.isAir(want) && got.contains("water")) wrong++;
+            }
+            assertEquals(0, wrong, id + " " + state);
+        }
+    }
+
     /** A link made between whole buildings finds the nearest floor that is left, or says why it cannot be built. Its ends always meet a floor. */
     @Test
     void linksFollowABuildingIntoRuin() {

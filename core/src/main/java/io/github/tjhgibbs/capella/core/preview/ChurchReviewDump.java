@@ -45,7 +45,7 @@ public final class ChurchReviewDump {
         for (int i = 1; i < n; i++) {
             String s = v.palette().get(i), id = s.indexOf('[') < 0 ? s : s.substring(0, s.indexOf('['));
             colours[i] = BlockColors.rgb(s);
-            clear[i] = id.contains("glass");
+            clear[i] = id.contains("glass") || id.endsWith(":water");
             shapes[i] = id.endsWith("air") || id.endsWith(":light") ? new double[0][] : shape(id, s);
             glow[i] = id.endsWith("lantern") || id.endsWith("torch") || s.contains("lit=true") ? 1 : 0;
         }

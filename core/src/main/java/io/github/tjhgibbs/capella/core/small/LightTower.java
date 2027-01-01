@@ -2,11 +2,6 @@ package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.params.Params;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 /**
  * A light tower to climb: a square stair winding up inside the walls past a room on every floor, to a lamp house with a
  * gallery round it. Of dressed stone with chamfered corners on a quay, of braced and boarded timber on a jetty.
@@ -22,11 +17,7 @@ final class LightTower {
     /** Standing level of the lamp gallery. */
     final int gallery;
 
-    private record Step(int x, int z, int stand, String facing) {
-    }
-
-    private final List<Step> stair = new ArrayList<>();
-    private final Set<Long> open = new HashSet<>();
+    private final SquareStair stair;
 
     /** @param in half the clear room (2 to 4): the tower is 2 in + 1 clear, plus its walls */
     LightTower(Wharf q, int cx, int cz, int in, int storeys, boolean timber) {
@@ -43,6 +34,9 @@ final class LightTower {
         this.storeys = storeys;
         this.timber = timber;
         gallery = y + STOREY * storeys;
+        int[] floors = new int[storeys + 1];
+        for (int i = 0; i <= storeys; i++) floors[i] = y + i * STOREY;
+        stair = new SquareStair(m, s, cx, cz, in, floors);
     }
 
     static int outer(int in, boolean timber) {
@@ -50,13 +44,12 @@ final class LightTower {
     }
 
     void build() {
-        planStair();
         for (int i = 0; i < storeys; i++) storey(i);
         if (timber) timberFoot();
         else plinth();
         gallery();
         lampHouse();
-        climb();
+        stair.climb(this::furnish);
         door();
     }
 
@@ -264,91 +257,30 @@ final class LightTower {
         for (int h = gallery + 3; h <= top; h++) if (m.air(cx, h, cz)) m.set(cx, h, cz, "minecraft:iron_chain", "axis", "y");
     }
 
-    // ---- The stair ----------------------------------------------------------------------------
-
-    /** Round the walls clockwise from the north-west: six rises to a storey, flat at the corners and two cells at each floor. */
-    private void planStair() {
-        List<int[]> ring = new ArrayList<>();
-        for (int i = -in; i < in; i++) ring.add(new int[]{i, -in});
-        for (int i = -in; i < in; i++) ring.add(new int[]{in, i});
-        for (int i = in; i > -in; i--) ring.add(new int[]{i, in});
-        for (int i = in; i > -in; i--) ring.add(new int[]{-in, i});
-        int c = 1, stand = y;
-        for (int i = 0; i < storeys; i++) {
-            int to = y + (i + 1) * STOREY;
-            while (stand < to) {
-                int[] at = ring.get(c % ring.size()), before = ring.get((c - 1 + ring.size()) % ring.size());
-                boolean corner = Math.abs(at[0]) == in && Math.abs(at[1]) == in;
-                if (!corner) stand++;
-                stair.add(new Step(cx + at[0], cz + at[1], stand, corner ? null : Mason.dir(at[0] - before[0], at[1] - before[1])));
-                c++;
-            }
-            c++;
-        }
-    }
-
-    private void climb() {
-        // Headroom is cut through every floor first, so that a flight never clears the one above it.
-        for (Step t : stair) for (int h = t.stand; h <= t.stand + 2; h++) m.clear(t.x, h, t.z);
-        for (Step t : stair) {
-            if (t.facing == null) {
-                m.set(t.x, t.stand - 1, t.z, s.timber);
-                continue;
-            }
-            m.stairs(t.x, t.stand - 1, t.z, s.timberStairs, t.facing, false);
-            if (t.stand - 2 >= y && m.air(t.x, t.stand - 2, t.z)) m.stairs(t.x, t.stand - 2, t.z, s.timberStairs, opposite(t.facing), true);
-        }
-        for (Step t : stair) for (int h = t.stand; h <= t.stand + 1; h++) open.add((long) (t.x + 4096) << 32 | (long) (h + 512) << 16 | t.z + 4096);
-        for (int i = 0; i <= storeys; i++) {
-            int stand = y + i * STOREY;
-            // Rails round the stairwell, where one could step off the floor into it.
-            for (Step t : stair) {
-                if (t.stand > stand - 1 || t.stand < stand - 3) continue;
-                int ix = Math.abs(t.x - cx) == in ? t.x - Integer.signum(t.x - cx) : t.x, iz = Math.abs(t.z - cz) == in ? t.z - Integer.signum(t.z - cz) : t.z;
-                if (ix != t.x && iz != t.z || !m.air(ix, stand, iz) || m.air(ix, stand - 1, iz)) continue;
-                m.set(ix, stand, iz, s.timberTrapdoor, "facing", ix != t.x ? Mason.dir(ix - t.x, 0) : Mason.dir(0, iz - t.z), "open", "true", "half", "bottom");
-            }
-            if (i < storeys) furnish(i, stand);
-        }
-    }
-
-    private static String opposite(String f) {
-        return switch (f) {
-            case "north" -> "south";
-            case "south" -> "north";
-            case "east" -> "west";
-            default -> "east";
-        };
-    }
-
     /** Things in the middle of the floor, off the stair: stores below, the keeper's room, then oil and rope. */
     private void furnish(int i, int stand) {
         if (m.air(cx, stand + STOREY - 2, cz) && !m.air(cx, stand + STOREY - 1, cz) && (i % 2 == 0 || in < 3))
             m.set(cx, stand + STOREY - 2, cz, "minecraft:lantern", "hanging", "true");
         if (!furnish) return;
         if (in < 3) {
-            if (i > 0) put(cx, stand, cz, "minecraft:barrel", "facing", "up");
+            if (i > 0) stair.put(cx, stand, cz, "minecraft:barrel", "facing", "up");
             return;
         }
         if (i == 0) {
             HarbourKit.cargo(m, s, seed, cx, cx + 1, stand, cz, cz + 1, 2);
         } else if (i % 2 == 1) {
             String bed = s.carpet.replace("_carpet", "_bed");
-            put(cx + 1, stand, cz - 1, bed, "part", "head", "facing", "east");
-            put(cx, stand, cz - 1, bed, "part", "foot", "facing", "east");
-            put(cx + 1, stand, cz, "minecraft:barrel", "facing", "up");
-            put(cx + 1, stand + 1, cz, "minecraft:candle", "candles", "2", "lit", "true");
-            put(cx + 1, stand, cz + 1, "minecraft:chest", "facing", "west");
+            stair.put(cx + 1, stand, cz - 1, bed, "part", "head", "facing", "east");
+            stair.put(cx, stand, cz - 1, bed, "part", "foot", "facing", "east");
+            stair.put(cx + 1, stand, cz, "minecraft:barrel", "facing", "up");
+            stair.put(cx + 1, stand + 1, cz, "minecraft:candle", "candles", "2", "lit", "true");
+            stair.put(cx + 1, stand, cz + 1, "minecraft:chest", "facing", "west");
         } else {
-            put(cx - 1, stand, cz, "minecraft:barrel", "facing", "up");
-            put(cx - 1, stand, cz + 1, "minecraft:barrel", "facing", "up");
-            put(cx - 1, stand + 1, cz + 1, "minecraft:barrel", "facing", "south");
-            put(cx + 1, stand, cz, "minecraft:cauldron");
+            stair.put(cx - 1, stand, cz, "minecraft:barrel", "facing", "up");
+            stair.put(cx - 1, stand, cz + 1, "minecraft:barrel", "facing", "up");
+            stair.put(cx - 1, stand + 1, cz + 1, "minecraft:barrel", "facing", "south");
+            stair.put(cx + 1, stand, cz, "minecraft:cauldron");
         }
-    }
-
-    private void put(int x, int h, int z, String name, String... props) {
-        if (m.air(x, h, z) && !open.contains((long) (x + 4096) << 32 | (long) (h + 512) << 16 | z + 4096)) m.set(x, h, z, name, props);
     }
 
     /** The way in, from the landward side, under a pointed head. */
