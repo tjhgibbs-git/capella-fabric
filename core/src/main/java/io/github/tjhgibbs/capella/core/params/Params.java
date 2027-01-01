@@ -414,7 +414,7 @@ public final class Params {
         if (p == LENGTH) return type != BuildingType.TOWER;
         if (p == BELFRY) return type == BuildingType.CHAPEL || type == BuildingType.PARISH;
         if (type.detailedChurch()) return p == FURNISHINGS || type == BuildingType.TOWN_CHURCH && (p == PORCH || p == TOWER_CAP || p == TRACERY);
-        if (p == PORCH) return type == BuildingType.PARISH;
+        if (p == PORCH) return type == BuildingType.PARISH || type == BuildingType.CHAPEL;
         if (p == TOWER_CAP) return type != BuildingType.CHAPEL;
         if (p == TRACERY) return type != BuildingType.TOWER;
         return !small;
@@ -511,8 +511,8 @@ public final class Params {
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
-            case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TRACERY, STONE);
-            case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, STONE);
+            case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, PORCH, TRACERY, STONE);
+            case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, PORCH, STONE);
             case TOWN_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, TOWER_CAP, PORCH, STONE);
             case ROUND_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, STONE);
             case STAVE_CHURCH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, SHIP_TIMBER, FURNISHINGS, STONE);

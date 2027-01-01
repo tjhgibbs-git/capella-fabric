@@ -105,6 +105,8 @@ Press **H** to open the generator.
   stone. The water is placed as it would run, so it stays where it is.
   The village well has a jar on a windlass under a small shingled roof; the well house is an arcaded stone one with a pointed roof. Both
   are real shafts with a ladder out. The **Fountain** setting switches between the four.
+- **Side entrance** (wayside chapel, chapel, village and parish church): the door in the side and its porch. Switch it off for a plain
+  wall, for instance on a cliff.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
   has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
   porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
