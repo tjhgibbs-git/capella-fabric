@@ -58,7 +58,7 @@ public final class SmallChurch {
         // A compact chapel keeps to one moulding course: no drip moulds, shafts or carved panels.
         Volume v = Detailer.detail(plain, turns, Kits.small(spec.stone()), spec.seed(), 0, List.of(),
                 new Detailer.Options(false, false, false, !b.compact, !b.compact, !b.compact, false, true));
-        if (spec.kind() != Kind.TOWER) undress(v, plain);
+        if (spec.kind() != Kind.TOWER) undress(v, plain, Math.floorMod(turns, 4));
         Normalize.normalizeVolume(v);
         // Explicit excavation cells survive sparse exports, which normally skip air.
         // Apply after masonry detail so negative-space cells cannot be mistaken for stone.
@@ -80,9 +80,12 @@ public final class SmallChurch {
 
     /**
      * Takes the detailer's work off the walls inside: drip moulds keep off rain, and panels and shafts in a room this size leave
-     * no plain wall for the timber and the furniture to stand against.
+     * no plain wall for the timber and the furniture to stand against. Nor does it get the west front, which is drawn to match
+     * on both sides of the door: panels cut wherever there is room for one would spoil that.
      */
-    private static void undress(Volume v, Volume plain) {
+    private static void undress(Volume v, Volume plain, int turns) {
+        // The way west, turned as the church is.
+        int wx = new int[]{-1, 0, 1, 0}[turns], wz = new int[]{0, -1, 0, 1}[turns];
         int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ;
         boolean[] out = new boolean[v.length()];
         ArrayDeque<int[]> q = new ArrayDeque<>();
@@ -101,6 +104,14 @@ public final class SmallChurch {
             if (!plain.contains(x, y, z)) continue;
             BlockState was = plain.isAirAt(x, y, z) ? null : plain.at(x, y, z), is = v.isAirAt(x, y, z) ? null : v.at(x, y, z);
             if (was == null ? is == null : is != null && was.key().equals(is.key())) continue;
+            // On a face looking west: cut into it, or standing a block out from it.
+            boolean west = was != null ? !plain.contains(x + wx, y, z + wz) || out[v.index(x + wx, y, z + wz)]
+                    : out[v.index(x, y, z)] && plain.contains(x - wx, y, z - wz) && !plain.isAirAt(x - wx, y, z - wz);
+            if (west) {
+                if (was == null) v.setId(x, y, z, 0, RasterPass.NONE);
+                else v.set(x, y, z, was, RasterPass.DECORATION);
+                continue;
+            }
             boolean open = false, room = was == null && !out[v.index(x, y, z)];
             for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
                 if (!v.contains(x + d[0], y, z + d[1])) open = true;
@@ -192,6 +203,8 @@ public final class SmallChurch {
     final double seed;
     /** The walls inside: the same stone with no moss and no odd light or dark block in it. */
     final Style.Mix calm;
+    /** The outer walls: the palette, less moss and brick, which gather into patches that read as damage on a sound wall. */
+    final Style.Mix outer;
     private final int interiorVariant, sanctuaryRise, porchSide, porchDepth, porchWidth;
     private final long layoutSeed;
     final List<int[]> excavation = new ArrayList<>();
@@ -218,6 +231,7 @@ public final class SmallChurch {
         this.st = Style.of(spec.stone());
         this.seed = spec.seed();
         this.m = new Mason(spec.seed());
+        this.outer = spec.kind() == Kind.TOWER ? st.wall : st.wall.without("mossy_stone_bricks", "mud_bricks");
         this.calm = st.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
         this.rooms = new ChurchRooms(this);
         Random layout = new Random(spec.seed() ^ 0x434150454c4c41L);
@@ -239,13 +253,13 @@ public final class SmallChurch {
 
     // ---- materials ----------------------------------------------------------------------------
 
-    /** Darker, mossier courses at the foot of a wall. */
+    /** Darker courses at the foot of a wall. */
     private static double grad(int y) {
         return y <= 0 ? 0.22 : y <= 2 ? 0.12 : y <= 4 ? 0.05 : 0;
     }
 
     void wall(int x, int y, int z) {
-        m.set(x, y, z, st.wall.block(seed, x, y, z, grad(y)));
+        m.set(x, y, z, outer.block(seed, x, y, z, grad(y)));
     }
 
     void innerWall(int x, int y, int z) {

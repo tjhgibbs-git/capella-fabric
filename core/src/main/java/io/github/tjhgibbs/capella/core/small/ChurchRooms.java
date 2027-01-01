@@ -75,6 +75,11 @@ final class ChurchRooms {
             lantern(cx + 1, clock - 1, -1);
             lantern(cx + 1, bells - 1, 0);
             lantern(cx + 1, ht - 2, 1);
+            // Under a roof the top is a garret, and something is kept in it.
+            if (!c.flatTop()) for (int z : new int[]{1, -1}) if (m.air(cx + 1, ht, z) && !m.air(cx + 1, ht - 1, z)) {
+                chest(cx + 1, ht, z, "west");
+                break;
+            }
             return;
         }
         for (int y = 0; y < RINGING; y++) m.set(cx - in, y, -in, "minecraft:ladder", "facing", "south");
@@ -238,7 +243,7 @@ final class ChurchRooms {
             if (shell) for (int y = 0; y < top; y++) c.wall(x, y, z);
             else m.set(x, 0, z, st.floorField.block(seed, x, 0, z, 0));
             // The lead: a step up a block, boarded under.
-            m.set(x, top - 1, z, shell ? st.wall.block(seed, x, top - 1, z, 0) : st.lining);
+            m.set(x, top - 1, z, shell ? c.outer.block(seed, x, top - 1, z, 0) : st.lining);
             m.stairs(x, top, z, st.roof.stairs(seed, x, top, z, 0), Mason.dir(0, -s), false);
         }
         for (int x = v0; x <= v1; x++) m.stairs(x, low, s * (wall + 1), st.roof.stairs(seed, x, low, s * (wall + 1), 0), Mason.dir(0, -s), false);

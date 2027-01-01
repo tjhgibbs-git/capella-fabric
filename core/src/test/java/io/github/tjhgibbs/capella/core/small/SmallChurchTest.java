@@ -102,6 +102,35 @@ class SmallChurchTest {
         assertTrue(kinds.containsAll(List.of("ringing chamber", "clock chamber", "belfry", "tower top", "loft", "vestry", "crypt", "pulpit", "chancel")), kinds.toString());
     }
 
+    /** Seen from the west, the two sides of the front stand out and step back alike, whichever way the church is turned. */
+    @Test
+    void theWestFrontIsTheSameOnBothSidesOfTheDoor() {
+        List<String> bad = new ArrayList<>();
+        for (SmallChurch.Spec spec : spread(40)) for (int turns = 0; turns < 4; turns++) {
+            Volume v = SmallChurch.build(spec, turns);
+            int half = spec.belfry() == SmallChurch.Belfry.TOWER ? 3 : Math.min(4, (spec.width() - 1) / 2 - 1);
+            for (int y = 0; y < v.minY + v.sizeY; y++) for (int z = 1; z <= half; z++) {
+                int a = front(v, y, z, turns), b = front(v, y, -z, turns);
+                if (a != b) bad.add(y + " " + z + ": " + a + " and " + b + " turned " + turns + " " + spec);
+            }
+        }
+        assertTrue(bad.isEmpty(), bad.size() + ":\n" + String.join("\n", bad.subList(0, Math.min(30, bad.size()))));
+    }
+
+    /** How far in from the west the first block is, as far as the inside of the wall. */
+    private static int front(Volume v, int y, int z, int turns) {
+        for (int x = -4; x <= 1; x++) {
+            int tx = x, tz = z;
+            for (int i = 0; i < turns; i++) {
+                int nx = -tz;
+                tz = tx;
+                tx = nx;
+            }
+            if (v.contains(tx, y, tz) && !v.isAirAt(tx, y, tz)) return x;
+        }
+        return 2;
+    }
+
     @Test
     void laddersLanternsAndBellsAreHeldAndNothingFloats() {
         List<String> bad = new ArrayList<>();
