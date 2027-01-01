@@ -36,6 +36,8 @@ final class GothicBridge {
     private final Cutwaters cut;
     private final int abut, pierW, span;
     final Params.BridgeBuildings buildings;
+    /** The stone viaduct: half-round arches on slim piers with flat buttresses. */
+    private final boolean round;
     final List<Tier> tiers = new ArrayList<>();
     /** Piers made broad for what stands on them, {first, last} along the bridge; empty without buildings. */
     final List<int[]> broad = new ArrayList<>();
@@ -63,13 +65,14 @@ final class GothicBridge {
         m = new Mason(seed);
         s = Style.of(p.get(Params.STONE));
         wall = s.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
+        round = p.get(Params.TYPE) == Params.BuildingType.STONE_VIADUCT;
         form = p.get(Params.BRIDGE_ARCH);
-        walk = p.get(Params.BRIDGE_WALKWAYS);
-        parapet = p.get(Params.BRIDGE_PARAPET);
-        cut = p.get(Params.CUTWATERS);
-        buildings = p.get(Params.BRIDGE_BUILDINGS);
-        span = p.integer(Params.BRIDGE_SPAN);
-        pierW = span >= 8 ? 5 : 3;
+        walk = round ? BridgeWalkways.DECK : p.get(Params.BRIDGE_WALKWAYS);
+        parapet = round ? BridgeParapet.SOLID : p.get(Params.BRIDGE_PARAPET);
+        cut = round ? Cutwaters.CAPPED : p.get(Params.CUTWATERS);
+        buildings = round ? Params.BridgeBuildings.NONE : p.get(Params.BRIDGE_BUILDINGS);
+        span = round ? 11 : p.integer(Params.BRIDGE_SPAN);
+        pierW = !round && span >= 8 ? 5 : 3;
         layoutTiers();
         abut = tiers.size() > 1 && walk.galleries() ? 5 : 3;
         layoutBroad();
@@ -143,7 +146,7 @@ final class GothicBridge {
     // ---- Layout --------------------------------------------------------------------------------
 
     private void layoutTiers() {
-        int n = Math.clamp(p.integer(Params.BRIDGE_TIERS), 1, 3);
+        int n = round ? 1 : Math.clamp(p.integer(Params.BRIDGE_TIERS), 1, 3);
         // Upper tiers take the chosen height each; the lowest keeps at least eight blocks.
         while (n > 1 && h - 7 * (n - 1) < 8) n--;
         int upper = n == 1 ? 0 : Math.clamp(p.integer(Params.BRIDGE_TIER_HEIGHT), 7, (h - 8) / (n - 1));
@@ -283,6 +286,10 @@ final class GothicBridge {
      * Negative where the column is outside the arch.
      */
     double rise(double dx, double a, double o) {
+        if (round) {
+            double q = (a + o) * (a + o) - dx * dx;
+            return q < 0 ? -1 : Math.sqrt(q);
+        }
         if (form == BridgeArch.FOUR_CENTRED) {
             double r1 = 0.45 * a, r2 = 2.0 * a, th = Math.toRadians(50), cs = Math.cos(th), sn = Math.sin(th);
             double c1 = a - r1;
@@ -331,7 +338,8 @@ final class GothicBridge {
 
     private void build() {
         for (Tier t : tiers) arcade(t);
-        cutwaters();
+        if (round) buttresses();
+        else cutwaters();
         Tier top = tiers.get(tiers.size() - 1);
         deck();
         broadPiers();
@@ -412,6 +420,41 @@ final class GothicBridge {
                 if (k == dep - j + 1) m.stairs(x, y, zz, s.trim.stairs(seed, x, y, zz, 0), side < 0 ? "south" : "north", false);
                 else stone(x, y, zz, true);
             }
+        }
+    }
+
+    /**
+     * The viaduct's piers: dressed imposts where the arches spring, and a flat buttress up each face to the cornice,
+     * a row deeper below the springing and, on a tall pier, deeper again at the foot.
+     */
+    private void buttresses() {
+        Tier t = tiers.get(0);
+        List<int[]> piers = new ArrayList<>(t.piers);
+        piers.add(new int[]{0, abut - 1});
+        piers.add(new int[]{l - abut, l - 1});
+        int spring = t.crown;
+        for (Arch a : t.arches) spring = Math.min(spring, a.spring);
+        int low = -h + (spring + h) * 2 / 5;
+        for (int[] pier : piers) {
+            for (int x = pier[0]; x <= pier[1]; x++) for (int side : new int[]{-1, 1}) {
+                int z = side < 0 ? z0 : z1;
+                String back = side < 0 ? "south" : "north";
+                for (int y = -h; y <= -2; y++) m.set(x, y, z + side, (y == -h ? s.plinth : y == spring - 1 ? s.trim : wall).block(seed, x, y, z + side, 0));
+                int tall = spring + h >= 8 ? 3 : 2;
+                for (int k = 2; k <= tall; k++) {
+                    int top = k == 2 ? spring - 2 : low;
+                    if (top <= -h) continue;
+                    for (int y = -h; y < top; y++) m.set(x, y, z + k * side, (y == -h ? s.plinth : wall).block(seed, x, y, z + k * side, 0));
+                    m.stairs(x, top, z + k * side, s.trim.stairs(seed, x, top, z + k * side, 0), back, false);
+                }
+            }
+            for (int x = pier[0]; x <= pier[1]; x++) for (int z = z0; z <= z1; z++) if (!m.air(x, spring - 1, z)) stone(x, spring - 1, z, true);
+        }
+        // Along the span too, a tall pier is broader at the foot.
+        if (spring + h >= 8) for (int[] pier : t.piers) for (int z = z0 - 2; z <= z1 + 2; z++) for (int end : new int[]{-1, 1}) {
+            int x = end < 0 ? pier[0] - 1 : pier[1] + 1;
+            for (int y = -h; y < low; y++) m.set(x, y, z, (y == -h ? s.plinth : wall).block(seed, x, y, z, 0));
+            m.stairs(x, low, z, s.trim.stairs(seed, x, low, z, 0), end < 0 ? "east" : "west", false);
         }
     }
 
@@ -554,6 +597,18 @@ final class GothicBridge {
         Tier bottom = tiers.get(0);
         for (int[] pier : bottom.piers) {
             Cutwaters f = feature(pier);
+            if (round) for (int z : new int[]{z0, z1}) {
+                // A pedestal in the parapet over each pier, a lamp on every one.
+                int mid = (pier[0] + pier[1]) / 2;
+                for (int x = pier[0]; x <= pier[1]; x++) {
+                    stone(x, -1, z + (z == z0 ? -1 : 1), true);
+                    stone(x, 1, z, x == mid);
+                }
+                stone(mid, 0, z, true);
+                m.slab(pier[0], 2, z, s.trim.slab(seed, pier[0], 2, z, 0), false);
+                m.slab(pier[1], 2, z, s.trim.slab(seed, pier[1], 2, z, 0), false);
+                m.set(mid, 2, z, "minecraft:lantern", "hanging", "false");
+            }
             if (f == Cutwaters.CAPPED) continue;
             int dep = depth(pier), mid = (pier[0] + pier[1]) / 2;
             for (int side : new int[]{-1, 1}) {
