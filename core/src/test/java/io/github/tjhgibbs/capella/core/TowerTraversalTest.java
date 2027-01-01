@@ -51,7 +51,7 @@ class TowerTraversalTest {
             assertEquals(floors, TowerInterior.floorLevels(BuildingParams.decode(p.encode())));
         }
         assertTrue(layouts.size() >= 4, layouts.toString());
-        var p = Presets.get("roundwatchtower").params(7).set(Params.HEIGHT, 48).set(Params.VARY_FLOORS, false);
+        var p = Presets.get("roundwatchtower").params(7).set(Params.HEIGHT, 48).set(Params.FLOOR_HEIGHT, 6).set(Params.VARY_FLOORS, false);
         assertEquals(List.of(0, 6, 12, 18, 24, 30, 36, 42, 48), TowerInterior.floorLevels(p));
         p.set(Params.FLOOR_HEIGHT, 12);
         assertEquals(List.of(0, 12, 24, 36, 48), TowerInterior.floorLevels(p));
