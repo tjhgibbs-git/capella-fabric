@@ -93,7 +93,11 @@ public final class GreatTower {
         Volume v = g.m.toVolume(0);
         int fill = v.intern(Blockstates.makeState("minecraft:bedrock"));
         g.forInside((x, y, z) -> v.setId(x, y, z, fill, RasterPass.STRUCTURE));
-        Volume dressed = Detailer.detail(v, 0, Kits.small(spec.stone()), spec.seed(), 0, courses, Detailer.Options.GRAND);
+        Detailer.Kit kit = Kits.small(spec.stone());
+        // No moss in the shadows of the arcades: on this scale it reads as green paint.
+        List<String> shadow = kit.shadow().stream().filter(n -> !n.contains("mossy")).toList();
+        if (!shadow.isEmpty()) kit = new Detailer.Kit(kit.body(), kit.trim(), kit.courseBlock(), kit.courseStairs(), kit.plinthBlock(), kit.plinthStairs(), kit.shaftWall(), kit.quoin(), shadow);
+        Volume dressed = Detailer.detail(v, 0, kit, spec.seed(), 0, courses, Detailer.Options.GRAND);
         Cell restore = (x, y, z) -> {
             if (plain.isAirAt(x, y, z)) dressed.setId(x, y, z, 0, RasterPass.NONE);
             else dressed.set(x, y, z, plain.at(x, y, z), plain.passAt(x, y, z));
@@ -101,6 +105,9 @@ public final class GreatTower {
         g.forInside(restore);
         // Nor over the walk, at head height.
         for (int x = g.x0; x <= g.x1; x++) for (int z = -g.h; z <= g.h; z++) for (int y = 0; y < 3; y++) restore.at(x, g.lines.getLast() + y, z);
+        // The ring of a clock face is its own moulding, and wants no hoods stacked over it.
+        int r = g.dialRadius() + 2, y0 = g.dialMiddle();
+        for (Face f : g.faces()) for (int b = -r; b <= r; b++) for (int k = -r; k <= r; k++) restore.at(f.x(b, -1), y0 + k, f.z(b, -1));
         Volume out = Detailer.rotate(dressed, Math.floorMod(turns, 4));
         Normalize.normalizeVolume(out);
         return out;
@@ -197,7 +204,7 @@ public final class GreatTower {
                 } else if (s == lines.size() - 1) {
                     belfry(f, lo, hi);
                 } else if (s == lines.size() - 2) {
-                    dial(f, lo, hi);
+                    dial(f);
                 } else if (s % 2 == 1) {
                     lancets(f, lo, hi, w >= 19 ? 2 : 1);
                 } else if (hi - lo >= 9) {
@@ -290,7 +297,7 @@ public final class GreatTower {
             else units.add(new int[]{n, n});
         }
         rooms = new GreatTowerRooms(this);
-        int face = (lines.get(lines.size() - 3 < 0 ? 0 : lines.size() - 3) + lines.get(lines.size() - 2)) / 2, clock = units.size() - 1;
+        int face = dialMiddle(), clock = units.size() - 1;
         for (int i = 0; i < units.size(); i++) if (levels.get(units.get(i)[0]) <= face) clock = i;
         List<GreatTowerRooms.Room> kinds = rooms.choose(units.size(), clock);
         for (int i = 0; i < units.size(); i++) for (int n = Math.max(1, units.get(i)[0]); n <= units.get(i)[1]; n++) deck(levels.get(n), hollow[n], kinds.get(i).boards);
@@ -542,12 +549,21 @@ public final class GreatTower {
         }
     }
 
+    private int dialMiddle() {
+        return ((lines.size() < 3 ? 0 : lines.get(lines.size() - 3)) + lines.get(lines.size() - 2)) / 2;
+    }
+
+    private int dialRadius() {
+        int high = lines.get(lines.size() - 2) - (lines.size() < 3 ? 0 : lines.get(lines.size() - 3));
+        return w >= 27 && high >= 15 ? 4 : w >= 19 && high >= 11 ? 3 : 2;
+    }
+
     /**
      * A clock face in the middle of the stage under the bells: a dressed ring round a pale disc set back a block,
      * the same on all four sides, the hands at ten past ten.
      */
-    private void dial(Face f, int lo, int hi) {
-        int r = w >= 27 && hi - lo >= 15 ? 4 : w >= 19 && hi - lo >= 11 ? 3 : 2, y0 = (lo + hi) / 2;
+    private void dial(Face f) {
+        int r = dialRadius(), y0 = dialMiddle();
         for (int b = -r - 1; b <= r + 1; b++) for (int k = -r - 1; k <= r + 1; k++) {
             double d = Math.hypot(b, k);
             if (d > r + 1.5) continue;

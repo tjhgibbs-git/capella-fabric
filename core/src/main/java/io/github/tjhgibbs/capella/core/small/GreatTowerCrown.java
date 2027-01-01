@@ -1,7 +1,6 @@
 package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.kit.TowerCap;
-import io.github.tjhgibbs.capella.core.kit.WallStair;
 
 /**
  * The top of a {@link GreatTower}: battlements carried out a block on corbels, so there is a walk behind them whatever stands
@@ -43,7 +42,7 @@ final class GreatTowerCrown {
         parapet(cap == TowerCap.SADDLEBACK);
         // Under a roof of its own the top floor is boarded.
         if (cap != TowerCap.FLAT) for (int x = cx - a; x <= cx + a; x++) for (int z = -a; z <= a; z++) {
-            if (!m.air(x, ht - 1, z) && !g.hatch.contains(WallStair.column(x, z))) m.set(x, ht - 1, z, st.timber);
+            if (!m.air(x, ht - 1, z) && !m.get(x, ht - 1, z).name.endsWith("_stairs")) m.set(x, ht - 1, z, st.timber);
         }
         switch (cap) {
             case SPIRE -> spire(a + 1, (int) Math.round(Math.max(ht * 0.8, g.w * 3.0)));
