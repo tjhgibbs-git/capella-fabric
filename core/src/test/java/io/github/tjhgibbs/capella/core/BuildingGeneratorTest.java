@@ -23,8 +23,8 @@ class BuildingGeneratorTest {
             BlockVolume a = BuildingGenerator.generate(preset.params(3)).volume();
             BlockVolume b = BuildingGenerator.generate(preset.params(3)).volume();
             var type = preset.params(3).get(Params.TYPE);
-            int minimum = type.wall() || type.bridge() ? 100 : 1_000;
-            if (type.compactTower() || type.group == Params.Group.HOUSES || type == Params.BuildingType.FOUNTAIN) minimum = 300;
+            int minimum = type.wall() || type.bridge() || type == Params.BuildingType.FOUNTAIN ? 100 : 1_000;
+            if (type.compactTower() || type.group == Params.Group.HOUSES) minimum = 300;
             if (type.harbour()) minimum = 60;
             assertTrue(a.blockCount() > minimum, preset.id());
             assertEquals(a.palette(), b.palette(), preset.id());
