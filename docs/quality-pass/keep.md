@@ -35,3 +35,6 @@ The preset is now 27 broad and 34 high (28 before) so that the hall has its two 
 - The chapel has an altar in the window's recess, but no apse or arcade. There is no blind arcade outside.
 - From 30 broad and very high, up to a third of the floor is dark by lamplight alone.
 - Contrasting stone gathers in patches on the batter, and the turret tops are heavy for a keep 13 broad.
+- One test fails: `ParamFuzzTest.randomSettingsAlwaysBuild`. Three new settings move its random draws along, and one now is a timber lighthouse of which only
+  remnants stand: 753 blocks where the test asks for more than 1000. The code from before the keep's rework builds the same 753. The test was left as it is:
+  either the lighthouse keeps more as remnants, or the test allows for it as it does for a small tower.
