@@ -16,3 +16,10 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 ## Learnings by group
 
 (filled in as groups finish)
+
+Small churches ([churches.md](churches.md)):
+- Take before pictures from a worktree at the old commit with the same `--cam`: exact pairs, at any time.
+- Walk in through every door in a test, not only the front one. A church porch had been blocked at head height all along.
+- To tell your failures from other people's, lay only your files over the commit you started from and run all tests there.
+- `Detailer` carves at random, so take its work back where a front is drawn to be symmetrical; `SmallChurch.undress` shows how.
+- `Style.Mix.without` calms one building's walls without moving the shared palettes.
