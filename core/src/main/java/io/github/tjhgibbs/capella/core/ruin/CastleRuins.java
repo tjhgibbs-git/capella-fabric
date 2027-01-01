@@ -18,6 +18,14 @@ final class CastleRuins {
                 // The slant has opened the floors on the struck side already: what holes they get besides are few.
                 r.roofLoss = pick(state, 0.06, 0.15, 0.25, 0.60);
                 r.breaches = pick(state, 0, 1, 1, 2);
+                // A stair that winds round inside the wall is on every side, the struck one too: it is left hanging there.
+                if (r.special == null && p.get(Params.TYPE) == Params.BuildingType.ROUND_WATCHTOWER && (state == Ruination.WEATHERED || state == Ruination.BREACHED))
+                    r.special = new RuinProfile.Special() {
+                        @Override
+                        public void before(RuinGrid g, RuinProfile profile) {
+                            Route.keep(g);
+                        }
+                    };
             }
             case WALLS -> {
                 r.fall = new WallFall(state, p);
