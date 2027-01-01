@@ -84,7 +84,8 @@ final class WallChambers {
         if (stopped || !walk || w < 5 || passages() || bays.isEmpty() || to - from + 1 < len + 4) return null;
         if (type == BuildingType.ARCADED_WALL && bays.size() < 3) return null;
         int[] bay = bays.get(bays.size() / 2);
-        int a = Math.clamp((bay[0] + bay[1] + 1 - len) / 2, from + 2, to - 1 - len);
+        // An enclosure wall has pilasters on the court side too: its door keeps clear of them.
+        int a = type == BuildingType.PLAIN_WALL ? Math.min(bay[0], to - 1 - len) : Math.clamp((bay[0] + bay[1] + 1 - len) / 2, from + 2, to - 1 - len);
         return new int[]{a, a + len - 1};
     }
 
