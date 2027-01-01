@@ -335,13 +335,20 @@ public final class SmallChurch {
             for (int i = 1; i < chancel.bays.size() - 1; i++) chancel.trusses.add(chancel.bays.get(i));
             hall(chancel);
             // In the angle of nave and chancel, across from the porch, wherever there is length and height for it.
-            vestry = chancel.u1 - naveU1 >= 11 && ChurchRooms.vestryEaves(chancel) >= 2;
+            // Without the porch the sides are asked to be plain, and it goes too.
+            vestry = spec.porch() && chancel.u1 - naveU1 >= 11 && ChurchRooms.vestryEaves(chancel) >= 2;
             Set<Integer> covered = new HashSet<>();
             if (vestry) for (int i = 0; i + 1 < chancel.bays.size(); i++)
                 if (chancel.bays.get(i) <= naveU1 + ChurchRooms.VESTRY) covered.add(-porchSide * (i + 1));
             dressSides(chancel, covered);
             eastEnd(chancel);
             chancelInterior(chancel);
+            if (!vestry && chancel.u1 - chancel.u0 >= 13) {
+                // The plate has to be kept somewhere: behind the altar, out of sight.
+                int x = chancel.u1 - 2, y = 1;
+                while (!m.air(x, y, 0)) y++;
+                m.set(x, y, 0, "minecraft:chest", "facing", "west", "type", "single");
+            }
         }
 
         hall(nave);
@@ -978,6 +985,9 @@ public final class SmallChurch {
         body.wallLo = false;
         hall(body);
         dressSidesPorch(body);
+        // The nave's courses run along the wall before the porch is there; none may be left across the way in.
+        for (int u = 1; u <= porchDepth; u++) for (int v = -hvp + 2; v <= hvp - 2; v++) for (int y = 0; y <= 2; y++) m.clear(f.x(u, v), y, f.z(u, v));
+        for (int u = 1; u <= porchDepth + 1; u++) place("porch", f.x(u, 0), 0, f.z(u, 0));
         // Open archway in the gable end.
         Face front = new Face(f.x(porchDepth, 0), f.z(porchDepth, 0), f.vx(), f.vz(), f.ux(), f.uz());
         for (int t = -1; t <= 1; t++) {

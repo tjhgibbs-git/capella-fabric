@@ -121,7 +121,8 @@ class ComposerTest {
         a.autoY = false;
         a.y = 200;
         Composer.Result r = new Composer().compose(p, Ground.of(SLOPE));
-        r.cells().forEach((x, y, z, id) -> assertTrue(y >= 195, "touched the land at " + y));
+        // It hangs from its own footings, a crypt's floor six below the threshold at most, and far above the slope.
+        r.cells().forEach((x, y, z, id) -> assertTrue(y >= 194, "touched the land at " + y));
     }
 
     @Test

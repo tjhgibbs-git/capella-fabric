@@ -102,6 +102,24 @@ class SmallChurchTest {
         assertTrue(kinds.containsAll(List.of("ringing chamber", "clock chamber", "belfry", "tower top", "loft", "vestry", "crypt", "pulpit", "chancel")), kinds.toString());
     }
 
+    /** There is room to stand at every step from the lawn through the porch to the side door. */
+    @Test
+    void theWayInThroughThePorchIsClear() {
+        int porches = 0;
+        for (SmallChurch.Spec spec : spread(60)) {
+            SmallChurch c = SmallChurch.of(spec);
+            Walker.World w = world(c.m);
+            for (ChurchKit.Place a : c.places) if (a.name().equals("porch")) {
+                porches++;
+                for (int y = 0; y <= 1; y++) {
+                    String s = w.at(a.x(), y, a.z());
+                    assertTrue(s.isEmpty() || s.contains("_door[") || y == 0 && s.contains("_stairs") && s.contains("half=bottom"), s + " in the way at " + a + " " + spec);
+                }
+            }
+        }
+        assertTrue(porches > 100);
+    }
+
     /** Seen from the west, the two sides of the front stand out and step back alike, whichever way the church is turned. */
     @Test
     void theWestFrontIsTheSameOnBothSidesOfTheDoor() {
