@@ -205,6 +205,7 @@ public final class Doors {
     public Fit fit(int x, int y, int z, int dx, int dz, Door.Kind kind) {
         // What carries a road has no indoors.
         if (type.group == Params.Group.BRIDGES) return new Fit(null, x, y, z, dx, dz, kind.height, "bridge");
+        if (type.group == Params.Group.FOUNTAINS) return new Fit(null, x, y, z, dx, dz, kind.height, "fountain");
         int vx = x + v.originX, vy = y + v.originY, vz = z + v.originZ, side = side(dx, dz);
         Object at = resolve(side, across(side, vx, vz), vy, inward(side, vx, vz), kind, 3, false);
         // Pointed at from indoors, the wall's outside is the far side.

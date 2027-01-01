@@ -552,6 +552,7 @@
   "capella.compose.door.problem.stairs": "A stair runs behind the wall here.",
   "capella.compose.door.problem.door": "There is a door here already.",
   "capella.compose.door.problem.bridge": "A bridge has no indoors.",
+  "capella.compose.door.problem.fountain": "A fountain has no indoors.",
   "capella.compose.door.problem.many": "This building has as many doors as it can hold.",
   "capella.compose.door.problem.end": "No room for it further that way.",
   "capella.compose.ground": "Ground",

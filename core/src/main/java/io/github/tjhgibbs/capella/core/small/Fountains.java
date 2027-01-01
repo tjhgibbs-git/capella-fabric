@@ -221,11 +221,11 @@ public final class Fountains {
         spring(0, last + 2, 0);
     }
 
-    /** A round bowl with its water at {@code y}, on a moulded underside, that brims over on the diagonals if it is broad and {@code pool} below is there to catch it, and otherwise on the axes. */
+    /** A round bowl with its water at {@code y}, on a moulded underside, that brims over on the diagonals if it is broad, not the top one, and {@code pool} below is there to catch it, and otherwise on the axes. */
     private void bowl(int r, int y, boolean top, Plan pool) {
         Plan round = (x, z, k) -> disc(x, z, r - k);
-        // A broad bowl pours from its four corners, which leaves its sides to be seen.
-        boolean corners = r > 2 && pool.has(corner(round, 0) + 1, corner(round, 0), 0);
+        // A broad bowl with another above it pours from its four corners, which leaves its sides to be seen.
+        boolean corners = !top && r > 2 && pool.has(corner(round, 0) + 1, corner(round, 0), 0);
         for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (!disc(dx, dz, r)) continue;
             boolean rim = !disc(dx, dz, r - 1), stem = top ? dx == 0 && dz == 0 : disc(dx, dz, 1);

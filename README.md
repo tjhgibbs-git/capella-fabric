@@ -100,6 +100,9 @@ Press **H** to open the generator.
   or black bands, a red spiral, white, or bare stone. **Keeper's house** adds or leaves out the cottage at its foot.
   `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
   ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
+- **Fountains** (`marketfountain`, `grandfountain`, a group of their own). The market fountain is a stone column in a basin with a
+  spout on each side; the grand one is a four-lobed pool with bowls that brim over one into the next. Both are 9 to 33 across and take any
+  stone. The water is placed as it would run, so it stays where it is.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
   has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
   porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave

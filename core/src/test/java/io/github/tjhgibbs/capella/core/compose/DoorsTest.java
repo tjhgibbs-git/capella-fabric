@@ -125,7 +125,7 @@ class DoorsTest {
     void aNewDoorwayLetsYouIn(String preset) {
         Piece plain = piece(preset, 0);
         Composer.Shape was = Composer.shape(plain);
-        boolean road = plain.type().group == Params.Group.BRIDGES;
+        boolean road = plain.type().group == Params.Group.BRIDGES || plain.type().group == Params.Group.FOUNTAINS;
         int cut = 0, turn = 0;
         boolean large = was.volume().data().length > 200_000;
         for (Door.Kind kind : Door.Kind.values()) for (Doors.Fit f : places(plain, was, kind, large ? 17 : 7)) {
@@ -157,7 +157,7 @@ class DoorsTest {
             cut++;
         }
         if (road) assertEquals(0, cut);
-        else if (!preset.equals("flyingbuttresses") && !preset.endsWith("fountain")) assertTrue(cut >= 3, preset + " takes a door in only " + cut + " places");
+        else if (!preset.equals("flyingbuttresses")) assertTrue(cut >= 3, preset + " takes a door in only " + cut + " places");
     }
 
     @Test
