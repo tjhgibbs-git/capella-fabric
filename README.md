@@ -97,7 +97,7 @@ Press **H** to open the generator.
   yard, with taproom, lodgings and stables). House roof and Furnishings apply to all of them.
 - **Lighthouse** (`lighthouse`, with the towers). A round tower that narrows from a broad foot, 18 to 80 blocks to its
   gallery and 11 to 25 across, with a room on every floor, and a stair, then a ladder, all the way up to the lamp. **Daymark** is red
-  or black bands, a red spiral, white, or bare stone. **Keeper's house** adds or leaves out the cottage at its foot.
+  or black bands, a red spiral, white, or bare stone. Each floor has a use, from the oil store to the watch room, and a tall tower has a second gallery. **Keeper's house** adds or leaves out the cottage at its foot.
   `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
   ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
 - **Fountains and wells** (`marketfountain`, `grandfountain`, `villagewell`, `wellhouse`, a group of their own). The market fountain is a stone column in a basin with a

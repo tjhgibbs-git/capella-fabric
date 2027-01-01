@@ -561,16 +561,17 @@ public final class Lighthouse {
             // The fire, heaped in a stone bowl.
             for (int k = 1; k <= 3; k++) m.set(cx, deck + k, 0, !lit ? "coal_block" : k == 3 ? "ochre_froglight" : "shroomlight");
             for (int[] u : new int[][]{{1, 0}, {0, 1}, {0, -1}}) m.stairs(cx + u[0], deck + 1, u[1], "smooth_sandstone_stairs", inward(u[0], u[1]), true);
+            for (int[] u : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) m.set(cx + u[0], deck + 2, u[1], lit ? "shroomlight" : "coal_block");
             return;
         }
         m.set(cx, y, 0, IRON + "_wall");
         m.set(cx, y + 1, 0, "lightning_rod", "facing", "up");
-        // The lamp, behind a cage of bars.
+        // The lamp, as broad as the pillar allows, to be seen from far off.
         m.set(cx, deck, 0, "polished_andesite");
         m.set(cx, deck + 1, 0, "polished_andesite");
         for (int k = 2; k < head - deck - 1; k++) m.set(cx, deck + k, 0, lit ? "ochre_froglight" : "coal_block");
         m.set(cx, head - 1, 0, "iron_chain", "axis", "y");
-        for (int[] d : new int[][]{{1, 0}, {0, 1}, {0, -1}}) for (int k = 2; k < head - deck - 1; k++) m.set(cx + d[0], deck + k, d[1], "iron_bars");
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int k = 2; k < head - deck - 1; k++) m.set(cx + d[0], deck + k, d[1], lit ? "ochre_froglight" : "iron_bars");
         // Out to the gallery.
         m.set(cx - lamp, deck, 0, "spruce_door", "facing", "west", "half", "lower");
         m.set(cx - lamp, deck + 1, 0, "spruce_door", "facing", "west", "half", "upper");

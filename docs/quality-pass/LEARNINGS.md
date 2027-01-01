@@ -79,3 +79,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - Hearths back to back need a stack three deep, or one sees through the fire (`Houses.flue`, `hearth`).
 - Where two roofs share a wall, check the gable: each can take the other for its inside and leave it open.
 - Lofts and furniture close to an outer wall can leave the door tool no place: run `DoorsTest` after changing a plan.
+
+### Lighthouses ([lighthouses.md](lighthouses.md))
+- A shaft in a thick wall becomes rooms if you cut into the wall only where the stair is not: `LighthouseRooms.open`, with `SquareStair.crosses`.
+- Line walls after cutting: what is outside paint or rough core shows inside otherwise (`LighthouseRooms.line`).
+- A low house against a tower spoiled its ruin; `TowerFall` now takes the tower's height alone when told of an `annex`.
+- Look at night as well: the lamp of a lighthouse could hardly be seen behind its bars.

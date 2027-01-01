@@ -116,7 +116,9 @@ final class SmallHouses extends Houses {
         for (int x : new int[]{a, b}) h.box(x, x, 1, plate - 1, z1, z1, wall);
         Roof main = h.roof(a, b, z0, z1, plate, false, Params.HouseRoof.GABLE, slate, wall, false);
         h.breast(FIELDSTONE, cx, z1 + 1, "south", plate, main.top(cx, z1) + 2, false);
+        h.dormerRoof(main, a, cx, z1 - 5);
         h.raiseRoofs();
+        h.dormer(main, a, cx, z1 - 5, wall);
         for (int z : new int[]{z1 - 8, z1 - 3}) h.window(a, 1, z, "west", 2, 2);
         h.window(b, 1, z1 - 3, "east", 2, 2);
         h.door(b, z1 - 7, "east");
