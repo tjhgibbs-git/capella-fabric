@@ -10,6 +10,7 @@ final class NewelStair {
     private final Masses b;
     private final Mason m;
     private final int x0, z0, wide, core, size, sx, sz;
+    private int head;
 
     /**
      * @param x0   least x of the clear shaft, which is {@code 2 * wide + core} square
@@ -64,6 +65,7 @@ final class NewelStair {
         int quarter = 0;
         for (int l = 1; l < levels.length; l++) {
             int rise = levels[l] - levels[l - 1], sides = 4 * Math.max(1, (rise + 4 * core - 1) / (4 * core)), at = levels[l - 1];
+            head = to;
             for (int i = 0; i < sides; i++, quarter++) {
                 at = side(quarter % 4, at, (i + 1) * rise / sides - i * rise / sides, rise * 4 / sides);
             }
@@ -92,7 +94,7 @@ final class NewelStair {
             b.trim(c[0], at - 1, c[1]);
         }
         // A light in the newel, to see the turn by.
-        if (q % 2 == 1) {
+        if (q % 2 == 1 && at + 2 < head) {
             int[] c = cell(q, wide + core / 2, wide);
             m.set(c[0], at + 1, c[1], "minecraft:lantern", "hanging", "false");
         }

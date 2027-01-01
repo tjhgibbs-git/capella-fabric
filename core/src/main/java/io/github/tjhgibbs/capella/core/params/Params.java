@@ -386,7 +386,8 @@ public final class Params {
             if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return p != PART_WINDOWS && p != LIGHTING || type != BuildingType.STATELY_TOWER && type != BuildingType.BUTTRESS_ROW || p == LIGHTING && type == BuildingType.STATELY_TOWER;
             boolean grid = type == BuildingType.CROSSING_GRID;
             if (p == LENGTH) return !grid && type != BuildingType.TIERED_SPIRE && type != BuildingType.STATELY_TOWER && type != BuildingType.ROSE_FRONT;
-            if (p == FURNISHINGS || p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
+            if (p == FURNISHINGS) return type == BuildingType.GREAT_HALL || roomy(type);
+            if (p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
             if (p == PART_STAGES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || type == BuildingType.GATE_FRONT || type == BuildingType.STATELY_TOWER;
             if (p == PART_TIERS) return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE;
             if (p == PART_ROOF) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
@@ -456,7 +457,12 @@ public final class Params {
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
         return !type.bridge() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
-                && type.group != Group.PARTS && type != BuildingType.FOUNTAIN;
+                && (type.group != Group.PARTS || roomy(type)) && type != BuildingType.FOUNTAIN;
+    }
+
+    /** The parts that are laid out as somewhere to live. */
+    private static boolean roomy(BuildingType type) {
+        return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE || type == BuildingType.STATELY_TOWER;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
@@ -527,10 +533,10 @@ public final class Params {
             case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
             case ROSE_FRONT -> List.of(TYPE, WIDTH, HEIGHT, PART_WINDOWS, STONE);
             case GATE_FRONT -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, STONE);
-            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
+            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case BUTTRESS_ROW -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, STONE);
-            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, STONE);
-            case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, STONE);
+            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
+            case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
             case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);

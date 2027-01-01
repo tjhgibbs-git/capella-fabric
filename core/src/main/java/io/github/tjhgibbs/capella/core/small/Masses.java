@@ -597,6 +597,8 @@ public final class Masses {
                         up = d;
                     }
                 }
+                // So steep that its courses would only meet at their edges.
+                if (roof == PartRoof.SPIRE && shell) low--;
                 boolean front = gableFront(x, z);
                 for (int y = Math.max(top, front ? top : low); y <= h[i][j]; y++) {
                     if (front) {
@@ -691,11 +693,16 @@ public final class Masses {
 
         // ---- Turrets -----------------------------------------------------------------------------
 
-        private void turrets() {
+        /** {radius, foot, top of the wall} of the corner turrets. */
+        int[] turret() {
             int r = Math.clamp(Math.min(x1 - x0, z1 - z0) / 9 + 1, 2, 4);
+            return new int[]{r, turrets == Turrets.FULL ? y0 : Math.max(y0 + 4, top - 4 * r - 2), top + 2 * r + 1};
+        }
+
+        private void turrets() {
+            int[] t = turret();
             for (int[] c : new int[][]{{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}}) {
-                int from = turrets == Turrets.FULL ? y0 : Math.max(y0 + 4, top - 4 * r - 2);
-                turret(c[0], c[1], r, from, top + 2 * r + 1, turrets == Turrets.FULL);
+                Masses.this.turret(c[0], c[1], t[0], t[1], t[2], turrets == Turrets.FULL);
             }
         }
 
@@ -1198,7 +1205,9 @@ public final class Masses {
         boolean slender = window() == Window.LANCETS;
         a.litMiddle = slender;
         if (slender) a.roseMax = 4;
-        a.roof = p.get(Params.PART_ROOF);
+        // A spire goes on the top of it all; cut short round the upper block it would leave no way out on to the roof.
+        boolean spire = p.get(Params.PART_ROOF) == PartRoof.SPIRE;
+        a.roof = spire && tiers > 1 ? PartRoof.HIP : p.get(Params.PART_ROOF);
         a.pitch = 1.7;
         a.turrets = p.get(Params.TURRETS);
         a.shell = true;
@@ -1217,8 +1226,8 @@ public final class Masses {
             b.floors = true;
             b.windows = one();
             b.litMiddle = slender;
-            b.roof = k == tiers - 1 ? PartRoof.GABLE : PartRoof.GABLES;
-            b.pitch = 2;
+            b.roof = k < tiers - 1 ? PartRoof.GABLES : spire ? PartRoof.SPIRE : PartRoof.GABLE;
+            b.pitch = spire && k == tiers - 1 ? 3 : 2;
             b.gable = Window.ROSE;
             b.foot = 0;
             b.shell = true;
@@ -1353,7 +1362,7 @@ public final class Masses {
         Mass a = mass(2, 2 - half, w - 3, half - 2, 0, h);
         a.thick = 3;
         a.stages(Math.max(4, p.integer(Params.PART_STAGES)));
-        a.floors = true;
+        a.shell = true;
         a.boxes();
         int n = a.length(0), mid = n / 2, stages = a.lines.length - 1, low = Math.max(2, stages / 2), pier = n >= 15 ? 3 : 2;
         int ledge = a.lines[low], crown = a.lines[stages - 1];
@@ -1465,7 +1474,7 @@ public final class Masses {
             frieze(a, side, h - 4, 1, 2, pier);
         }
         flaredRoof(a, 4, h);
-        a.inside();
+        new GabledKeepRooms(this, new GabledKeepFront(this)).slender(ledge).fit(List.of(a), GabledKeepRooms.TOWER, GabledKeepRooms.LORD);
         // The door, through the full depth of the foot.
         int dh = Math.min(2, mid - pier - 2), high = Math.min(8, a.lines[1] - 7);
         a.door(3, mid, dh, high);
@@ -1474,7 +1483,7 @@ public final class Masses {
             plinth(a.x(3, mid + c, -d), -1, a.z(3, mid + c, -d));
         }
         for (int c = -dh - 2; c <= dh + 2; c += 2 * dh + 4) {
-            m.clear(a.x(3, mid + c, -1), 3, a.z(3, mid + c, -1));
+            for (int y = 3; y < 5; y++) m.clear(a.x(3, mid + c, -1), y, a.z(3, mid + c, -1));
             m.set(a.x(3, mid + c, -2), 3, a.z(3, mid + c, -2), "minecraft:lantern", "hanging", "false");
             trim(a.x(3, mid + c, -2), 2, a.z(3, mid + c, -2));
         }
@@ -1575,6 +1584,12 @@ public final class Masses {
         finial(cx + ridge, peak + 1, cz);
     }
 
+    /** Whether the great roof is over a place already, so that it is part of the room inside. */
+    private boolean covered(int x, int y, int z) {
+        for (int k = y + 1; k < y + 30; k++) if (!m.air(x, k, z)) return true;
+        return false;
+    }
+
     /** A little gabled window standing out of a roof. */
     private void dormer(Mass a, int side, int y0, int over) {
         int mid = a.length(side) / 2, sill = y0 + 3;
@@ -1582,9 +1597,9 @@ public final class Masses {
             int x = a.x(side, mid + c, d), z = a.z(side, mid + c, d), k = Math.abs(c), gable = sill + 5 + (3 - k) * 2 - 1;
             if (k <= 2) for (int y = sill - 2; y < gable - 1; y++) {
                 if (d == -1) wall(x, y, z);
-                else if (m.air(x, y, z) && k == 2) wall(x, y, z);
+                else if (m.air(x, y, z) && k == 2 && !covered(x, y, z)) wall(x, y, z);
             }
-            if (!m.air(x, gable, z) && d > 0) continue;
+            if (d > 0 && (!m.air(x, gable, z) || covered(x, gable, z))) continue;
             if (k == 0) m.set(x, gable, z, s.ridge.block(seed, x, gable, z, 0));
             else {
                 stairs(s.roof, x, gable, z, a.along(side, -c), false);
@@ -1605,7 +1620,7 @@ public final class Masses {
         double share = 0;
         for (int k = 0; k < tiers; k++) share += Math.pow(0.62, k);
         int x0 = 0, x1 = w - 1, half = w / 2, y = 0;
-        Mass below = null;
+        List<Mass> all = new ArrayList<>();
         for (int k = 0; k < tiers; k++) {
             int side = x1 - x0 + 1;
             boolean last = k == tiers - 1 || side <= 11;
@@ -1623,11 +1638,10 @@ public final class Masses {
             a.gable = Window.LANCETS;
             a.turrets = side >= 9 && ringed ? p.get(Params.TURRETS) == Turrets.NONE ? Turrets.NONE : k == 0 && p.get(Params.TURRETS) == Turrets.FULL ? Turrets.FULL : Turrets.CORNERS : Turrets.NONE;
             a.shafts = side >= 11;
-            a.doors[3] = k == 0;
+            a.shell = true;
             a.foot = k == 0 ? 1 : 0;
             a.build();
-            if (below != null) below.climbInto(a);
-            below = a;
+            all.add(a);
             if (last) break;
             int inset = Math.max(2, side / 6);
             x0 += inset;
@@ -1635,5 +1649,8 @@ public final class Masses {
             half -= inset;
             y = top;
         }
+        GabledKeepFront front = new GabledKeepFront(this);
+        new GabledKeepRooms(this, front).fit(all, GabledKeepRooms.KEEP, GabledKeepRooms.LORD);
+        front.portal(all.get(0));
     }
 }

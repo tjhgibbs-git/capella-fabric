@@ -28,8 +28,9 @@ final class GabledKeepFront {
     void portal(Masses.Mass a) {
         int side = 3, mid = a.length(side) / 2;
         int[] bay = bay(a, side);
-        int room = Math.min((bay[1] - bay[0]) / 2, 9), outer = Math.min(room, 6), inner = Math.max(1, Math.min(3, outer - 2));
+        int room = Math.min((bay[1] - bay[0]) / 2, 9), outer = Math.min(room, 6), inner;
         if (room >= 4) outer = Math.min(outer, room - 1);
+        inner = Math.max(1, Math.min(3, outer < 4 ? outer - 1 : outer - 2));
         int top = a.lines[1] - 1, proud = room >= 4 ? 2 : 1, tall = Math.min(top - a.y0 - 2, outer * 2 + 5);
         String in = in(a, side);
         for (int c = -room; c <= room; c++) for (int d = -proud; d < a.thick; d++) {

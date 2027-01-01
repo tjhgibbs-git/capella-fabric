@@ -1,5 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.params.Params;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +20,9 @@ final class GabledKeepRooms {
     static final Role[] KEEP = {Role.ENTRANCE, Role.GREAT_HALL, Role.LIBRARY, Role.CHAPEL, Role.ARMOURY, Role.COUNCIL, Role.GARRISON, Role.STORES};
     /** And of whatever stands on top of it. */
     static final Role[] LORD = {Role.SOLAR, Role.BEDCHAMBER, Role.STUDY, Role.COUNCIL, Role.ARMOURY};
+
+    /** A tower with one room to a storey. */
+    static final Role[] TOWER = {Role.ENTRANCE, Role.GARRISON, Role.ARMOURY, Role.LIBRARY, Role.SOLAR, Role.STORES, Role.BEDCHAMBER};
 
     /** A storey: people stand at {@code from}, and at {@code to} on the next. */
     private record Storey(int from, int to, Role role) {
@@ -57,6 +62,11 @@ final class GabledKeepRooms {
     private Rect in;
     /** Where the stairs of the storey in hand stand: at the far or the near end of a broad one, in the south or north corner of a narrow one. */
     private int end;
+    private boolean shared;
+    /** Whether the front has room for balconies, and whether there is always a room under the roof. */
+    private boolean balconies = true, loft;
+    /** Levels with a door in the middle of every wall. */
+    private final Set<Integer> doors = new HashSet<>();
 
     GabledKeepRooms(Masses b, GabledKeepFront front) {
         this.b = b;
@@ -64,6 +74,14 @@ final class GabledKeepRooms {
         m = b.m;
         s = b.s;
         fit = new GabledKeepFittings(b, keep);
+    }
+
+    /** For a tower with a walk round the outside at {@code gallery}, and a roof of its own over everything. */
+    GabledKeepRooms slender(int gallery) {
+        doors.add(gallery);
+        loft = true;
+        balconies = false;
+        return this;
     }
 
     void fit(List<Masses.Mass> tiers, Role[] low, Role[] high) {
@@ -77,26 +95,45 @@ final class GabledKeepRooms {
             List<Storey> storeys = storeys(t == 0 ? low : high, t == 0 ? 0 : used);
             used = t == 0 ? 0 : used + storeys.size();
             if (next != null) ring();
-            if (in.w() < 9 || in.l() < 9) {
+            if (in.w() < 5 || in.l() < 5) {
                 turret(storeys);
                 continue;
             }
             boolean attic = next == null && attic();
-            for (int i = 0; i < storeys.size(); i++) {
-                Storey st = storeys.get(i);
-                boolean top = i == storeys.size() - 1;
-                if (!top || next != null || attic) floor(in, st.to, top && next != null || !top && paved(storeys.get(i + 1).role));
-                // The last flight under a narrower block comes up inside it unless there is room to walk round it.
-                int ring = next == null ? 99 : next.x0 - a.x0 - a.thick;
-                boolean inset = top && next != null && ring < 4;
-                boolean stairs = !top || next != null || attic;
-                if (Math.min(in.w(), in.l()) >= 23 && !inset) aisled(st, stairs);
-                else chamber(st, stairs, inset ? ring + next.thick : 0);
-                end = -end;
+            if (balconies && t == 0) for (int i = 1; i < Math.min(3, storeys.size()); i++) doors.add(storeys.get(i).from);
+            int count = storeys.size(), ring = next == null ? 99 : next.x0 - in.x0;
+            for (int i = 0; i < count; i++) {
+                boolean top = i == count - 1;
+                if (!top || next != null || attic) floor(in, storeys.get(i).to, top ? next != null : paved(storeys.get(i + 1).role));
             }
+            // The last flight under a narrower block comes up inside it unless there is room to walk round it.
+            int inside = ring < 4 ? ring + next.thick : 0;
+            shared = Math.min(in.w(), in.l()) - 2 * inside < 8;
+            if (shared) {
+                if (t > 0) end = -end;
+                stack(storeys, inside, next != null || attic);
+            }
+            for (int i = 0; i < count; i++) {
+                boolean top = i == count - 1, stairs = !top || next != null || attic;
+                int inset = top || shared ? inside : 0;
+                if (Math.min(in.w(), in.l()) >= 23 && inset == 0) aisled(storeys.get(i), stairs);
+                else chamber(storeys.get(i), stairs, inset);
+                if (!shared) end = -end;
+            }
+            if (shared) end = -end;
             if (attic) attic(a.top);
-            if (a.y0 == a.lines[0] && t == 0 && a.lines.length > 2) balconies(storeys);
+            if (a.turrets != Params.Turrets.NONE) turrets(storeys);
+            if (balconies && t == 0 && a.lines.length > 2) balconies(storeys);
         }
+    }
+
+    /** In the smallest blocks one stair serves every floor: there is no room for two side by side. */
+    private void stack(List<Storey> storeys, int inset, boolean on) {
+        int n = storeys.size() + (on ? 1 : 0);
+        if (n < 2) return;
+        int[] levels = new int[n];
+        for (int i = 0; i < n; i++) levels[i] = i < storeys.size() ? storeys.get(i).from : a.top;
+        new NewelStair(b, in.x1 - inset - 3, end > 0 ? in.z1 - inset - 3 : in.z0 + inset, 1, 2, -1, -end).build(levels, false, b.calm, keep);
     }
 
     /** The storeys of a block: one to a stage, or two where a stage is tall and its room has no use for the height. */
@@ -111,6 +148,10 @@ final class GabledKeepRooms {
                 out.add(new Storey(from + k * (to - from) / parts, from + (k + 1) * (to - from) / parts, role(roles, n)));
                 n++;
             }
+        }
+        if (roles == TOWER && out.size() > 1) {
+            Storey last = out.remove(out.size() - 1);
+            out.add(new Storey(last.from, last.to, Role.LOOKOUT));
         }
         // A lord lives at the top of the house.
         if (roles == KEEP && next == null && out.size() > 2) {
@@ -149,6 +190,7 @@ final class GabledKeepRooms {
 
     /** Whether there is a room to be had under the roof. */
     private boolean attic() {
+        if (loft) return true;
         return switch (a.roof) {
             case FLAT -> true;
             case SPIRE -> false;
@@ -162,9 +204,15 @@ final class GabledKeepRooms {
         for (int x = in.x0; x <= in.x1; x++) for (int z = in.z0; z <= in.z1; z++) {
             if (x >= next.x0 && x <= next.x1 && z >= next.z0 && z <= next.z1) continue;
             m.set(x, y - 1, z, flag(x, z));
-            if (deep < 2) for (int k = y; k <= y + 12 && m.air(x, k, z); k++) if (under(x, k, z)) b.set(b.calm, x, k, z);
         }
-        if (deep < 2) return;
+        if (deep < 2) {
+            // No room to walk: the haunch of the roof is filled, over the walls too.
+            for (int x = a.x0; x <= a.x1; x++) for (int z = a.z0; z <= a.z1; z++) {
+                if (x >= next.x0 && x <= next.x1 && z >= next.z0 && z <= next.z1) continue;
+                for (int k = y; k <= y + 12 && m.air(x, k, z) && under(x, k, z); k++) b.set(b.calm, x, k, z);
+            }
+            return;
+        }
         for (int side = 0; side < 4; side++) {
             front.door(next, side, y, next.length(side) >= 19 ? 1 : 0, 3, 2);
             for (int c = -2; c <= 2; c++) for (int d = -3; d <= 4; d++) for (int k = 0; k < 3; k++) {
@@ -186,7 +234,7 @@ final class GabledKeepRooms {
 
     /** The space under the last roof, boarded, with collar beams overhead to hang the lamps from; or a flat roof to stand on. */
     private void attic(int y) {
-        if (a.roof == io.github.tjhgibbs.capella.core.params.Params.PartRoof.FLAT) return;
+        if (a.roof == Params.PartRoof.FLAT) return;
         Rect r = in;
         for (int x = r.cx() - r.w() / 2 + 2; x <= r.x1; x++) {
             if (Math.floorMod(x - r.cx(), 6) != 3) continue;
@@ -211,12 +259,14 @@ final class GabledKeepRooms {
         for (int i = 0; i < levels.length; i++) levels[i] = st.from + i * high / (levels.length - 1);
         Rect well = new Rect(px[0] + 2, pz[0] + 2, px[px.length - 1] - 2, pz[pz.length - 1] - 2);
         pave(st, well);
+        for (int l = 1; l + 1 < levels.length; l++) gallery(levels[l], px, pz);
         for (int l = 0; l + 1 < levels.length; l++) {
             int from = levels[l], to = levels[l + 1];
-            if (l > 0) gallery(from, px, pz);
             arcade(from, to - 2, px, pz, l > 0);
             pilasters(from, to - 2, px, pz);
+            blind(from + 3, to - 3, px, pz);
         }
+        if (b.furnish && (st.role == Role.ENTRANCE || st.role == Role.GREAT_HALL || st.role == Role.COUNCIL)) hangings(px, pz, st.from + 6, st.to - 3);
         // Piers standing in the hall itself, where it is too broad for one span.
         int qx = px.length / 3, qz = pz.length / 3;
         if (well.w() > 27 || well.l() > 27) for (int i : new int[]{qx, px.length - 1 - qx}) for (int k : new int[]{qz, pz.length - 1 - qz}) {
@@ -256,7 +306,8 @@ final class GabledKeepRooms {
             if (y == from || y == to) b.trim(x + i, y, z + k);
             else if (!corner) b.set(b.calm, x + i, y, z + k);
             else if (y == from + 1 || y == to - 1) b.stairs(s.trim, x + i, y, z + k, Mason.dir(-i, 0), y != from + 1);
-            else b.m.set(x + i, y, z + k, s.trim.wall(b.seed, x + i, y, z + k, 0));
+            else if (b.calm.hasWall()) m.set(x + i, y, z + k, b.calm.wall(b.seed, x + i, y, z + k, 0));
+            else b.trimWall(x + i, y, z + k);
         }
     }
 
@@ -333,10 +384,49 @@ final class GabledKeepRooms {
                     if (wall ^ pier) b.stairs(s.trim, x, to - 1, z, wall ? Mason.dir(a.x(side, 0, 0) - a.x(side, 0, 1), a.z(side, 0, 0) - a.z(side, 0, 1))
                             : Mason.dir(a.x(side, 0, 1) - a.x(side, 0, 0), a.z(side, 0, 1) - a.z(side, 0, 0)), true);
                 }
-                fit.sconce(a, side, u, a.thick + 1, from);
+                if (to - from >= 6) fit.sconce(a, side, u, a.thick + 1, from);
+            }
+            // Under a low gallery there is no height for brackets.
+            if (to - from < 6) for (int i = 0; i + 1 < at.length; i++) {
+                int mid = (at[i] + at[i + 1]) / 2 - (side % 2 == 0 ? a.x0 : a.z0), x = a.x(side, side > 1 ? a.length(side) - 1 - mid : mid, a.thick + deep / 2), z = a.z(side, side > 1 ? a.length(side) - 1 - mid : mid, a.thick + deep / 2);
+                if (!m.air(x, to + 1, z)) m.setIfAir(x, to, z, "minecraft:lantern", "hanging", "true");
             }
             // A skirting of dressed stone.
             for (int u = a.thick; u < a.length(side) - a.thick; u++) if (!m.air(a.x(side, u, a.thick - 1), from, a.z(side, u, a.thick - 1))) b.trim(a.x(side, u, a.thick - 1), from, a.z(side, u, a.thick - 1));
+        }
+    }
+
+    /** Where a wall has no window in it, a shallow arched recess between one pilaster and the next. */
+    private void blind(int from, int to, int[] px, int[] pz) {
+        int high = Math.min(to - from + 1, 7);
+        if (high < 4) return;
+        for (int side = 0; side < 4; side++) {
+            int[] at = side % 2 == 0 ? px : pz;
+            for (int i = 0; i + 1 < at.length; i++) {
+                int u = side % 2 == 0 ? at[i] - a.x0 : at[i] - a.z0, v = side % 2 == 0 ? at[i + 1] - a.x0 : at[i + 1] - a.z0, mid = (u + v) / 2, half = Math.min(2, (v - u - 3) / 2 - 1);
+                if (half < 1) continue;
+                if (side > 1) mid = a.length(side) - 1 - mid;
+                boolean solid = true;
+                for (int c = -half - 1; c <= half + 1; c++) for (int y = from - 1; y <= from + high; y++) for (int d = 0; d < a.thick; d++) {
+                    if (d > 0) solid &= !m.air(a.x(side, mid + c, d), y, a.z(side, mid + c, d)) && !m.get(a.x(side, mid + c, d), y, a.z(side, mid + c, d)).name.contains("pane");
+                }
+                if (!solid) continue;
+                for (int c = -half - 1; c <= half + 1; c++) for (int k = -1; k <= high; k++) {
+                    int x = a.x(side, mid + c, a.thick - 1), z = a.z(side, mid + c, a.thick - 1);
+                    if (Masses.arch(c, k, half, high - half - 1)) m.clear(x, from + k, z);
+                    else if (k < 0 || Masses.arch(c, k, half + 1, high - half - 1)) b.trim(x, from + k, z);
+                }
+            }
+        }
+    }
+
+    /** Banners down the piers, towards the hall. */
+    private void hangings(int[] px, int[] pz, int from, int to) {
+        for (int y = from; y + 1 <= to; y += 11) for (int i = 1; i + 1 < px.length; i++) for (int e = -1; e <= 1; e += 2) {
+            fit.banner(px[i], y, e < 0 ? pz[0] + 2 : pz[pz.length - 1] - 2, 0, -e);
+        }
+        for (int y = from; y + 1 <= to; y += 11) for (int k = 1; k + 1 < pz.length; k++) for (int e = -1; e <= 1; e += 2) {
+            fit.banner(e < 0 ? px[0] + 2 : px[px.length - 1] - 2, y, pz[k], -e, 0);
         }
     }
 
@@ -392,18 +482,19 @@ final class GabledKeepRooms {
 
     private void chamber(Storey st, boolean stairs, int inset) {
         int w = Math.min(in.w(), in.l()), high = st.to - st.from;
-        int clear = w - 2 * inset >= 17 ? 5 : 4;
+        // One that comes up in a block above has to fit behind the piers there.
+        int clear = inset == 0 && w >= 17 ? 5 : 4;
         int[] size = NewelStair.fit(clear);
         boolean walls = w - 2 * inset >= 13, loft = high >= 12 && inset == 0 && w >= 15;
         int deck = st.from + high / 2, sz = end;
-        if (stairs && w - 2 * inset >= 5) {
+        if (stairs && !shared) {
             int x = in.x1 - inset - clear + 1, z = sz > 0 ? in.z1 - inset - clear + 1 : in.z0 + inset;
             new NewelStair(b, x, z, size[0], size[1], -1, -sz).build(loft ? new int[]{st.from, deck, st.to} : new int[]{st.from, st.to}, walls, b.calm, keep);
         }
         if (loft && stairs) loft(st, deck, clear);
         chamberWalls(st, loft ? deck : 0);
         for (int side = 0; side < 4; side++) for (int c = -1; c <= 1; c++) for (int d = a.thick; d < a.thick + 3; d++) for (int k = 0; k < 3; k++) {
-            if (st.from == a.y0) keep.add(Masses.key(a.x(side, a.length(side) / 2 + c, d), st.from + k, a.z(side, a.length(side) / 2 + c, d)));
+            if (st.from == a.y0 || doors.contains(st.from)) keep.add(Masses.key(a.x(side, a.length(side) / 2 + c, d), st.from + k, a.z(side, a.length(side) / 2 + c, d)));
         }
         int ceil = st.to - 2;
         Rect mid = new Rect(in.x0, in.z0, in.x1 - clear - 1 - inset, in.z1);
@@ -411,7 +502,7 @@ final class GabledKeepRooms {
             for (int x = mid.x0; x <= mid.x1; x++) if ((x - mid.x0) % 4 == 2) for (int z = in.z0; z <= in.z1; z++) m.setIfAir(x, ceil, z, s.timberLog, "axis", "z");
             fit.chandelier(mid.cx(), Math.min(ceil - 1, st.from + 7), mid.cz(), st.to - 1);
         } else fit.chandelier(in.cx(), st.from + 7, in.cz(), a.top + 60);
-        for (int side = 0; side < 4; side++) for (int c = -1; c <= 1; c += 2) fit.sconce(a, side, a.length(side) / 2 + c * Math.max(3, w / 4), a.thick, st.from);
+        for (int side = w < 13 ? 1 : 0; side < 4; side += w < 13 ? 2 : 1) for (int c = -1; c <= 1; c += 2) fit.sconce(a, side, a.length(side) / 2 + c * Math.max(3, w / 4), a.thick, st.from);
         if (b.furnish) fit.furnish(st.role, in, new Rect(mid.x0 + 2, mid.z0 + 2, mid.x1 - 2, mid.z1 - 2), st.from, high - 2, null);
         if (b.furnish && loft && stairs) for (int c : new int[]{-1, 1}) {
             fit.piece(a, 1, a.length(1) / 2 + c * 2, deck, c < 0 ? GabledKeepFittings.SHELVES : GabledKeepFittings.DESK);
@@ -454,7 +545,60 @@ final class GabledKeepRooms {
             floor(in, y, false);
             new NewelStair(b, in.x0, in.z0, wide, core, 1, 1).build(new int[]{a.y0, y}, false, b.calm, keep);
         }
-        if (next == null) fit.chandelier(in.cx(), y + 5, in.cz(), a.top + 60);
+        if (next != null) return;
+        fit.chandelier(in.cx(), y + 5, in.cz(), a.top + 60);
+        if (b.furnish) fit.furnish(Role.LOOKOUT, in, in.in(1), y, 6, null);
+    }
+
+    /** Rooms in the corner turrets, off any storey whose corner is not taken up by a stair; where none opens, they are solid. */
+    private void turrets(List<Storey> storeys) {
+        int[] t = a.turret();
+        double clear = t[0] + 0.35 - 1.3;
+        for (int cx : new int[]{a.x0, a.x1}) for (int cz : new int[]{a.z0, a.z1}) {
+            // The cones are solid: nobody gets into them.
+            for (int i = -t[0]; i <= t[0]; i++) for (int k = -t[0]; k <= t[0]; k++) for (int y = t[2]; m.air(cx + i, y, cz + k) && under(cx + i, y, cz + k); y++) b.set(s.roof, cx + i, y, cz + k);
+        }
+        if (t[0] < 3) return;
+        for (int sx = 0; sx < 2; sx++) for (int sz = 0; sz < 2; sz++) {
+            int cx = sx == 0 ? a.x0 : a.x1, cz = sz == 0 ? a.z0 : a.z1, ix = sx == 0 ? in.x0 : in.x1, iz = sz == 0 ? in.z0 : in.z1, px = sx == 0 ? -1 : 1, pz = sz == 0 ? -1 : 1;
+            for (int y = t[1]; y < t[2]; y++) turretFill(cx, cz, t[0], clear, y);
+            for (Storey st : storeys) {
+                int y = st.from, high = Math.min(5, st.to - 2 - y);
+                if (y <= t[1] || y + high + 1 >= t[2] || keep.contains(Masses.key(ix, y, iz)) || !m.air(ix, y, iz)) continue;
+                for (int i = -t[0]; i <= t[0]; i++) for (int k = -t[0]; k <= t[0]; k++) {
+                    if (Math.hypot(i, k) > clear) continue;
+                    m.set(cx + i, y - 1, cz + k, flag(cx + i, cz + k));
+                    for (int h = 0; h < high; h++) m.clear(cx + i, y + h, cz + k);
+                }
+                // In through the corner of the room, one step aside and one along.
+                int x = ix, z = iz;
+                for (int n = 0; n < 8 && Math.hypot(x - cx, z - cz) > clear; n++) {
+                    if (n % 2 == 0) x += px;
+                    else z += pz;
+                    m.set(x, y - 1, z, flag(x, z));
+                    for (int h = 0; h < 3; h++) {
+                        m.clear(x, y + h, z);
+                        keep.add(Masses.key(x, y + h, z));
+                    }
+                    b.trim(x, y + 3, z);
+                }
+                for (int h = 0; h < 3; h++) keep.add(Masses.key(ix, y + h, iz));
+                // Loops to shoot from, and a lamp.
+                for (int w = 0; w < 2; w++) for (int h = 1; h < 3; h++) {
+                    int lx = w == 0 ? cx + px * t[0] : cx, lz = w == 0 ? cz : cz + pz * t[0];
+                    for (int o = 0; o < 2; o++) m.clear(lx - (w == 0 ? px * o : 0), y + h, lz - (w == 0 ? 0 : pz * o));
+                }
+                m.setIfAir(cx, y + high - 1, cz, "minecraft:lantern", "hanging", "true");
+            }
+        }
+    }
+
+    private void turretFill(int cx, int cz, int r, double clear, int y) {
+        for (int i = -r; i <= r; i++) for (int k = -r; k <= r; k++) {
+            int x = cx + i, z = cz + k;
+            boolean inside = x >= in.x0 && x <= in.x1 && z >= in.z0 && z <= in.z1;
+            if (!inside && Math.hypot(i, k) <= clear && m.air(x, y, z)) b.set(b.calm, x, y, z);
+        }
     }
 
     /** Front and back on the first floor, and to the sides on the next, so that they do not all look alike. */

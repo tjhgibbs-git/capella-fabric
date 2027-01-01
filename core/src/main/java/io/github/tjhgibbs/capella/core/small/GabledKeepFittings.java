@@ -40,6 +40,11 @@ final class GabledKeepFittings {
         m.set(x, y + 1, z, "minecraft:lantern", "hanging", "false");
     }
 
+    /** A banner hung from a wall or a pier behind it; {@code dx, dz} is the way it faces. */
+    void banner(int x, int y, int z, int dx, int dz) {
+        if (free(x, y, z) && m.air(x, y - 1, z) && !m.air(x - dx, y, z - dz)) m.set(x, y, z, "minecraft:red_wall_banner", "facing", Mason.dir(dx, dz));
+    }
+
     /** On the inside of a wall, {@code depth} in from its face; outside it where there is no more to be said. */
     void sconce(Masses.Mass a, int side, int u, int depth, int floor) {
         bracket(a.x(side, u, depth), floor + 3, a.z(side, u, depth), a.x(side, u, depth - 1) - a.x(side, u, depth), a.z(side, u, depth - 1) - a.z(side, u, depth));
@@ -144,7 +149,7 @@ final class GabledKeepFittings {
     /** A chimney breast with a fire in it against the middle of a wall, drawing in as it goes up. */
     void hearth(Masses.Mass a, int side, int u, int y, int high) {
         for (int c = -2; c <= 2; c++) for (int d = 0; d < 2; d++) for (int h = 0; h < 4; h++) {
-            if (!m.air(a.x(side, u + c, a.thick + d), y + h, a.z(side, u + c, a.thick + d))) return;
+            if (!free(a.x(side, u + c, a.thick + d), y + h, a.z(side, u + c, a.thick + d))) return;
         }
         String wall = Mason.dir(a.x(side, u, 0) - a.x(side, u, 1), a.z(side, u, 0) - a.z(side, u, 1));
         for (int h = 0; h < high; h++) for (int c = -2; c <= 2; c++) for (int d = 0; d < 2; d++) {
@@ -209,11 +214,18 @@ final class GabledKeepFittings {
     }
 
     private void walls(GabledKeepRooms.Role role, int y) {
+        // The very smallest have only room to turn round in.
+        if (Math.min(of.length(0), of.length(1)) - 2 * of.thick < 7) return;
         Look l = look(role);
         for (int side = 0; side < 4; side++) {
             int n = of.length(side), mid = n / 2, reach = mid - of.thick - 1;
-            // Outwards from the middle, leaving a gap between one thing and the next.
-            for (int u = 3, k = 0; u + 1 <= reach; k++) {
+            // One thing in the middle, where there is neither door nor fire; then outwards from it with a gap between one and the next.
+            int first = 3;
+            for (String t : new String[]{l.near, l.far, l.small}) if (width(t) / 2 <= reach && width(t) <= 5 && piece(of, side, mid, y, t)) {
+                first = width(t) / 2 + 2;
+                break;
+            }
+            for (int u = first, k = 0; u + 1 <= reach; k++) {
                 String[] tries = {k % 2 == 0 ? l.near : l.far, k % 2 == 0 ? l.far : l.near, l.small};
                 int used = 0;
                 for (String t : tries) {
@@ -242,6 +254,12 @@ final class GabledKeepFittings {
         switch (role) {
             case ENTRANCE -> {
                 for (int c = -1; c <= 1; c += 2) for (int x = r.x0() + 2; x <= r.x1() - 2; x += 5) piece(x, y, cz + c * (r.l() / 2 - 1), 0, -c, false, "L F L");
+                // A fire to come in to, where there is no stair in the middle.
+                if (free(cx, y, cz) && free(cx, y + 1, cz)) {
+                    for (int i = -1; i <= 1; i++) for (int k = -1; k <= 1; k++) if (i != 0 || k != 0) put(cx + i, y, cz + k, s.trim.slab(b.seed, cx + i, y, cz + k, 0), "type", "bottom");
+                    b.trim(cx, y, cz);
+                    put(cx, y + 1, cz, "minecraft:campfire", "facing", "west", "lit", "true");
+                }
             }
             case GREAT_HALL -> hall(r, y);
             case LIBRARY -> {
@@ -276,7 +294,7 @@ final class GabledKeepFittings {
                     piece(x, y, cz + c * z, 0, -c, false, t);
                     if (role == GabledKeepRooms.Role.STORES) piece(x, y, cz + c * (z + 1), 0, -c, false, "B BB B");
                 }
-                if (role == GabledKeepRooms.Role.TREASURY) cage(cx, y, cz);
+                if (role == GabledKeepRooms.Role.TREASURY && r.w() >= 7 && r.l() >= 7) cage(cx, y, cz);
             }
             case SOLAR, STUDY -> {
                 rug(new GabledKeepRooms.Rect(cx - Math.min(4, r.w() / 2), cz - Math.min(3, r.l() / 2), cx + Math.min(4, r.w() / 2), cz + Math.min(3, r.l() / 2)), y);
