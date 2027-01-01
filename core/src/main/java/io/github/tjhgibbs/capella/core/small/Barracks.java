@@ -22,9 +22,7 @@ final class Barracks extends Range {
 
     Barracks(BuildingParams clamped) {
         super(clamped);
-        int nb = posts.length - 1, half = nb / 2;
-        cuts = l < 21 ? new int[0] : nb < 9 ? new int[]{posts[2], posts[nb - 2]}
-                : new int[]{posts[2], posts[half], posts[half + 1], posts[nb - 2]};
+        cuts = divisions();
         twin = w >= 13;
         attic = w >= 11 && (n > 1 || cuts.length > 0);
         loft = level(n);

@@ -72,6 +72,13 @@ abstract class Range {
         return false;
     }
 
+    /** Bay lines where a long building is divided into rooms, the same seen from both ends; none in a short one. */
+    final int[] divisions() {
+        int nb = posts.length - 1, half = nb / 2;
+        return l < 21 ? new int[0] : nb < 9 ? new int[]{posts[2], posts[nb - 2]}
+                : new int[]{posts[2], posts[half], posts[half + 1], posts[nb - 2]};
+    }
+
     /** Where a bay's window goes; the far half mirrors the near one. */
     int mid(int b) {
         int nb = posts.length - 1;
