@@ -112,8 +112,8 @@ final class WallChambers {
         int span = bay[1] - bay[0] + 1, half = span % 2 == 0 ? Math.min(2, span / 2) : Math.min(1, span / 2);
         int lo = span % 2 == 0 ? (bay[0] + bay[1] + 1) / 2 - half : (bay[0] + bay[1]) / 2 - half, hi = span % 2 == 0 ? lo + 2 * half - 1 : lo + 2 * half;
         int recess = type == BuildingType.CURTAIN_WALL && h >= 9 ? 1 : 0, slit = stopped ? Math.max(z0 + recess, z1 - 2) : z0 + recess;
-        Fortification.Pointed arch = Fortification.Pointed.fit(lo, hi, 0, Math.min(4, h - 5), 2);
-        for (int x = lo - 1; x <= hi + 1; x++) for (int y = 0; y <= Math.min(5, h - 3); y++) for (int z = slit + 1; z <= z1; z++) {
+        Fortification.Pointed arch = Fortification.Pointed.fit(lo, hi, 0, Math.min(5, h - 5), 2);
+        for (int x = lo - 1; x <= hi + 1; x++) for (int y = 0; y <= Math.min(6, h - 3); y++) for (int z = slit + 1; z <= z1; z++) {
             int step = arch.step(x, y);
             if (arch.open(x, y)) m.clear(x, y, z);
             else if (step != 0) m.stairs(x, y, z, s.trim.stairs(seed, x, y, z, 0), step > 0 ? "east" : "west", true);
@@ -123,7 +123,9 @@ final class WallChambers {
         // In a broken wall they are walled up: the torn end is climbed there, and an open slit would cut the way up.
         if (!stopped) for (int x : loops(lo, hi)) loop(x, 2, z0, slit);
         int deep = z1 - slit;
-        if (deep >= 5) m.set((lo + hi) / 2, arch.open((lo + hi) / 2, 4) ? 4 : 3, slit + 3, "minecraft:lantern", "hanging", "true");
+        int crown = 0;
+        while (arch.open((lo + hi) / 2, crown + 1)) crown++;
+        if (deep >= 5 && crown >= 3) m.set((lo + hi) / 2, crown, slit + 3, "minecraft:lantern", "hanging", "true");
         if (furnish && deep >= 4) {
             m.set(lo, 0, slit + 2, "minecraft:barrel", "facing", "up");
             if (hi > lo + 1) m.stairs(hi, 0, slit + 2, s.timberStairs, "east", false);

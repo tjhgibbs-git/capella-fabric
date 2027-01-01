@@ -207,6 +207,8 @@ public final class CastleGatehouse {
             for(int z:rows) {
                 for(int y=a.openingTop(x);y<h-1;y++) m.clear(x,y,z);
                 m.set(x,h-1,z,"minecraft:iron_bars");
+                // The front shaft is open to the face: a keystone carried up to the corbels closes it.
+                if(z==wallZ0) for(int y=a.openingTop(x);y<h-1;y++) stone(x,y,wallZ0-1,true);
             }
         }
     }
@@ -219,10 +221,7 @@ public final class CastleGatehouse {
             if(i==0) y=y0-1;
             m.stairs(x,y,n,s.roof.stairs(p.seed(),x,y,n,0),"south",false);
             m.stairs(x,y,t,s.roof.stairs(p.seed(),x,y,t,0),"north",false);
-            if(n==t||t-n==1) for(int z=n;z<=t;z++) {
-                m.set(x,y,z,s.roof.block(p.seed(),x,y,z,0));
-                m.slab(x,y+1,z,s.ridge.slab(p.seed(),x,y+1,z,0),false);
-            }
+            if(n==t) m.slab(x,y,n,s.ridge.slab(p.seed(),x,y,n,0),false);
             // Closed under the slope: the towers are beyond, and nobody lives up there.
             for(int z=n+1;z<t;z++) m.set(x,y,z,s.timber);
         }
@@ -309,17 +308,25 @@ public final class CastleGatehouse {
         // A lantern hangs from each ceiling, clear of the ladder and the doorways.
         int lz=Math.min(-1,(a.z0()+a.z1())/2-1);
         for(int i=0;i+1<lv.length;i++) m.set(cx,lv[i+1]-2,lz,"minecraft:lantern","hanging","true");
-        if(p.bool(Params.FURNISHINGS)) for(int i=0;i+1<lv.length;i++) room(x0,x1,lv[i],first?0:1,i,lv.length-1);
+        if(p.bool(Params.FURNISHINGS)) for(int i=0;i+1<lv.length;i++) room(x0,x1,lv[i],first?0:1,i);
+        if(p.get(Params.GATE_TOWERS)==Params.GateTower.ROOFED) {
+            // The lookout under the roof.
+            if(p.bool(Params.FURNISHINGS)) room(x0,x1,top,first?0:1,lv.length-1);
+            m.set(cx,top+3,lz,s.timberLog,"axis","x");
+            for(int x=cx;x>x0&&m.air(x-1,top+3,lz);x--) m.set(x-1,top+3,lz,s.timberLog,"axis","x");
+            for(int x=cx;x<x1&&m.air(x+1,top+3,lz);x++) m.set(x+1,top+3,lz,s.timberLog,"axis","x");
+            m.set(cx,top+2,lz,"minecraft:lantern","hanging","true");
+        }
     }
 
     /** What a tower room is for: guards and prisoners at the gate, stores and beds above, the captain over the walk, a lookout at the top. */
-    private void room(int x0,int x1,int y,int which,int i,int rooms) {
+    private void room(int x0,int x1,int y,int which,int i) {
         int cx=(x0+x1)/2,side=which==0?x0+1:x1-1,in=which==0?1:-1;
         // Cells along the wall away from the gate, from the front; the doorway of the walk and the foot of the ladder stay clear.
         java.util.List<Integer> row=new java.util.ArrayList<>();
         for(int z=a.z0()+1;z<a.z1();z++) if(m.air(side,y,z)&&!(y==a.wallHeight()&&Math.abs(z)<=1)) row.add(z);
         String toRoom=in>0?"east":"west",toWall=in>0?"west":"east";
-        String kind=y==a.wallHeight()?"walk":y==0?which==0?"guard":"cell":i==rooms-1?"lookout":y>a.wallHeight()?which==0?"captain":"arrows":(i+which)%2==1?"beds":"arms";
+        String kind=y==a.wallHeight()?"walk":y==0?which==0?"guard":"cell":y==a.towerHeight()?"lookout":y>a.wallHeight()?which==0?"captain":"arrows":(i+which)%2==1?"beds":"arms";
         String bed=s.carpet.replace("_carpet","_bed");
         int n=row.size();
         for(int j=0;j<n;j++) {
@@ -363,7 +370,40 @@ public final class CastleGatehouse {
                 }
             }
         }
+        acrossTheRoom(kind,which==0?x1-1:x0+1,y,in);
         if(kind.equals("captain")) for(int z=a.z0()+2;z<a.z1()-1;z++) if(m.air(cx,y,z)) m.set(cx,y,z,s.carpet);
+    }
+
+    /** The wall towards the gate: something to sit at, or the other half of the stores. */
+    private void acrossTheRoom(String kind,int side,int y,int in) {
+        java.util.List<Integer> row=new java.util.ArrayList<>();
+        boolean door=y==0||y==a.wallHeight()||y==a.gateDeck();
+        for(int z=a.z0()+1;z<a.z1()-1;z++)
+            if(m.air(side,y,z)&&!m.air(side+in,y+1,z)&&!(door&&Math.abs(z)<=1)) row.add(z);
+        String toRoom=in>0?"west":"east";
+        for(int j=0;j<row.size();j++) {
+            int z=row.get(j);
+            switch(kind) {
+                case "beds" -> {
+                    if(j==1||j==2) m.slab(side,y,z,s.timberSlab,true);
+                    else if(j==0||j==3) m.stairs(side,y,z,s.timberStairs,j==0?"north":"south",false);
+                    if(j==1) m.set(side,y+1,z,"minecraft:candle","candles","2","lit","true");
+                }
+                case "arms" -> {
+                    // Spears stood against the wall.
+                    if(j<4) m.set(side,y,z,"minecraft:lightning_rod","facing","up");
+                    else if(j==5) m.set(side,y,z,"minecraft:smithing_table");
+                }
+                case "captain" -> {
+                    if(j<2) { m.set(side,y,z,"minecraft:bookshelf");m.set(side,y+1,z,"minecraft:bookshelf"); }
+                    else if(j==2) m.set(side,y,z,"minecraft:cartography_table");
+                    if(j==2) m.set(side,y+2,z,"minecraft:red_wall_banner","facing",toRoom);
+                }
+                case "guard" -> { if(j==0) m.set(side,y,z,"minecraft:chest","facing",toRoom);else if(j==1) m.set(side,y,z,"minecraft:barrel","facing","up"); }
+                case "arrows" -> { if(j==0) m.set(side,y,z,"minecraft:fletching_table");else if(j<3) m.set(side,y,z,"minecraft:cobblestone"); }
+                default -> { }
+            }
+        }
     }
 
     /** Hipped over the lookout, with eaves a block out all round. */
@@ -376,13 +416,7 @@ public final class CastleGatehouse {
                 if(x!=lo&&x!=hi&&z!=zn&&z!=zs) continue;
                 m.stairs(x,y,z,s.roof.stairs(p.seed(),x,y,z,0),x==lo?"east":x==hi?"west":z==zn?"south":"north",false);
             }
-            if(hi-lo<=1) {
-                for(int x=lo;x<=hi;x++) for(int z=zn;z<=zs;z++) {
-                    m.set(x,y,z,s.roof.block(p.seed(),x,y,z,0));
-                    m.slab(x,y+1,z,s.ridge.slab(p.seed(),x,y+1,z,0),false);
-                }
-                break;
-            }
+            if(hi==lo) for(int z=zn;z<=zs;z++) m.slab(lo,y,z,s.ridge.slab(p.seed(),lo,y,z,0),false);
         }
     }
 
@@ -407,6 +441,8 @@ public final class CastleGatehouse {
             // Under a roof the head of the tower is a room with a window every other block.
             boolean post=x==lo||x==hi?(z==zn||z==zs||Math.min(z-zn,zs-z)%2==0):Math.min(x-lo,hi-x)%2==0;
             stone(x,top+2,z,true);
+            // The roof over the gate comes up against the inner side.
+            post|=x==(x1<a.gate0()?x1:x0);
             if(post) stone(x,top+1,z,false);
             return;
         }
