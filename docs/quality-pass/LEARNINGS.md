@@ -61,3 +61,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - A row of `stripped_*_log` shows sawn ends at every corner; `stripped_*_wood` does not (`ShipHull.lay`).
 - Open stairs need an upside-down stair under each tread, or they read as loose steps.
 - `ShipFittings` has tables, charts, pike racks, canvas, cable, a hooded hearth and more, each with a way round it.
+
+### Dockyards ([dockyards.md](dockyards.md))
+- `YardGear` has a treadwheel, capstan, weighing beam, sail and rowing boat; the first three place nothing where there is no room.
+- To fill a wide floor, put goods in the open with a lane all round (`WarehouseStores.islands`), not only along the walls.
+- Tall goods in line with a door are taken for a wall by the door tool; houses may not contain fences. Both are tested elsewhere, so run everything.
+- `run.sh test` does not compile the main code: run `run.sh compile` first.

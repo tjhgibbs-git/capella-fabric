@@ -293,6 +293,8 @@ final class WarehouseStores {
             boolean along = b.chance("island-turn", x, y, z) < 0.5;
             int long_ = stock == Warehouse.Stock.RACKS || stock == Warehouse.Stock.WELL ? 3 : 2, wide = long_ == 3 ? 1 : 2;
             int x1 = x + (along ? long_ : wide) - 1, z1 = z + (along ? wide : long_) - 1;
+            // Racks stand as high as a wall, so they keep off the way down the middle from door to door.
+            if (stock == Warehouse.Stock.RACKS && z <= 1 && z1 >= -1) continue;
             if (!clear(x, x1, z, z1, y)) continue;
             double kind = draw * 2;
             int high = kind < 0.4 ? 2 : 1;
