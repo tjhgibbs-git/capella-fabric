@@ -128,6 +128,26 @@ final class ChurchRooms {
         }
     }
 
+    /** A bell tower too low for a ringing floor: a bench, a store and a lamp on each, round the ladder in the corner. */
+    void lowTower(int th, int ht, int s1, int bells) {
+        int in = th - 2, cx = th;
+        for (int y : new int[]{0, s1 + 1, bells + 1, ht}) {
+            if (y == ht && c.flatTop()) break;
+            int over = y == 0 ? s1 - 1 : y == s1 + 1 ? bells - 1 : y == ht ? ht + 2 : ht - 2;
+            if (over > y + 1 && m.air(cx + in, over, in) && !m.air(cx + in, over + 1, in)) lantern(cx + in, over, in);
+            if (in < 1) continue;
+            if (y == 0) {
+                for (int x = cx; x <= cx + in; x++) m.stairs(x, 0, in, st.timberStairs, "south", false);
+            } else if (m.air(cx + in, y, -in) && !m.air(cx + in, y - 1, -in)) {
+                if (y == ht) {
+                    chest(cx + in, y, -in, "south");
+                    if (m.air(cx + in, y, 0) && m.air(cx + in, y + 1, 0)) m.set(cx + in, y, 0, "minecraft:lantern", "hanging", "false");
+                }
+                else m.set(cx + in, y, -in, "minecraft:barrel", "facing", "south");
+            }
+        }
+    }
+
     /** Stands something on a floor, if there is floor there and it is clear of the stair. */
     private void stand(SquareStair stair, int x, int y, int z, String name, String... props) {
         if (!m.air(x, y - 1, z)) stair.put(x, y, z, name, props);

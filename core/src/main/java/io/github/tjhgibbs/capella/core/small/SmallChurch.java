@@ -46,7 +46,7 @@ public final class SmallChurch {
         return switch (kind) {
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}};
             case PARISH -> new int[][]{{28, 80}, {11, 25}, {6, 16}};
-            case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}};
+            case TOWER -> new int[][]{{5, 13}, {5, 13}, {16, 48}};
         };
     }
 
@@ -58,7 +58,7 @@ public final class SmallChurch {
         // A compact chapel keeps to one moulding course: no drip moulds, shafts or carved panels.
         Volume v = Detailer.detail(plain, turns, Kits.small(spec.stone()), spec.seed(), 0, List.of(),
                 new Detailer.Options(false, false, false, !b.compact, !b.compact, !b.compact, false, true));
-        if (spec.kind() != Kind.TOWER) undress(v, plain, Math.floorMod(turns, 4));
+        undress(v, plain, Math.floorMod(turns, 4), spec.kind() != Kind.TOWER);
         Normalize.normalizeVolume(v);
         // Explicit excavation cells survive sparse exports, which normally skip air.
         // Apply after masonry detail so negative-space cells cannot be mistaken for stone.
@@ -83,7 +83,7 @@ public final class SmallChurch {
      * no plain wall for the timber and the furniture to stand against. Nor does it get the west front, which is drawn to match
      * on both sides of the door: panels cut wherever there is room for one would spoil that.
      */
-    private static void undress(Volume v, Volume plain, int turns) {
+    private static void undress(Volume v, Volume plain, int turns, boolean front) {
         // The way west, turned as the church is.
         int wx = new int[]{-1, 0, 1, 0}[turns], wz = new int[]{0, -1, 0, 1}[turns];
         int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ;
@@ -92,7 +92,8 @@ public final class SmallChurch {
         q.add(new int[]{v.minX - 1, v.minY, v.minZ});
         while (!q.isEmpty()) {
             int[] c = q.poll();
-            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+            // Never down: the hatch in a flat roof would let it into the tower.
+            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}}) {
                 int x = c[0] + d[0], y = c[1] + d[1], z = c[2] + d[2];
                 if (!v.contains(x, y, z) || out[v.index(x, y, z)]) continue;
                 if (plain.contains(x, y, z) && !plain.isAirAt(x, y, z)) continue;
@@ -107,7 +108,7 @@ public final class SmallChurch {
             // On a face looking west: cut into it, or standing a block out from it.
             boolean west = was != null ? !plain.contains(x + wx, y, z + wz) || out[v.index(x + wx, y, z + wz)]
                     : out[v.index(x, y, z)] && plain.contains(x - wx, y, z - wz) && !plain.isAirAt(x - wx, y, z - wz);
-            if (west) {
+            if (west && front) {
                 if (was == null) v.setId(x, y, z, 0, RasterPass.NONE);
                 else v.set(x, y, z, was, RasterPass.DECORATION);
                 continue;
@@ -231,7 +232,7 @@ public final class SmallChurch {
         this.st = Style.of(spec.stone());
         this.seed = spec.seed();
         this.m = new Mason(spec.seed());
-        this.outer = spec.kind() == Kind.TOWER ? st.wall : st.wall.without("mossy_stone_bricks", "mud_bricks");
+        this.outer = st.wall.without("mossy_stone_bricks", "mud_bricks");
         this.calm = st.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
         this.rooms = new ChurchRooms(this);
         Random layout = new Random(spec.seed() ^ 0x434150454c4c41L);
@@ -1041,7 +1042,7 @@ public final class SmallChurch {
                     if (shell) wall(x, y, z);
                     else m.clear(x, y, z);
                 }
-                if (!free && shell && x > x0 && x < x1 && Math.abs(z) < th) for (int y = 0; y < ht; y++) innerWall(x, y, z);
+                if (shell && x > x0 && x < x1 && Math.abs(z) < th) for (int y = 0; y < ht; y++) innerWall(x, y, z);
                 if (!shell) {
                     for (int y : new int[]{s1, s2}) m.set(x, y, z, st.timber);
                     // The tower's roof, laid in the roofing stone under the parapet or the spire.
@@ -1049,7 +1050,9 @@ public final class SmallChurch {
                 }
             }
         }
-        if (free) ladder(x0, th, ht, s2);
+        // A low tower has no height for the storeys a church tower is given, and keeps its ladder from floor to floor.
+        boolean low = s1 < ChurchRooms.RINGING + 4;
+        if (low) ladder(x0, th, ht, s2);
         // Angle buttresses at the corners that stand free.
         for (int sz : new int[]{-1, 1}) {
             towerButtress(x0, sz * th, -1, 0, s1, s2);
@@ -1085,7 +1088,7 @@ public final class SmallChurch {
             int lo = i == 0 ? ph + 4 : s1 + 2;
             int hi = (i == 0 ? s1 : s2) - 2;
             // A broad west tower tells the time over its door.
-            boolean clock = !free && i == 0 && th >= 4 && s2 - s1 >= 10;
+            boolean clock = !low && i == 0 && th >= 4 && s2 - s1 >= 10;
             if (clock) rooms.dial(fc, s2 - 5);
             if (i == 0 && hi - lo >= 2) window(fc, 0, 1, lo, hi, st.glassPlain, false);
             // In the smallest tower the ladder goes up the middle of the north wall, so that one stays blind.
@@ -1097,8 +1100,8 @@ public final class SmallChurch {
         }
         // The bell, hung from a beam; a broad west tower has a frame of its own for two.
         int bx = x0 + th;
-        if (free || th < 4) for (int x = x0 + 2; x <= x1 - 2; x++) m.set(x, s2 + 4, 0, st.timberLog, "axis", "x");
-        if (free || th < 4) m.set(bx, s2 + 3, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
+        if (low || th < 4) for (int x = x0 + 2; x <= x1 - 2; x++) m.set(x, s2 + 4, 0, st.timberLog, "axis", "x");
+        if (low || th < 4) m.set(bx, s2 + 3, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
 
         switch (spec.cap() == null ? TowerCap.SPIRE : spec.cap()) {
             case FLAT -> parapet(x0, x1, th, ht);
@@ -1110,7 +1113,10 @@ public final class SmallChurch {
             case SADDLEBACK -> saddleback(x0, x1, th, ht);
             default -> spire(x0 + th, th, ht, th * 2 + 2, false);
         }
-        if (free) return;
+        if (low) {
+            rooms.lowTower(th, ht, s1, s2);
+            return;
+        }
         rooms.tower(th, ht, s1, s2, loft);
         place("ringing chamber", th, ChurchRooms.RINGING, th > 3 ? 1 : 0);
         place("clock chamber", th + 1, s1 + 1, 0);

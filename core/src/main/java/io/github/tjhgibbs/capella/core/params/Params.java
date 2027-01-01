@@ -297,7 +297,7 @@ public final class Params {
             case TOWN_CHURCH -> new int[][]{{48, 90}, {23, 37}, {14, 22}}[i];
             case ROUND_CHURCH -> new int[][]{{34, 60}, {21, 35}, {20, 30}}[i];
             case STAVE_CHURCH -> new int[][]{{27, 45}, {17, 27}, {15, 23}}[i];
-            case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}}[i];
+            case TOWER -> new int[][]{{5, 13}, {5, 13}, {16, 48}}[i];
             case ABBEY -> new int[][]{{44, 110}, {34, 48}, {30, 60}}[i];
             case COURTYARD -> new int[][]{{17, 81}, {17, 81}, {5, 12}}[i];
             case GREAT_HALL -> new int[][]{{15, 121}, {11, 41}, {8, 80}}[i];
