@@ -10,8 +10,10 @@ import java.util.List;
 /**
  * Keeps and towers, slighted the way a castle was: a charge under one corner. The corner is chosen away from the stair, so the way
  * up leads to the side that still stands. Spires and roofs go whole or stay whole: a spire cut off level is no ruin.
+ *
+ * @param annex whether a low house leans on the tower: the tower's height is then taken from the tower alone, and the house comes down in proportion to its own
  */
-record TowerFall(Ruination state, double seed) implements RuinProfile.Fall {
+record TowerFall(Ruination state, double seed, boolean annex) implements RuinProfile.Fall {
     private static final int[][] SIDES = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}, CORNERS = {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
     @Override
@@ -20,7 +22,10 @@ record TowerFall(Ruination state, double seed) implements RuinProfile.Fall {
         int n = g.sx * g.sz, count = 0, x0 = g.sx, x1 = 0, z0 = g.sz, z1 = 0;
         boolean[] wall = new boolean[n];
         int[] tops = new int[n];
-        for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) if (wall[z * g.sx + x] = s.wall(x, z)) {
+        int low = 0;
+        if (annex) for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) low = Math.max(low, top(g, x, z));
+        low = g.ground + (low - g.ground) * 2 / 5;
+        for (int z = 0; z < g.sz; z++) for (int x = 0; x < g.sx; x++) if ((wall[z * g.sx + x] = s.wall(x, z)) && (!annex || top(g, x, z) > low)) {
             tops[count++] = top(g, x, z);
             x0 = Math.min(x0, x);
             x1 = Math.max(x1, x);
@@ -47,6 +52,11 @@ record TowerFall(Ruination state, double seed) implements RuinProfile.Fall {
             int qx = (x + Hash.hashInt(0, 1, seed, "shear-step", z / 3)) / 2 * 2, qz = (z + Hash.hashInt(0, 1, seed, "shear-step", x / 3)) / 2 * 2;
             double t = shear.toward(qx, qz), share = shear.share(t), noise = Scars.spread(Hash.noise2(seed, "shear-fray", x, z, 5));
             s.scar[i] = Math.max(0, t);
+            if (annex && top(g, x, z) <= low && state != Ruination.WEATHERED) {
+                int own = s.mass[i] - g.ground + 1;
+                line[i] = g.ground + Math.max(1, (int) Math.round(Math.min(1, share) * own * 0.7 + fray * noise * 0.5));
+                continue;
+            }
             boolean inner = inner(g, wall, x, z, x0, x1, z0, z1);
             if (state == Ruination.WEATHERED) {
                 if (inner || cap[i]) continue;

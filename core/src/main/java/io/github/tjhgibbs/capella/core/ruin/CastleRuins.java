@@ -13,7 +13,7 @@ final class CastleRuins {
         r.keepRoute = state != Ruination.REMNANTS;
         switch (p.get(Params.TYPE).group) {
             case TOWERS -> {
-                r.fall = new TowerFall(state, p.seed());
+                r.fall = new TowerFall(state, p.seed(), Params.applies(Params.KEEPERS_HOUSE, p.get(Params.TYPE)) && p.bool(Params.KEEPERS_HOUSE));
                 r.edges = true;
                 // The slant has opened the floors on the struck side already: what holes they get besides are few.
                 r.roofLoss = pick(state, 0.06, 0.15, 0.25, 0.60);

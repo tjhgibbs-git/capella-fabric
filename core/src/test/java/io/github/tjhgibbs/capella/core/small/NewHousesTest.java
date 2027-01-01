@@ -230,6 +230,59 @@ class NewHousesTest {
         assertEquals(List.of(), wrong);
     }
 
+    /** Rooms of a lighthouse: none like the one below, none with the paint of the outside on its walls, and doors to the second gallery of a tall one. */
+    @Test
+    void theRoomsOfALighthouseDifferAndKeepTheirPlaster() {
+        List<String> wrong = new ArrayList<>();
+        for (String id : LIGHTS) for (BuildingParams p : variants(id)) {
+            if (!p.bool(Params.FURNISHINGS)) continue;
+            Built b = Built.of(p, 0);
+            int foot = p.integer(Params.WIDTH) / 2, cx = foot + 2, deck = p.integer(Params.HEIGHT), in = foot >= 7 ? 3 : 2;
+            Set<Long> seen = b.walk();
+            String below = "";
+            boolean out = false;
+            for (int y = 0; y < deck - 4; y++) {
+                Map<String, Integer> things = new java.util.TreeMap<>();
+                int floor = 0;
+                for (int dx = -foot; dx <= foot; dx++) for (int dz = -foot; dz <= foot; dz++) {
+                    String s = b.at(cx + dx, y, dz);
+                    boolean shaft = Math.abs(dx) <= in && Math.abs(dz) <= in;
+                    if (shaft && b.at(cx + dx, y - 1, dz).contains("_planks")) floor++;
+                    if (!s.isEmpty() && !s.contains("_stairs") && !s.contains("_trapdoor")) things.merge(s, 1, Integer::sum);
+                    out |= !shaft && y > 20 && seen.contains(Walker.key(cx + dx, y, dz)) && (b.at(cx + dx, y - 1, dz).contains("polished_deepslate") || timber(p) && !b.covered(Walker.key(cx + dx, y, dz)));
+                    if (!shaft || !seen.contains(Walker.key(cx + dx, y, dz))) continue;
+                    for (int i = 0; i < 4; i++) for (int h = 0; h < 2; h++) {
+                        String side = b.at(cx + dx + SIDES[i][0], y + h, dz + SIDES[i][2]);
+                        if (side.contains("red_concrete") || side.contains("black_concrete")) wrong.add(p.encode() + ": paint inside at " + (cx + dx) + " " + (y + h) + " " + dz);
+                    }
+                }
+                if (floor < in * in * 2) continue;
+                if (things.toString().equals(below)) wrong.add(p.encode() + ": two rooms alike at " + y);
+                below = things.toString();
+            }
+            if (!id.equals("pharos") && deck >= 54 && !out) wrong.add(p.encode() + ": no way to the second gallery");
+        }
+        assertEquals(List.of(), wrong);
+    }
+
+    private static boolean timber(BuildingParams p) {
+        return p.get(Params.TYPE) == BuildingType.TIMBER_LIGHTHOUSE;
+    }
+
+    /** The keeper's low house does not drag the tower down with it when it falls. */
+    @Test
+    void aRuinedLighthouseIsStillATower() {
+        for (String id : List.of("lighthouse", "timberlighthouse")) for (int seed = 1; seed <= 4; seed++) for (boolean house : new boolean[]{true, false}) {
+            BuildingParams p = Presets.get(id).params(seed).set(Params.RUINATION, Params.Ruination.RUINED).set(Params.KEEPERS_HOUSE, house);
+            BlockVolume v = BuildingGenerator.generate(p, 0).volume();
+            int[] top = new int[1];
+            v.forEachBlock((x, y, z, s) -> {
+                if (!s.equals(BlockVolume.AIR)) top[0] = Math.max(top[0], y - v.originY);
+            });
+            assertTrue(top[0] > p.integer(Params.HEIGHT) * 0.4, p.encode() + " stands " + top[0]);
+        }
+    }
+
     /** Walls, lamps, beds and doors hold together, in every form. */
     @Test
     void nothingHangsInTheAir() {
