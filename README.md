@@ -90,6 +90,14 @@ Press **H** to open the generator.
   colossal), *Towers* (bell tower, great west tower, spire tower, belfry, square keep, round
   watchtower, Gothic turret) and *Walls* (curtain wall, high curtain wall, arcaded wall, low
   enclosure wall). Hover a preset for a description.
+- **Houses**: `townhouse`, `cottage` and `farmhouse`, with their House layout and House roof settings, and four more on
+  plans of their own. Two are small: `cabin` (round logs, a fieldstone chimney and a sleeping loft up a ladder) and `fishercottage`
+  (rubble net store below, limewashed rooms above, reached by an outside stair). Two are big: `manorhouse` (a Tudor E-plan
+  in brick and timber framing, a hall between two wings) and `coachinginn` (an arch through to a galleried
+  yard, with taproom, lodgings and stables). House roof and Furnishings apply to all of them.
+- **Lighthouse** (`lighthouse`, with the towers). A round tower that narrows from a broad foot, 18 to 80 blocks to its
+  gallery and 11 to 25 across, with a room on every floor, and a stair, then a ladder, all the way up to the lamp. **Paint** is red
+  or black bands, a red spiral, white, or bare stone. **Keeper's house** adds or leaves out the cottage at its foot.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*
   has arcades and aisles under a clerestory, a chapel and vestry beside the chancel, a two-storey
   porch, and a west tower whose stair leads to a ringing chamber, clock, belfry and the aisle, nave
@@ -167,7 +175,8 @@ floats the building at the right level whatever the depth; `/capella place carra
   bare; **Sailcloth** is plain, striped, crossed or tanned; **Timber** picks the planking; **Gangplank** goes out to port or
   starboard and comes down at the *Quay height*.
 - **Dockyards**: `slipway` and `greatslip` (a hull on the stocks among climbable staging), `boathall` and `arsenal` (1 to 6
-  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well). **Ship on the stocks** runs from
+  gabled halls with water gates), `warehouse` and `granary` (goods floors round a hoist well), and
+  `boathouse` (a wet berth with a skiff in it, rooms above, and a balcony over the water). **Ship on the stocks** runs from
   an empty slip through keel and frames to a planked hull.
 
 Give neighbours the same **Quay height** (blocks from the water to the deck, 1 to 9) and their decks and gangplanks meet. Docks and yards grow from the shore

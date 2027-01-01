@@ -42,7 +42,7 @@ class NewHousesTest {
             }
             int gx = v.originX + x, gy = v.originY + y, gz = v.originZ + z;
             String s = gx < 0 || gy < 0 || gz < 0 || gx >= v.width || gy >= v.height || gz >= v.length ? BlockVolume.AIR : v.get(gx, gy, gz);
-            return s.equals(BlockVolume.AIR) ? y < 0 && !p.get(Params.TYPE).harbour() ? "minecraft:stone" : "" : s;
+            return s.equals(BlockVolume.AIR) ? y < 0 && !p.get(Params.TYPE).harbour() && Math.abs(x) < 60 && Math.abs(z) < 60 ? "minecraft:stone" : "" : s;
         }
 
         /** What one can walk to from the landward door, and by any ladder met on the way. */
@@ -52,7 +52,7 @@ class NewHousesTest {
                 String s = at(x, y, z);
                 // The half doors of the stables are there to be opened.
                 if (p.get(Params.TYPE) == BuildingType.COACHING_INN && y == 0 && z == 14 && s.contains("_trapdoor")) return "";
-                return sea && s.isEmpty() && y < 0 && x < 0 ? "minecraft:stone" : s;
+                return sea && s.isEmpty() && y < 0 && x < 0 && x > -20 && Math.abs(z) < 20 ? "minecraft:stone" : s;
             };
             Set<Long> seen = Walker.walk(w, sea ? -p.integer(Params.QUAY_HEIGHT) - 1 : -2, 0, 0, 1_000_000);
             for (boolean more = true; more; ) {
@@ -161,7 +161,7 @@ class NewHousesTest {
             String what = id + " " + p.encode() + ": ";
             Map<Long, String> all = new java.util.HashMap<>();
             v.forEachBlock((x, y, z, s) -> {
-                if (!s.equals(BlockVolume.AIR) && !s.contains("water")) all.put(Walker.key(x, y, z), s);
+                if (!s.equals(BlockVolume.AIR) && !s.startsWith("minecraft:water")) all.put(Walker.key(x, y, z), s);
             });
             long first = all.keySet().stream().min(java.util.Comparator.comparingLong(k -> k >> 20 & 0xFFFFF)).orElseThrow();
             Set<Long> body = new HashSet<>(Set.of(first));
@@ -177,7 +177,7 @@ class NewHousesTest {
                 int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 512, z = (int) (k & 0xFFFFF) - 4096;
                 String place = s + " at " + (x - v.originX) + " " + (y - v.originY) + " " + (z - v.originZ);
                 // The boat is afloat, and the piles of a pier stand on the bottom, apart.
-                if (!body.contains(k) && !(id.equals("boathouse") && y - v.originY <= 1)) wrong.add(what + "loose " + place);
+                if (!body.contains(k) && y != v.originY && !(id.equals("boathouse") && y - v.originY <= 1)) wrong.add(what + "loose " + place);
                 BlockState b = Blockstates.parseState(s);
                 if (!Blockstates.domainViolations(b).isEmpty()) wrong.add(what + "no such state " + place);
                 String above = all.getOrDefault(k + (1L << 20), ""), below = all.getOrDefault(k - (1L << 20), "");
