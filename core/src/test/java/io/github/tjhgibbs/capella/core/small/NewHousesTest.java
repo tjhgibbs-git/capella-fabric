@@ -1,0 +1,234 @@
+package io.github.tjhgibbs.capella.core.small;
+
+import io.github.tjhgibbs.capella.core.BuildingGenerator;
+import io.github.tjhgibbs.capella.core.Walker;
+import io.github.tjhgibbs.capella.core.blockstate.BlockState;
+import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
+import io.github.tjhgibbs.capella.core.params.BuildingParams;
+import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
+import io.github.tjhgibbs.capella.core.params.Presets;
+import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The cabin, fisherman's cottage, manor house, coaching inn, boathouse and lighthouse: each can be lived in, and nothing in it hangs in the air. */
+class NewHousesTest {
+    /** Standing level of the uppermost floor of each house with everything else at its default. */
+    private static final Map<String, Integer> UPPER = Map.of("cabin", 4, "fishercottage", 5, "manorhouse", 5, "coachinginn", 5, "boathouse", 7);
+    private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
+
+    private record Built(BuildingParams p, BlockVolume v, int turn) {
+        static Built of(BuildingParams p, int turn) {
+            return new Built(p, BuildingGenerator.generate(p, turn).volume(), turn);
+        }
+
+        /** The block there before turning; firm ground all round below the threshold, or the sea. */
+        String at(int x, int y, int z) {
+            for (int i = 0; i < turn; i++) {
+                int was = x;
+                x = -z;
+                z = was;
+            }
+            int gx = v.originX + x, gy = v.originY + y, gz = v.originZ + z;
+            String s = gx < 0 || gy < 0 || gz < 0 || gx >= v.width || gy >= v.height || gz >= v.length ? BlockVolume.AIR : v.get(gx, gy, gz);
+            return s.equals(BlockVolume.AIR) ? y < 0 && !p.get(Params.TYPE).harbour() ? "minecraft:stone" : "" : s;
+        }
+
+        /** What one can walk to from the landward door, and by any ladder met on the way. */
+        Set<Long> walk() {
+            boolean sea = p.get(Params.TYPE).harbour();
+            Walker.World w = (x, y, z) -> {
+                String s = at(x, y, z);
+                // The half doors of the stables are there to be opened.
+                if (p.get(Params.TYPE) == BuildingType.COACHING_INN && y == 0 && z == 14 && s.contains("_trapdoor")) return "";
+                return sea && s.isEmpty() && y < 0 && x < 0 ? "minecraft:stone" : s;
+            };
+            Set<Long> seen = Walker.walk(w, sea ? -p.integer(Params.QUAY_HEIGHT) - 1 : -2, 0, 0, 1_000_000);
+            for (boolean more = true; more; ) {
+                more = false;
+                for (long k : List.copyOf(seen)) {
+                    int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 512, z = (int) (k & 0xFFFFF) - 4096;
+                    for (int[] d : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int top = y;
+                        while (at(x + d[0], top, z + d[1]).contains("ladder")) top++;
+                        if (top == y) continue;
+                        for (int[] o : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                            if (seen.contains(Walker.key(x + d[0] + o[0], top, z + d[1] + o[1]))) continue;
+                            more |= seen.addAll(Walker.walk(w, x + d[0] + o[0], top, z + d[1] + o[1], 1_000_000));
+                        }
+                    }
+                }
+            }
+            return seen;
+        }
+
+        int reached(Set<Long> seen, int y) {
+            int n = 0;
+            for (long k : seen) if ((int) (k >> 20 & 0xFFFFF) - 512 == y && covered(k)) n++;
+            return n;
+        }
+
+        private boolean covered(long k) {
+            int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 512, z = (int) (k & 0xFFFFF) - 4096;
+            for (int u = y + 2; u < y + 14; u++) if (!at(x, u, z).isEmpty()) return true;
+            return false;
+        }
+
+        /** Roofed floor at this level that the walk never came to, more than a gap behind the furniture. */
+        List<String> cutOff(Set<Long> seen, int y, String floor) {
+            Set<Long> done = new HashSet<>();
+            List<String> out = new ArrayList<>();
+            int reach = Math.max(v.width, v.length);
+            for (int x = -reach; x <= reach; x++) for (int z = -reach; z <= reach; z++) {
+                int n = 0;
+                ArrayDeque<int[]> q = new ArrayDeque<>(List.of(new int[]{x, z}));
+                while (!q.isEmpty()) {
+                    int[] c = q.poll();
+                    long k = Walker.key(c[0], y, c[1]);
+                    if (Double.isNaN(Walker.stand(this::at, c[0], y, c[1])) || !at(c[0], y - 1, c[1]).contains(floor) || seen.contains(k) || !covered(k) || !done.add(k)) continue;
+                    n++;
+                    for (int i = 0; i < 4; i++) q.add(new int[]{c[0] + SIDES[i][0], c[1] + SIDES[i][2]});
+                }
+                if (n > 4) out.add(n + " cells at " + x + " " + y + " " + z);
+            }
+            return out;
+        }
+    }
+
+    private static List<BuildingParams> variants(String id) {
+        List<BuildingParams> out = new ArrayList<>();
+        for (boolean furnished : new boolean[]{true, false}) {
+            BuildingParams base = Presets.get(id).params(7).set(Params.FURNISHINGS, furnished).set(Params.FUNCTIONAL_BLOCKS, furnished);
+            if (id.equals("lighthouse")) {
+                for (var paint : Params.LighthousePaint.values()) out.add(base.copy().set(Params.LIGHTHOUSE_PAINT, paint));
+                for (int[] size : new int[][]{{11, 18}, {13, 53}, {15, 27}, {21, 18}, {25, 60}, {11, 80}})
+                    out.add(base.copy().set(Params.WIDTH, size[0]).set(Params.LENGTH, size[0]).set(Params.HEIGHT, size[1]).set(Params.KEEPERS_HOUSE, size[1] != 27));
+            } else for (var roof : Params.HouseRoof.values()) out.add(base.copy().set(Params.HOUSE_ROOF, roof));
+            if (id.equals("boathouse")) for (int l : new int[]{15, 17, 22, 31}) for (int w : new int[]{11, 15, 17})
+                out.add(base.copy().set(Params.LENGTH, l).set(Params.WIDTH, w).set(Params.QUAY_HEIGHT, 1 + (l + w) % 9));
+        }
+        return out;
+    }
+
+    @Test
+    void everyFloorIsReachedFromTheDoor() {
+        List<String> wrong = new ArrayList<>();
+        for (String id : UPPER.keySet()) for (BuildingParams p : variants(id)) {
+            Built b = Built.of(p, 0);
+            int ground = id.equals("boathouse") ? p.integer(Params.QUAY_HEIGHT) : 0, upper = ground == 0 ? UPPER.get(id) : ground + 5;
+            Set<Long> seen = b.walk();
+            int least = id.equals("cabin") ? 8 : 20;
+            for (int y : new int[]{ground, upper}) {
+                if (b.reached(seen, y) < least) wrong.add(id + " " + p.encode() + ": " + b.reached(seen, y) + " places at " + y);
+                for (String gap : b.cutOff(seen, y, "_planks")) wrong.add(id + " " + p.encode() + ": shut off, " + gap);
+            }
+        }
+        assertEquals(List.of(), wrong);
+    }
+
+    @Test
+    void theLampOfTheLighthouseIsReached() {
+        List<String> wrong = new ArrayList<>();
+        for (BuildingParams p : variants("lighthouse")) {
+            Built b = Built.of(p, 0);
+            int cx = p.integer(Params.WIDTH) / 2 + 2, deck = p.integer(Params.HEIGHT);
+            Set<Long> seen = b.walk();
+            if (!seen.contains(Walker.key(cx - 2, deck, 0))) wrong.add("no way to the lamp: " + p.encode());
+            if (!seen.contains(Walker.key(cx - 4, deck, 0))) wrong.add("no way to the gallery: " + p.encode());
+            // No floor of the tower is missed on the way, and the keeper has a bedroom.
+            for (int y = 0; y < deck - 4; y++) for (String gap : b.cutOff(seen, y, "_planks")) wrong.add(p.encode() + ": shut off, " + gap);
+        }
+        assertEquals(List.of(), wrong);
+    }
+
+    /** Walls, lamps, beds and doors hold together, in every form. */
+    @Test
+    void nothingHangsInTheAir() {
+        Set<String> wrong = new java.util.LinkedHashSet<>();
+        for (String id : List.of("cabin", "fishercottage", "manorhouse", "coachinginn", "boathouse", "lighthouse")) for (BuildingParams p : variants(id)) {
+            BlockVolume v = BuildingGenerator.generate(p, 0).volume();
+            String what = id + " " + p.encode() + ": ";
+            Map<Long, String> all = new java.util.HashMap<>();
+            v.forEachBlock((x, y, z, s) -> {
+                if (!s.equals(BlockVolume.AIR) && !s.contains("water")) all.put(Walker.key(x, y, z), s);
+            });
+            long first = all.keySet().stream().min(java.util.Comparator.comparingLong(k -> k >> 20 & 0xFFFFF)).orElseThrow();
+            Set<Long> body = new HashSet<>(Set.of(first));
+            ArrayDeque<Long> q = new ArrayDeque<>(body);
+            while (!q.isEmpty()) {
+                long k = q.poll();
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                    long n = k + ((long) dx << 40) + ((long) dy << 20) + dz;
+                    if (all.containsKey(n) && body.add(n)) q.add(n);
+                }
+            }
+            all.forEach((k, s) -> {
+                int x = (int) (k >> 40) - 4096, y = (int) (k >> 20 & 0xFFFFF) - 512, z = (int) (k & 0xFFFFF) - 4096;
+                String place = s + " at " + (x - v.originX) + " " + (y - v.originY) + " " + (z - v.originZ);
+                // The boat is afloat, and the piles of a pier stand on the bottom, apart.
+                if (!body.contains(k) && !(id.equals("boathouse") && y - v.originY <= 1)) wrong.add(what + "loose " + place);
+                BlockState b = Blockstates.parseState(s);
+                if (!Blockstates.domainViolations(b).isEmpty()) wrong.add(what + "no such state " + place);
+                String above = all.getOrDefault(k + (1L << 20), ""), below = all.getOrDefault(k - (1L << 20), "");
+                if (s.contains("lantern[") && (s.contains("hanging=true") ? above : below).isEmpty()) wrong.add(what + "unheld " + place);
+                if ((s.contains("carpet") || s.contains("candle") || s.contains("_door[") && s.contains("half=lower")) && below.isEmpty()) wrong.add(what + "unheld " + place);
+                if (s.contains("_door[") && s.contains("half=lower") && !above.contains("half=upper")) wrong.add(what + "half a door " + place);
+                if (s.contains("ladder[") || s.contains("wall_torch[")) {
+                    int[] d = Map.of("north", new int[]{0, 1}, "south", new int[]{0, -1}, "east", new int[]{-1, 0}, "west", new int[]{1, 0}).get(b.prop("facing"));
+                    if (!all.containsKey(Walker.key(x + d[0], y, z + d[1]))) wrong.add(what + "unheld " + place);
+                }
+            });
+            long feet = all.values().stream().filter(s -> s.contains("_bed[") && s.contains("part=foot")).count(), heads = all.values().stream().filter(s -> s.contains("_bed[") && s.contains("part=head")).count();
+            assertEquals(feet, heads, what + "beds");
+            // Only a lighthouse without a house, on a narrow shaft, has no room for one.
+            assertEquals(p.bool(Params.FURNISHINGS), feet > 0, what + "beds");
+            assertTrue(all.values().stream().noneMatch(s -> s.contains("fence")), what + "fences");
+        }
+        assertEquals(List.of(), List.copyOf(wrong));
+    }
+
+    /** Turned about, it is the same building. */
+    @Test
+    void theDoorIsWhereItShouldBeWhicheverWayItFaces() {
+        for (String id : UPPER.keySet()) for (int turn = 0; turn < 4; turn++) {
+            Built b = Built.of(Presets.get(id).params(3), turn), straight = Built.of(Presets.get(id).params(3), 0);
+            int y = id.equals("boathouse") ? 2 : 0;
+            assertTrue(b.at(0, y, 0).contains("half=lower"), id + " " + turn);
+            assertTrue(b.at(0, y + 1, 0).contains("half=upper"), id + " " + turn);
+            int[] n = new int[2];
+            b.v.forEachBlock((x, h, z, s) -> n[0]++);
+            straight.v.forEachBlock((x, h, z, s) -> n[1]++);
+            assertEquals(n[1], n[0], id + " " + turn);
+        }
+    }
+
+    @Test
+    void paintsAndRoofsDiffer() {
+        Set<String> paints = new HashSet<>();
+        for (var paint : Params.LighthousePaint.values()) {
+            Map<String, Integer> c = new java.util.TreeMap<>();
+            Built.of(Presets.get("lighthouse").params(1).set(Params.LIGHTHOUSE_PAINT, paint), 0).v.forEachBlock((x, y, z, s) -> c.merge(s, 1, Integer::sum));
+            assertTrue(paints.add(c.toString()), paint.name());
+            assertEquals(paint == Params.LighthousePaint.RED_BANDS || paint == Params.LighthousePaint.SPIRAL, c.getOrDefault("minecraft:red_concrete", 0) > 200, paint + " " + c);
+        }
+        for (String id : UPPER.keySet()) {
+            Set<Integer> heights = new HashSet<>();
+            for (var roof : Params.HouseRoof.values()) heights.add(Built.of(Presets.get(id).params(1).set(Params.HOUSE_ROOF, roof), 0).v.height);
+            assertNotEquals(1, heights.size(), id);
+        }
+        // The lighthouse is as tall as it is asked to be, with a lantern and its dome over the gallery.
+        for (int h : new int[]{18, 42, 80}) assertTrue(Built.of(Presets.get("lighthouse").params(1).set(Params.HEIGHT, h), 0).v.height >= h + 10);
+        assertTrue(Params.applies(Params.HOUSE_ROOF, BuildingType.BOATHOUSE));
+    }
+}

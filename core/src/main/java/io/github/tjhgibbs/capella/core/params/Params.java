@@ -225,6 +225,11 @@ public final class Params {
     /** How far a building has fallen down: see ruin.Ruin. The seed decides where. */
     public static final Param.Choice<Ruination> RUINATION = reg(new Param.Choice<>("ruination", "Ruination", Category.MATERIALS, Ruination.class, Ruination.INTACT));
 
+    /** What a lighthouse is painted, so that sailors can tell it by day. */
+    public enum LighthousePaint { RED_BANDS, BLACK_BANDS, SPIRAL, WHITE, STONE }
+    public static final Param.Choice<LighthousePaint> LIGHTHOUSE_PAINT = reg(new Param.Choice<>("lighthouse_paint", "Daymark", Category.STYLE, LighthousePaint.class, LighthousePaint.RED_BANDS));
+    public static final Param.Bool KEEPERS_HOUSE = reg(new Param.Bool("keepers_house", "Keeper's house", Category.PLAN, true));
+
     private Params() {
     }
 
@@ -263,7 +268,9 @@ public final class Params {
             case SLIPWAY -> new int[][]{{33, 129}, {17, 61}, {8, 24}}[i];
             case BOATHALL -> new int[][]{{25, 97}, {11, 31}, {8, 30}}[i];
             case WAREHOUSE -> new int[][]{{17, 73}, {11, 33}, {5, 35}}[i];
-            case TOWNHOUSE, COTTAGE, FARMHOUSE -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
+            case BOATHOUSE -> new int[][]{{15, 31}, {11, 17}, {9, 9}}[i];
+            case TOWNHOUSE, COTTAGE, FARMHOUSE, CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
+            case LIGHTHOUSE -> new int[][]{{11, 25}, {11, 25}, {18, 80}}[i];
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> new int[][]{{17, 129}, {5, 17}, {5, 32}}[i];
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}}[i];
@@ -304,9 +311,15 @@ public final class Params {
             case SLIPWAY -> new int[]{65, 31, 12};
             case BOATHALL -> new int[]{45, 17, 14};
             case WAREHOUSE -> new int[]{33, 17, 15};
+            case BOATHOUSE -> new int[]{19, 13, 9};
             case TOWNHOUSE -> new int[]{14, 9, 10};
             case COTTAGE -> new int[]{11, 9, 5};
             case FARMHOUSE -> new int[]{11, 17, 9};
+            case CABIN -> new int[]{9, 15, 5};
+            case FISHER_COTTAGE -> new int[]{11, 9, 8};
+            case MANOR_HOUSE -> new int[]{17, 33, 10};
+            case COACHING_INN -> new int[]{23, 27, 10};
+            case LIGHTHOUSE -> new int[]{17, 17, 42};
             case CHAPEL -> new int[]{25, 11, 9};
             case PARISH -> new int[]{46, 15, 12};
             case TOWN_CHURCH -> new int[]{66, 29, 16};
@@ -341,6 +354,8 @@ public final class Params {
         if (p == RUINATION) return true;
         if (p == FUNCTIONAL_BLOCKS) return usable(type);
         if (type.harbour()) return harbour(p, type);
+        if (type == BuildingType.LIGHTHOUSE) return p == TYPE || p == WIDTH || p == HEIGHT || p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE || p == FURNISHINGS || p == LIGHTING;
+        if (p == LIGHTHOUSE_PAINT || p == KEEPERS_HOUSE) return false;
         if (p == SHIP_TIMBER && type == BuildingType.STAVE_CHURCH) return true;
         if (harbourOnly(p)) return false;
         if (p == ROOFING || p == FLOODLIGHTS) return type.group != Group.HOUSES && !type.bridge();
@@ -358,7 +373,8 @@ public final class Params {
             return grid && gridOnly(p);
         }
         if (partOnly(p)) return false;
-        if (type.group == Group.HOUSES) return p == TYPE || p == FURNISHINGS || p == HOUSE_ROOF || p == HOUSE_LAYOUT
+        if (type.group == Group.HOUSES) return p == TYPE || p == FURNISHINGS || p == HOUSE_ROOF
+                || p == HOUSE_LAYOUT && (type == BuildingType.TOWNHOUSE || type == BuildingType.COTTAGE || type == BuildingType.FARMHOUSE)
                 || type == BuildingType.FARMHOUSE && (p == HOUSE_CLADDING || p == HOUSE_STOREYS);
         if (type == BuildingType.COURTYARD) return p == TYPE || p == LENGTH || p == WIDTH || p == HEIGHT || p == GARTH
                 || p == COURT_SHAPE || p == COURT_FLOORS || p == COURT_TOP
@@ -392,6 +408,8 @@ public final class Params {
     }
 
     private static boolean harbour(Param<?> p, BuildingType type) {
+        // A house with a house's roof, whose storeys do not stretch.
+        if (type == BuildingType.BOATHOUSE) return p == TYPE || p == LENGTH || p == WIDTH || p == LIGHTING || p == QUAY_HEIGHT || p == HOUSE_ROOF || p == FURNISHINGS;
         if (p == TYPE || p == LENGTH || p == WIDTH || p == HEIGHT || p == LIGHTING) return true;
         return switch (type.group) {
             case SHIPS -> p == SAILS || p == SAILCLOTH || p == SHIP_TIMBER || type != BuildingType.SAILBOAT
@@ -465,7 +483,10 @@ public final class Params {
             case SLIPWAY -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, HULL_STAGE, CRANE, FURNISHINGS, STONE);
             case BOATHALL -> List.of(TYPE, HALL_BAYS, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, HULL_STAGE, CRANE, STONE);
             case WAREHOUSE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, QUAY_HEIGHT, CRANE, FURNISHINGS, STONE);
+            case BOATHOUSE -> List.of(TYPE, LENGTH, WIDTH, QUAY_HEIGHT, HOUSE_ROOF, LIGHTING, FURNISHINGS);
             case TOWNHOUSE, COTTAGE -> List.of(TYPE, HOUSE_LAYOUT, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
+            case CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> List.of(TYPE, HOUSE_ROOF, FURNISHINGS, FUNCTIONAL_BLOCKS);
+            case LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, LIGHTHOUSE_PAINT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
             case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
@@ -554,6 +575,8 @@ public final class Params {
         /** Modular castle walls with open ends for joining towers (see Fortification). */
         CURTAIN_WALL(Group.WALLS), ARCADED_WALL(Group.WALLS), PLAIN_WALL(Group.WALLS),
         SENTRY_TOWER(Group.TOWERS), TIMBER_WATCHTOWER(Group.TOWERS),
+        /** A tapering sea light to climb, with its keeper's house (see small.Lighthouse). */
+        LIGHTHOUSE(Group.TOWERS),
         BARRACKS(Group.GARRISON), STABLES(Group.GARRISON),
         SUSPENSION_BRIDGE(Group.BRIDGES), GOTHIC_BRIDGE(Group.BRIDGES),
         STONE_VIADUCT(Group.BRIDGES), TIMBER_TRESTLE(Group.BRIDGES),
@@ -564,7 +587,11 @@ public final class Params {
         SAILBOAT(Group.SHIPS), COG(Group.SHIPS), CARAVEL(Group.SHIPS), CARRACK(Group.SHIPS),
         /** An open building slip, roofed galley halls with water gates, and a hoist-fronted store. */
         SLIPWAY(Group.DOCKYARDS), BOATHALL(Group.DOCKYARDS), WAREHOUSE(Group.DOCKYARDS),
-        TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES);
+        /** A house over a wet berth (see small.Boathouse). */
+        BOATHOUSE(Group.DOCKYARDS),
+        TOWNHOUSE(Group.HOUSES), COTTAGE(Group.HOUSES), FARMHOUSE(Group.HOUSES),
+        /** Two more small houses and two great ones (see small.SmallHouses, small.GreatHouses). */
+        CABIN(Group.HOUSES), FISHER_COTTAGE(Group.HOUSES), MANOR_HOUSE(Group.HOUSES), COACHING_INN(Group.HOUSES);
 
         /** Set out from the water's surface, not from a floor: see small.Harbour. */
         public boolean harbour() {

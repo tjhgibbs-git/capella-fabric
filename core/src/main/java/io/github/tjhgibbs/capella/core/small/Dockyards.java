@@ -9,6 +9,7 @@ final class Dockyards {
     }
 
     static Mason build(BuildingParams p) {
+        if (p.get(Params.TYPE) == Params.BuildingType.BOATHOUSE) return Boathouse.build(p);
         Yard yard = switch (p.get(Params.TYPE)) {
             case SLIPWAY -> new Slipway(p);
             case BOATHALL -> new BoatHall(p);
