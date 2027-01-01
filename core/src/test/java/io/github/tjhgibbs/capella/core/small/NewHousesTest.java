@@ -200,6 +200,7 @@ class NewHousesTest {
                     while (top < roof && !b.at(x + d[0], top, z + d[1]).isEmpty()) top++;
                     flue |= top > y + 6 && b.at(x + d[0], top - 1, z + d[1]).matches(".*(_wall|_slab).*") && !b.at(x + d[0], top - 1, z + d[1]).matches(".*(oak|tile|mosaic|prismarine).*");
                 }
+                if (!b.at(x, y + 1, z).isEmpty()) wrong.add(p.encode() + ": the hearth is walled up at " + x + " " + y + " " + z);
                 if (!flue) wrong.add(p.encode() + ": no flue over " + x + " " + y + " " + z);
             });
             if (fires[0] == 0 && !id.equals("boathouse")) wrong.add(id + ": no fire");

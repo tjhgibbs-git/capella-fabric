@@ -285,6 +285,9 @@ final class FamilyHouses extends Houses {
         raiseRoofs();
 
         loftFloor(5, 9, 3, -3, 3);
+        // Open along the middle of the gable: its lights reach the chamber, and there is height for a broad door below.
+        box(9, 9, 3, 3, -1, 1, "air");
+        for (int z = -1; z <= 1; z++) rail(8, 4, z, "west");
         // The chamber's boarded walls: one by the ladder, one with the door, off the way through to the garden.
         screen(5, 5, 0, 2, -3, -2, FLOOR);
         screen(7, 7, 0, 2, 2, 3, FLOOR);
@@ -320,11 +323,10 @@ final class FamilyHouses extends Houses {
         m.set(7, 0, -3, "barrel", "facing", "up");
         m.set(7, 1, -3, "candle", "candles", "2", "lit", "true");
         m.set(9, 0, 3, "chest", "facing", "west");
-        m.set(9, 0, 1, "bookshelf");
+        m.set(8, 0, 3, "bookshelf");
         box(8, 8, 0, 0, -2, 1, "green_carpet");
         // Children in the loft, one each side of the stack.
         for (int z : new int[]{-2, 2}) bed(8, 4, z, "east", "yellow");
-        m.set(9, 4, 0, "barrel", "facing", "up");
         switch (layout) {
             case REAR_ELL -> weaving(4, 5);
             case MANOR -> sittingRoom(4, 5, "green", "spruce");
@@ -374,7 +376,7 @@ final class FamilyHouses extends Houses {
                 for (int x : new int[]{0, 10}) box(x, x, Math.max(y, 1), y + 2, z, z, POST);
             if (k == 0) {
                 // Hall and dining room, back to back at the stack, with a broad way past it.
-                screen(1, 7, 0, 3, 1, 1, wall);
+                screen(1, 3, 0, 3, 1, 1, wall);
                 box(7, 7, 0, 3, 1, 1, POST);
                 continue;
             }
@@ -387,7 +389,7 @@ final class FamilyHouses extends Houses {
             way(7, y, -2, "east");
             way(7, y, 5, "east");
             // The second floor is one long workroom round the stack.
-            if (k != 2) screen(1, 7, y, lid, 1, 1, wall);
+            if (k != 2) screen(1, 3, y, lid, 1, 1, wall);
         }
         raiseRoofs();
 
@@ -422,8 +424,7 @@ final class FamilyHouses extends Houses {
         for (int k = 0; k < storeys; k++) for (int x : new int[]{1, 8}) window(x, 5 * k + 1, -8, "north", 2, 2);
         window(11, 1, 6, "south", 1, 2);
         window(13, 1, 0, "north", 3, 2);
-        window(17, 1, 1, "east", 1, 2);
-        window(17, 1, 5, "east", 1, 2);
+        light(17, 5, 3, "east", 1, 1);
         wingDetails(8, 5, 3, wall);
         door(0, 0, "west");
         door(10, 3, "east");

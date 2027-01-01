@@ -73,3 +73,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - `Range` has mirrored bays, room divisions and a folded stair for either corner: a start for any long building.
 - Cross walls with a fire in the middle and an arch to each side give cover, two ways round and a reason for a chimney.
 - Roofs of slabs in half steps need whole blocks under the ridge and at the gables, or daylight shows.
+
+### Houses ([houses.md](houses.md))
+- A floor level with the wall plate turns most roofs into rooms (`Houses.loftFloor`, `steps`, `rail`).
+- Hearths back to back need a stack three deep, or one sees through the fire (`Houses.flue`, `hearth`).
+- Where two roofs share a wall, check the gable: each can take the other for its inside and leave it open.
+- Lofts and furniture close to an outer wall can leave the door tool no place: run `DoorsTest` after changing a plan.

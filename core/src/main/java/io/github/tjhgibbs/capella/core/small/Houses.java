@@ -450,11 +450,6 @@ public class Houses {
         m.set(x, y, z, "lantern", "hanging", "true");
     }
 
-    /** Straight flight east along z, with a trapdoor rail along the open side of the stairwell. */
-    void flight(int x, int z, int floor) {
-        flight(x, z, 0, floor, 1);
-    }
-
     /** From standing level {@code base}, {@code rise} steps up; the rail stands on the {@code side} (+1 south, -1 north). */
     void flight(int x, int z, int base, int rise, int side) {
         for (int i = 0; i <= rise; i++) {
