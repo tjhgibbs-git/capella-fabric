@@ -123,7 +123,7 @@ public final class Detailer {
     }
 
     /** The volume turned {@code t} quarter turns clockwise about the origin, as {@code Mason.toVolume} turns. */
-    static Volume rotate(Volume in, int t) {
+    public static Volume rotate(Volume in, int t) {
         Box b = in.bounds();
         int[] xs = {(int) b.min().x(), (int) b.max().x() - 1}, zs = {(int) b.min().z(), (int) b.max().z() - 1};
         int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;

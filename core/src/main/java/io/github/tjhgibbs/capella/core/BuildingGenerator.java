@@ -210,7 +210,7 @@ public final class BuildingGenerator {
     private static GeneratedBuilding generateGreatTower(BuildingParams params, int turns) {
         long t0 = System.nanoTime();
         Volume volume = GreatTower.build(new GreatTower.Spec(params.integer(Params.WIDTH), params.integer(Params.HEIGHT),
-                cap(params.get(Params.TOWER_CAP)), params.get(Params.STONE), params.seed()), turns);
+                cap(params.get(Params.TOWER_CAP)), params.get(Params.STONE), params.seed(), params.bool(Params.FURNISHINGS)), turns);
         if (Finish.apply(volume, params) | Ruin.apply(volume, params, turns, 0)) Normalize.normalizeVolume(volume);
         long t1 = System.nanoTime();
         var out = ToBlockVolume.convert(volume, 0, 0, 0);

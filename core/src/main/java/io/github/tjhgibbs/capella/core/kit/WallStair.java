@@ -113,6 +113,36 @@ public final class WallStair {
         next = (next + stations) % ring.size();
     }
 
+    /**
+     * As {@link #rest}, but as long as it takes for a flight of {@code rise} steps to come out in the middle of a wall,
+     * counting only walls of the given {@code sides} (0 to 3, as they are numbered round the shaft).
+     */
+    public void restToArriveMidway(int rise, Set<Integer> sides) {
+        int n = ring.size(), best = Integer.MAX_VALUE, rest = 2;
+        for (int k = 2; k <= Math.max(2, n - 8); k++) {
+            int at = next + k, treads = 0, last = at;
+            while (treads < rise) {
+                if (!ring.get(at % n).corner) {
+                    treads++;
+                    last = at % n;
+                }
+                at++;
+            }
+            Station s = ring.get(last);
+            if (!sides.contains(s.side)) continue;
+            int from = last, length = 0;
+            while (from > 0 && ring.get(from - 1).side == s.side && !ring.get(from - 1).corner) from--;
+            while (!ring.get(from + length).corner) length++;
+            // The hole is three treads long and the landing lies beyond the last.
+            int off = Math.abs(2 * (last - from) - Math.min(2 * length - 4, length + 2));
+            if (off < best) {
+                best = off;
+                rest = k;
+            }
+        }
+        rest(rest);
+    }
+
     private void headroom(int[] c, int from, int to, Set<Long> open) {
         for (int y = from; y < from + HEADROOM; y++) {
             b.clear(c[0], y, c[1]);
