@@ -38,7 +38,8 @@ Never run Gradle, start, stop or restart a client, or kill processes you did not
 6. Match the code around you: small classes, plain comments that say why. Put a big new builder in its own file. No model names or tool names in code.
 
 ## Commit often
-Work can stop without warning, and only what is pushed is safe: push at least after every building, and never leave more than about half an hour unpushed.
+Work can stop without warning, and only what is pushed is safe: commit every step that compiles, and push about every
+15 minutes and before any long look or test run. A half-finished building may be pushed if it compiles and its tests pass; say so in the message.
 Small commits, each compiling, pushed straight to the pull request:
 `git fetch -q origin claude/optimistic-meitner-9mxdzh && git rebase origin/claude/optimistic-meitner-9mxdzh && git push origin HEAD:claude/optimistic-meitner-9mxdzh`
 (retry if somebody was faster; never force). Only touch files of your group, plus the few shared lists. End commit messages with:
@@ -56,5 +57,5 @@ Do not open or edit the pull request, and post nothing on GitHub.
   anything you could not fix or check. Say plainly what is not verified.
 
 ## One section each
-Every section of the preset list has its own agent, several at a time. Keep to your own buildings, even in a file you share. Commit and rebase often
+Every section of the preset list has its own agent, at most three at a time. Keep to your own buildings, even in a file you share. Commit and rebase often
 there, and resolve conflicts by keeping both sides' work. `run.sh` lets two jobs run at once and the clients serve one building at a time, so a wait is normal.
