@@ -81,3 +81,9 @@ quality and pictures as the rest. None may be a recoloured version of one that e
    Water must stay where it is put: no flooding of the square, checked in game after the water has run for a while.
 2. **Wall fountain** (suggestion): a small carved one against a wall, its spout pouring into a trough; for streets, courts and the sides of buildings.
 3. **Wash house** (suggestion): a long roofed pool where a village does its washing, open at the sides, with sloping stone edges and benches.
+
+## Exterior pass
+After the fountains, one agent goes back over the outsides of buildings whose first pass was mostly indoors: **manor house, coaching inn, cabin, fisherman's cottage,
+warehouse, granary, boathouse, and the fronts of four and five storey stables**. The rule is *Outside as much as inside* above. Rooms, stairs and ways stay as they are:
+the tests that walk them must pass unchanged. Pictures go in `docs/images/pr-quality/exteriors/`, notes in `exteriors.md`.
+
