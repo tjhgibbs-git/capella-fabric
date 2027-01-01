@@ -74,7 +74,7 @@ final class Boat {
             String f = s != 0 && in(x, y, z + s) ? Mason.dir(0, s) : in(x - 1, y, z) ? "west" : in(x + 1, y, z) ? "east" : null;
             if (f != null) m.stairs(x, y, z, t.hullStairs(), f, true);
         }
-        int bow = (int) rail(l - 1) + 1, stern = (int) rail(0);
+        int bow = (int) rail(l - 1), stern = (int) rail(0);
         for (int y = -d; y <= bow; y++) m.set((int) Math.round(lines.stem(y)) + (y >= 0 ? 0 : 1), y, 0, t.wale(), "axis", "y");
         m.stairs(l - 1, bow + 1, 0, t.frameStairs(), "west", false);
         for (int y = 0; y < stern; y++) m.set(0, y, 0, t.wale(), "axis", "y");
@@ -82,6 +82,8 @@ final class Boat {
         // The tiller comes in over the sternpost.
         m.set(0, stern, 0, t.trimFence());
         m.set(1, stern, 0, t.trimFence());
+        // A light to bring the fish up by.
+        m.set(0, stern + 1, 0, "minecraft:lantern", "hanging", "false");
     }
 
     private void inside() {
@@ -99,6 +101,11 @@ final class Boat {
         int keg = first;
         while (keg < l / 2 && !within(keg, 0, 1)) keg++;
         m.set(keg, 0, b > 2 && within(keg, 0, 2) ? 2 : 1, "minecraft:barrel", "facing", "up", "open", "false");
+        // A locker for the spare nets across from it, and a line coiled on its lid.
+        int z = b > 2 && within(keg, 0, -2) ? -2 : -1;
+        if (!within(keg, 0, z)) return;
+        m.set(keg, 0, z, "minecraft:chest", "facing", "south");
+        m.set(keg, 1, z, "minecraft:brown_carpet");
     }
 
     private void rig() {
