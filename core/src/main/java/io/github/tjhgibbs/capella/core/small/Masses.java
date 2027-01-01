@@ -86,6 +86,8 @@ public final class Masses {
         boolean shafts = true, floors, corners = true;
         /** Whether floors are joined by a stair of their own. */
         boolean stair = true;
+        /** Whether lamps hang at regular places; not where whoever fits out the rooms hangs them. */
+        boolean lamps = true;
         Turrets turrets = Turrets.NONE;
         Window[] windows = {Window.TRACERY};
         /** What fills the gables. */
@@ -529,7 +531,7 @@ public final class Masses {
 
         // ---- Roof --------------------------------------------------------------------------------
 
-        private int height(int x, int z) {
+        int height(int x, int z) {
             int dx = Math.min(x - x0, x1 - x) + 1, dz = Math.min(z - z0, z1 - z) + 1;
             if (dx < 0 || dz < 0) return NONE;
             return switch (roof) {
@@ -720,7 +722,7 @@ public final class Masses {
                 if (w >= 25 && l >= 25) hall(ix0, iz0, ix1, iz1);
                 if (stair && w >= 5 && l >= 5) climb(ix0, iz0, ix1, iz1, y0, lines[lines.length - 2]);
             }
-            for (int i = 0; i < lines.length - 1; i++) {
+            for (int i = 0; i < lines.length - 1 && lamps; i++) {
                 if (!floors && i > 0) break;
                 int ceil = floors ? lines[i + 1] - 2 : top - 1, floor = lines[i];
                 lamps(ix0, iz0, ix1, iz1, floor, ceil, floors && i < lines.length - 2);
@@ -844,7 +846,7 @@ public final class Masses {
     // ---- Shared details --------------------------------------------------------------------------
 
     /** How far a pointed arch rises over its springing, for a half width. */
-    private static int arch(int half) {
+    static int arch(int half) {
         return (int) Math.round((half + 0.5) * 1.5);
     }
 
@@ -1041,10 +1043,11 @@ public final class Masses {
         a.turrets = p.get(Params.TURRETS);
         a.gable = p.bool(Params.ROSE) ? Window.ROSE : Window.LANCETS;
         a.doors[3] = true;
+        a.lamps = false;
+        a.stair = !HallRooms.corners(a);
         a.build();
         flyers(a, a.top);
-        if (!a.floors) trusses(a);
-        if (furnish) hallFurniture(a);
+        new HallRooms(this, a).build(furnish);
     }
 
     /** The chosen window in the tall stages; slits below them in a tall building, for weight at the foot. */
@@ -1062,44 +1065,6 @@ public final class Masses {
         Arrays.fill(out, w);
         if (w == Window.TRACERY || w == Window.LANCETS) out[0] = Window.BLIND;
         return out;
-    }
-
-    /** Tie beams and braces across a hall open to its roof. */
-    private void trusses(Mass a) {
-        int half = (a.z1 - a.z0) / 2 - a.thick;
-        for (int u : a.posts(0)) {
-            int x = a.x0 + u;
-            if (x < a.x0 + a.thick || x > a.x1 - a.thick) continue;
-            int y = a.top - 1;
-            for (int z = -half; z <= half; z++) {
-                int cz = (a.z0 + a.z1) / 2 + z;
-                m.setIfAir(x, y, cz, s.timberLog, "axis", "z");
-                int in = half - Math.abs(z);
-                if (in < 4) for (int k = 1; k <= 4 - in; k++) m.setIfAir(x, y - k, cz, s.timberLog, "axis", in == 0 ? "y" : "z");
-            }
-        }
-    }
-
-    private void hallFurniture(Mass a) {
-        int ax = a.x0 + a.thick, bx = a.x1 - a.thick, half = (a.z1 - a.z0) / 2 - a.thick;
-        if (bx - ax < 12 || half < 3) return;
-        // A dais and high table at the far end, long tables down the sides, a runner between.
-        for (int z = -half; z <= half; z++) for (int x = bx - 4; x <= bx; x++) {
-            m.set(x, 0, z, x == bx - 4 ? s.trim.block(seed, x, 0, z, 0) : s.timber);
-        }
-        for (int z = -half; z <= half; z++) stairs(s.trim, bx - 4, 0, z, "east", false);
-        for (int z = -Math.min(half - 1, 4); z <= Math.min(half - 1, 4); z++) {
-            m.set(bx - 2, 1, z, s.timberSlab, "type", "top");
-            if (z % 2 == 0) m.stairs(bx, 1, z, s.timberStairs, "east", false);
-        }
-        for (int x = ax; x < bx - 5; x++) m.setIfAir(x, 0, 0, s.carpet);
-        if (half < 5) return;
-        for (int side = -1; side <= 1; side += 2) for (int x = ax + 4; x < bx - 8; x++) {
-            if ((x - ax) % 8 == 3) continue;
-            m.setIfAir(x, 0, side * (half - 2), s.timberSlab, "type", "top");
-            if (x % 3 == 0) m.setIfAir(x, 1, side * (half - 2), "minecraft:candle", "candles", "3", "lit", "true");
-            m.setIfAir(x, 0, side * (half - 1), s.timberStairs, "facing", Mason.dir(0, side), "half", "bottom");
-        }
     }
 
     /** A front on its own: a tall gabled screen with a rose, to finish off anything. */
