@@ -166,6 +166,9 @@ public final class CastleGatehouse {
             if(!roofed) { stone(x,deck-1,z,true); }
             else m.set(x,deck-1,z,s.timber);
         }
+        // Where a round tower has curved away behind the front, the gap beside it is filled, so that nobody falls down it.
+        for(int x:new int[]{a.gate0()-1,a.gate1()+1}) for(int z=front+1;z<wallZ1;z++)
+            if(!footprint(x,z,a.x0(),a.gate0()-1)&&!footprint(x,z,a.gate1()+1,a.x1())) for(int y=h-1;y<deck;y++) if(m.air(x,y,z)) stone(x,y,z,y==deck-1);
         // Loops to the field either side of the middle; barred lights to the court.
         for(int x=a.gate0();x<=a.gate1();x++) if((x-c)%2==0) {
             loop(x,h+1,front);

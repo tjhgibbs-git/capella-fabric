@@ -75,13 +75,21 @@ class WallChambersTest {
     }
 
     @Test
-    void endsStaySolidAndTheCourtFaceFlush() {
+    void endsStaySolidAndTheCourtFaceFlushOrArcaded() {
         for (int[] size : SIZES) {
             Volume v = Fortification.build(wall(BuildingType.CURTAIN_WALL, size), 0);
             int z0 = -size[1] / 2, z1 = z0 + size[1] - 1;
             for (int x : new int[]{0, 1, size[0] - 2, size[0] - 1}) for (int y = -1; y < size[2]; y++) for (int z = z0 + 1; z <= z1; z++)
                 assertFalse(v.isAirAt(x, y, z), size[0] + "x" + size[1] + "x" + size[2] + ": open end at " + x + "," + y + "," + z);
-            for (int x = 0; x < size[0]; x++) for (int y = 0; y < size[2] + 3; y++) assertTrue(v.isAirAt(x, y, z1 + 1), "court face");
+            // A thick wall has an arcade one block deep below the walk, closed at both ends; the others are flush.
+            boolean arcade = !v.isAirAt(0, 0, z1 + 1);
+            assertTrue(!arcade || size[1] >= 7, "a thin wall has no arcade");
+            for (int x = 0; x < size[0]; x++) for (int y = 0; y < size[2] + 3; y++) {
+                if (!arcade || y >= size[2]) assertTrue(v.isAirAt(x, y, z1 + 1), "court face");
+                assertTrue(v.isAirAt(x, y, z1 + 2), "nothing stands further out");
+            }
+            if (arcade) for (int x = 0; x < size[0]; x++) assertFalse(v.isAirAt(x, size[2] - 1, z1 + 1), "the cornice runs through");
+            if (arcade) for (int y = 0; y < size[2]; y++) for (int x : new int[]{0, size[0] - 1}) assertFalse(v.isAirAt(x, y, z1 + 1), "closed end");
         }
     }
 
