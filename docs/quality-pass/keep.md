@@ -7,7 +7,7 @@ The round watchtower, Gothic turret and timber towers are not part of this page:
 | Square keep, inside | Five copies of one empty floor, a stair through a hole in the middle, two stools to a storey | A plan (`KeepPlan`): vaulted undercroft with well and guard post; a hall through two storeys with a dais, a hearth and a gallery in the thickness of the wall; lord's chamber and chapel; then kitchen, armoury, library, council room, chambers or stores by seed; a garrison under the roof. A cross wall with arches from 23 broad |
 | Ways up | One stair | A newel stair in each of two turrets from the ground to the turret's top, a broad main stair along the cross wall where it fits, chambers in the other two turrets. *Access* decides between stairs, ladder shafts, both and none |
 | Square keep, outside | The same pair of openings at every level, a thin porch, a roof on four posts | Loops low down, two-light windows at the hall and above, small openings at the gallery; pilasters, string courses, a batter in two steps, a gabled portal; a slated roof inside the wall walk |
-| New settings | | *Forebuilding* (on): outside stair, drawbridge pit, porch, door to the hall, a cell under the porch. *Turret tops*: battlements or pointed roofs. *Timber hoarding* (off) |
+| New settings | | *Forebuilding* (on in the preset, off in a keep saved before it existed): outside stair, drawbridge pit, porch, door to the hall, a cell under the porch. *Turret tops*: battlements or pointed roofs. *Timber hoarding* (off) |
 | Smallest sizes | The same with less room | Walls two thick, no cross wall, no gallery below 17 broad; still a forebuilding, newels and turret chambers |
 
 The preset is now 27 broad and 34 high (28 before) so that the hall has its two storeys.
