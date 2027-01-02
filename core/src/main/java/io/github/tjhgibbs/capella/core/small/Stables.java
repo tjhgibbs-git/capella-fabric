@@ -23,6 +23,8 @@ final class Stables extends Range {
     /** Steps of the steep lower slope, and whether a proper stair fits beside the boxes. */
     private final int knee;
     private final boolean stair;
+    /** Courses of stone at the foot: one storey, or two under the tallest. */
+    private final int stone;
 
     Stables(BuildingParams clamped) {
         super(clamped);
@@ -30,6 +32,7 @@ final class Stables extends Range {
         zc = twoSided ? 0 : z0 + 2;
         knee = Math.max(2, (int) Math.round(dMax() * 0.4));
         stair = twoSided && n > 1 && posts.length > 5;
+        stone = (n > 3 ? 2 : 1) * STOREY - 1;
     }
 
     private int front(int side) {
@@ -52,6 +55,7 @@ final class Stables extends Range {
         if (stair) switchback(false);
         ladders();
         if (n > 1) hoist();
+        if (n > 2) tallFronts();
         partitions();
         if (furnish) furnish();
         lights();
@@ -74,8 +78,9 @@ final class Stables extends Range {
                 boolean corner = longWall && gableWall;
                 boolean post = corner || longWall && isPost(x) || gableWall && (Math.abs(z - zc) == 2);
                 for (int y = 0; y < h; y++) {
-                    if (y < STOREY - 1) {
-                        if (corner && y % 2 == 0) trim(x, y, z);
+                    if (y < stone) {
+                        if (y == STOREY - 1) trim(x, y, z);
+                        else if (corner && y % 2 == 0) trim(x, y, z);
                         else stone(x, y, z);
                     } else if (post) log(x, y, z, "y");
                     else if (y % STOREY == STOREY - 1) log(x, y, z, longWall ? "x" : "z");
@@ -320,10 +325,80 @@ final class Stables extends Range {
         for (int z : new int[]{zc - 1, zc + 1})
             for (int k = 0; k <= 1; k++) m.set(-1, y + k, z, s.timberTrapdoor, "facing", "west", "open", "true", "half", "bottom");
         m.set(0, y, zc, s.timberTrapdoor, "facing", "east", "open", "true", "half", "bottom");
+        // In a tall range the beam is over the topmost door instead.
+        if (n > 2) return;
         log(-1, y + 3, zc, "x");
         log(-2, y + 3, zc, "x");
         m.stairs(-1, y + 2, zc, s.timberStairs, "east", true);
         lantern(-2, y + 2, zc, true);
+    }
+
+    /**
+     * The walls of a range of three storeys and more, after the tall hay and hop stores: a boarded bay of hatches one over another in
+     * the middle of each front, the western one under a hood with the hoist; a moulded beam at every floor, and shutters to the lights of a second stone storey.
+     */
+    private void tallFronts() {
+        for (int i = 2; i < n; i++) {
+            int y = level(i) - 1;
+            for (int z = z0; z <= z1; z++) {
+                m.stairs(-1, y, z, s.timberStairs, "east", true);
+                m.stairs(l, y, z, s.timberStairs, "west", true);
+            }
+            for (int x = 0; x < l; x++) {
+                m.stairs(x, y, z0 - 1, s.timberStairs, "south", true);
+                m.stairs(x, y, z1 + 1, s.timberStairs, "north", true);
+            }
+        }
+        // More posts and lights where the front is broad.
+        if (twoSided && z1 >= 8) for (int x : new int[]{0, l - 1}) for (int side : new int[]{-1, 1}) for (int i = stone / STOREY + 1; i < n; i++) {
+            for (int y = level(i); y < level(i) + STOREY - 1 && y < h; y++) log(x, y, side * 6, "y");
+            if (z1 >= 10) for (int y = level(i) + 1; y <= level(i) + 2; y++) m.set(x, y, side * 8, "minecraft:glass_pane");
+        }
+        int nb = posts.length - 1;
+        for (int i = 1; i < n; i++) {
+            int y = level(i);
+            for (int x : new int[]{0, l - 1}) {
+                String out = x == 0 ? "west" : "east";
+                int px = x == 0 ? -1 : l;
+                if (i > 1 || x != 0) for (int z = zc - 1; z <= zc + 1; z++) for (int k = 0; k < STOREY - 1 && y + k < h; k++) m.set(x, y + k, z, z == zc && (k == 1 || k == 2) ? "minecraft:glass_pane" : s.timber);
+                if (i > 1 || x != 0) for (int z : new int[]{zc - 1, zc + 1}) leaf(px, y + 1, z, out);
+                // Shutters only where the wall is stone: on the plaster they would leave nothing of it.
+                if (y < stone) for (int z = z0 + 1; z < z1; z++) if (m.is(x, y + 1, z, "minecraft:glass_pane") && z != zc) for (int dz : new int[]{-1, 1}) if (plain(x, y + 1, z + dz)) leaf(px, y + 1, z + dz, out);
+            }
+            for (int z : new int[]{z0, z1}) {
+                String out = z == z0 ? "north" : "south";
+                int pz = z == z0 ? z - 1 : z + 1;
+                for (int b = 0; b < nb; b++) {
+                    int x = mid(b);
+                    if (2 * b + 1 == nb) for (int dx = posts[b] + 1; dx < posts[b + 1]; dx++) for (int k = 0; k < STOREY - 1 && y + k < h; k++)
+                        if (!m.is(dx, y + k, z, "minecraft:glass_pane")) m.set(dx, y + k, z, s.timber);
+                    if (y < stone) for (int dx : new int[]{-1, 1}) if (!isPost(x + dx) && m.is(x, y + 1, z, "minecraft:glass_pane")) leaf(x + dx, y + 1, pz, out);
+                }
+            }
+        }
+        // The hoist: a beam out of the top storey under a small gable, and a truss of hay on its way up.
+        int y = level(n - 1) + 3;
+        for (int x = -3; x <= 0; x++) {
+            log(x, y, zc, "x");
+            if (x == 0) continue;
+            m.setIfAir(x, y + 1, zc, s.timber);
+            for (int dz : new int[]{-1, 1}) if (m.air(x, y + 1, zc + dz)) m.stairs(x, y + 1, zc + dz, roofing.stairs(seed, x, y + 1, zc + dz, 0), dz < 0 ? "south" : "north", false);
+            if (m.air(x, y + 2, zc)) m.slab(x, y + 2, zc, s.ridge.slab(seed, x, y + 2, zc, 0), false);
+        }
+        m.stairs(-1, y - 1, zc, s.timberStairs, "east", true);
+        int load = level(1) + 3;
+        for (int k = load + 1; k < y; k++) m.set(-3, k, zc, "minecraft:iron_chain", "axis", "y");
+        if (furnish) m.set(-3, load, zc, "minecraft:hay_block", "axis", "x");
+        lantern(-2, y - 1, zc, true);
+    }
+
+    private boolean plain(int x, int y, int z) {
+        return z > z0 && z < z1 && !m.air(x, y, z) && !m.is(x, y, z, s.timberLog) && !m.is(x, y, z, "minecraft:glass_pane");
+    }
+
+    /** A board shutter two high, folded back. */
+    private void leaf(int x, int y, int z, String out) {
+        for (int k = 0; k <= 1; k++) if (m.air(x, y + k, z)) m.set(x, y + k, z, s.timberTrapdoor, "facing", out, "open", "true", "half", "bottom");
     }
 
     /** Boarded walls across the storeys over the hayloft, each with an opening in the middle. */

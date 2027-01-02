@@ -21,6 +21,7 @@ final class Boathouse extends Houses {
         trapdoor = "pale_oak_trapdoor";
         doorWood = "pale_oak";
         shutters = true;
+        verge = "pale_oak";
         q = p.integer(Params.QUAY_HEIGHT);
         up = q + 5;
         l = p.integer(Params.LENGTH);
@@ -108,15 +109,24 @@ final class Boathouse extends Houses {
         }
 
         Roof main = roof(0, sea, -h, h, plate, true, mainRoof, SLATE, BOARDS, false);
+        // A gabled porch over the steps.
+        roofs.add(new Roof(-2, 0, -2, 2, q + 3, true, Params.HouseRoof.GABLE, SLATE, BOARDS, true, false));
         raiseRoofs();
+        porch();
+        frame(main, end, sea);
         // The end wall goes on up to the roof behind the open gable.
         for (int z = -h; z <= h; z++) for (int y = plate + 1; y < main.top(end, z) && m.air(end, y, z); y++) m.set(end, y, z, BOARDS);
 
         flight(1, -h + 1, q, 4, 1);
         int top = main.top(3, h - 1) + 3;
         box(3, 3, up, top, h - 1, h - 1, "bricks");
+        // Over the slates it is a proper stack, three broad and two deep.
+        for (int x = 2; x <= 4; x++) for (int z = h - 2; z <= h - 1; z++) {
+            for (int y = main.top(x, z); y <= top; y++) m.set(x, y, z, "bricks");
+            if (x != 3) m.set(x, top + 1, z, "brick_wall");
+            else m.slab(x, top + 1, z, "brick_slab", false);
+        }
         m.set(3, up, h - 1, "smoker", "facing", "north");
-        m.set(3, top + 1, h - 1, "brick_wall");
 
         door(0, q, 0, "west");
         for (int s : new int[]{-1, 1}) {
@@ -140,6 +150,39 @@ final class Boathouse extends Houses {
         hangingLantern(end + 1, q + 3, h - 1);
         // Name lamp by the door.
         m.set(-1, q + 2, 1, "wall_torch", "facing", "west");
+    }
+
+    /** The porch stands on stone cheeks beside the steps, its roof on two posts. */
+    private void porch() {
+        for (int z : new int[]{-2, 2}) {
+            for (int x = -2; x <= -1; x++) for (int y = -2; y < q; y++) lay(FIELDSTONE, x, y, z);
+            box(-2, -2, q, q + 2, z, z, TRIM);
+            m.set(-1, q, z, trapdoor, "facing", z < 0 ? "south" : "north", "half", "bottom", "open", "true");
+            for (int x = -2; x <= -1; x++) m.set(x, q + 3, z, TRIM, "axis", "x");
+            m.stairs(-2, q + 2, z / 2, "pale_oak_stairs", Mason.dir(0, z), true);
+        }
+        for (int z = -2; z <= 2; z++) m.set(-2, q + 3, z, TRIM, "axis", "z");
+        for (int z = -1; z <= 1; z++) for (int y = q + 4; y < q + 6 - Math.abs(z); y++) m.set(-2, y, z, BOARDS);
+        for (int z = -h; z <= h; z++) if (Math.abs(z) > 2) m.stairs(-1, 0, z, "cobblestone_stairs", "east", false);
+    }
+
+    /** White posts between the windows with a bracket under the eaves on each, one white line between the storeys, and a hoist in the seaward gable. */
+    private void frame(Roof main, int end, int sea) {
+        for (int z : new int[]{-h, h}) {
+            for (int x = 1; x < end; x++) m.set(x, up - 1, z, BOARDS);
+            for (int x : new int[]{0, end}) m.set(x, up - 1, z, TRIM);
+            for (int x = 5; x < end; x += 5) {
+                box(x, x, q, q + 2, z, z, TRIM);
+                box(x, x, up - 1, up + 3, z, z, TRIM);
+                m.stairs(x, up + 3, z + Integer.signum(z), "pale_oak_stairs", Mason.dir(0, -z), true);
+            }
+        }
+        for (int z = -h + 1; z < h; z++) m.set(0, up - 1, z, BOARDS);
+        if (mainRoof == Params.HouseRoof.HIP) return;
+        int y = up + 8;
+        for (int x = sea; x <= sea + 2; x++) m.set(x, y, 0, POST, "axis", "x");
+        for (int k = 1; k <= 3; k++) m.set(sea + 2, y - k, 0, "iron_chain", "axis", "y");
+        m.set(sea + 2, y - 4, 0, "barrel", "facing", "up");
     }
 
     private void furnish() {
