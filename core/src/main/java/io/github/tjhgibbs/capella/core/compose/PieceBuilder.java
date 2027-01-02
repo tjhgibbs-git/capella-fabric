@@ -586,7 +586,9 @@ final class PieceBuilder {
                 for (int yy = Math.min(land - 1, floor - 1); yy < floor; yy++) {
                     out.put(x, yy, z, style.plinth.block(seed, x, yy, z, 0), Layer.MASONRY);
                 }
-                finished[i] = floor;
+                // A cellar or a well under a floor is no cut in the land: the yard meets the floor.
+                int paved = y - 1 + shiftAt(x - ox, z - oz);
+                finished[i] = floor < paved && !StateIds.isAir(v.get(x - ox, v.originY - 1, z - oz)) ? paved : floor;
             } else if (k <= 0) {
                 if (terrace || land > datum) level(i, x, z, land, datum, mass[i]);
                 else clear(x, z, land, ground.top(x, z));

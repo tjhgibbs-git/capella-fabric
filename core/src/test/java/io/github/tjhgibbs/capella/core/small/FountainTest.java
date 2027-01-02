@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.BuildingGenerator;
+import io.github.tjhgibbs.capella.core.Walker;
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -143,7 +145,7 @@ class FountainTest {
                 assertTrue(!s.contains("fence") && !s.contains("waterlogged=true"), s);
             }
             v.forEachBlock((x, y, z, s) -> {
-                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") : w.at(x, y - 1, z).contains("_wall[") || w.at(x, y - 1, z).equals("minecraft:gold_block"), s);
+                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") || y < v.originY && !w.at(x, y + 1, z).contains("air") : w.at(x, y - 1, z).contains("_wall[") || w.at(x, y - 1, z).equals("minecraft:gold_block"), s);
             });
         }
     }
@@ -192,26 +194,57 @@ class FountainTest {
         }
     }
 
-    /** Deep water under a dry shaft, a way out of it, and the jar hanging clear over the middle. */
+    /** A dry shaft over a pool deep enough to drop into, a way out of it, and the jar hanging clear over the middle. */
     @Test
     void wellsCanBeDrawnFromAndClimbedOutOf() {
         for (BuildingParams p : sizes()) {
             if (!p.get(Params.FOUNTAIN).well()) continue;
             World w = new World(build(p, 0));
             int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2, jars = 0;
-            for (int y = 0; y < w.v.height; y++) for (int cz = 0; cz < w.v.length; cz++) for (int cx = 0; cx < w.v.width; cx++) if (w.at(cx, y, cz).contains("decorated_pot")) {
+            for (int y = g + 1; y < w.v.height; y++) for (int cz = 0; cz < w.v.length; cz++) for (int cx = 0; cx < w.v.width; cx++) if (w.at(cx, y, cz).contains("decorated_pot")) {
                 jars++;
                 assertTrue(cx == x && cz == z, p.encode());
                 for (int up = y + 1; !w.at(cx, up, cz).contains("_log["); up++) assertTrue(w.at(cx, up, cz).contains("chain"), p.encode() + " hangs from " + w.at(cx, up, cz));
             }
             assertEquals(1, jars, p.encode());
-            assertTrue(w.spring(x, g - 2, z) && w.spring(x, g - 3, z) && w.at(x, g - 1, z).contains("air") && w.at(x, g, z).contains("air"), p.encode());
+            assertTrue(w.spring(x, g - 8, z) && w.spring(x, g - 9, z), p.encode());
+            for (int y = g - 7; y <= g; y++) assertTrue(w.at(x, y, z).contains("air"), p.encode());
             int ladder = x;
             while (!w.at(ladder, g, z).contains("ladder")) ladder--;
-            assertTrue(w.at(ladder, g - 1, z).contains("ladder") && w.spring(ladder, g - 2, z), p.encode());
+            for (int y = g - 7; y <= g; y++) assertTrue(w.at(ladder, y, z).contains("ladder") && !w.at(ladder - 1, y, z).contains("air"), p.encode());
+            assertTrue(w.spring(ladder, g - 8, z), p.encode());
             // Out over the curb, which has no coping there, and down the step.
             assertTrue(w.at(ladder - 1, g + 1, z).isEmpty() && w.at(ladder - 1, g + 2, z).isEmpty() && !w.at(ladder - 1, g, z).isEmpty(), p.encode());
             assertTrue(w.at(ladder - 2, g, z).contains("_stairs") && w.at(ladder - 2, g + 1, z).isEmpty(), p.encode());
+        }
+    }
+
+    /** Under a well one walks all the way round the pool and up to the chest, and nothing opens into the ground. */
+    @Test
+    void cisternsAreSealedAndCanBeWalkedRound() {
+        for (BuildingParams p : sizes()) {
+            if (!p.get(Params.FOUNTAIN).well()) continue;
+            World w = new World(build(p.set(Params.FUNCTIONAL_BLOCKS, true), 0));
+            int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2, y = g - 7, edge = x + 2;
+            while (w.spring(edge, y - 1, z)) edge++;
+            Set<Long> reached = Walker.walk(w::at, edge, y, z, 10_000);
+            for (int cx = 0; cx < w.v.width; cx++) for (int cz = 0; cz < w.v.length; cz++) {
+                if (!Double.isNaN(Walker.stand(w::at, cx, y, cz))) assertTrue(reached.contains(Walker.key(cx, y, cz)), p.encode() + ": cut off at " + cx + " " + cz);
+                for (int cy = 0; cy < g - 1; cy++) {
+                    String s = w.at(cx, cy, cz);
+                    if (!s.contains("air") && !s.contains("water")) continue;
+                    for (int[] d : SIDES) assertTrue(!w.at(cx + d[0], cy, cz + d[1]).equals("minecraft:dirt"), p.encode() + ": open to the ground at " + cx + " " + cy + " " + cz);
+                    assertTrue(!w.at(cx, cy - 1, cz).equals("minecraft:dirt") && !w.at(cx, cy + 1, cz).equals("minecraft:dirt"), p.encode());
+                }
+            }
+            int chests = 0;
+            for (int cx = 0; cx < w.v.width; cx++) for (int cy = 0; cy < g; cy++) for (int cz = 0; cz < w.v.length; cz++) if (w.at(cx, cy, cz).startsWith("minecraft:chest")) {
+                chests++;
+                int front = cx - 1, at = cz;
+                while (!w.at(front, y, at).contains("air")) front--;
+                assertTrue(cx - front <= 2 && reached.contains(Walker.key(front, y, at)), p.encode());
+            }
+            assertEquals(1, chests, p.encode());
         }
     }
 }
