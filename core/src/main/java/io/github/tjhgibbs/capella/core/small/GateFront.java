@@ -70,7 +70,7 @@ final class GateFront {
         t.stages(lines.length - 1);
         t.floors = true;
         t.windows = new Masses.Window[lines.length - 1];
-        Arrays.fill(t.windows, Masses.Window.PAIR);
+        Arrays.fill(t.windows, lines[1] < 9 ? Masses.Window.LANCETS : Masses.Window.PAIR);
         t.windows[0] = Masses.Window.SLIT;
         for (int i = 2; i < t.windows.length; i += 2) t.windows[i] = Masses.Window.LANCETS;
         t.windows[t.windows.length - 1] = Masses.Window.OCULUS;
@@ -111,6 +111,8 @@ final class GateFront {
         int i = lines.length - 2, from = lines[i] + 2, to = lines[i + 1] - 3;
         for (int side = 0; side < 4; side++) {
             int n = t.length(side), cy = (from + to) / 2, c = (n - 1) / 2;
+            // In a small one there would be nothing left to see through.
+            if (!pane(t, side, c + 2, cy)) continue;
             for (int k = -4; k <= 4; k++) {
                 if (pane(t, side, c, cy + k)) b.trimWall(t.x(side, c, 1), cy + k, t.z(side, c, 1));
                 if (k != 0 && pane(t, side, c + k, cy)) b.trimWall(t.x(side, c + k, 1), cy, t.z(side, c + k, 1));
@@ -137,9 +139,20 @@ final class GateFront {
     private void front(int f) {
         int c0 = mid.length(f) / 2, wide = gap - 1, crown = top - 3, spring = Math.max(2, crown - Masses.arch(wide));
         String in = f == 3 ? "east" : "west";
+        int[] rose = rose(wide, spring, crown);
+        // Where a pointed head leaves no room for a rose the recess is square, with brackets in its corners.
+        boolean square = rose == null;
+        if (square) {
+            crown = top - 2;
+            int r = Math.min(wide - 1, (crown - over) / 2);
+            rose = new int[]{crown - r - 1, r};
+        }
         for (int c = -gap; c <= gap; c++) for (int d = 0; d < recess; d++) for (int y = 0; y <= crown + 1; y++) {
             int x = mid.x(f, c0 + c, d), z = mid.z(f, c0 + c, d), w = d == 0 ? wide : wide - (recess > 1 && wide > 4 ? 1 : 0);
-            if (Masses.arch(c, y, w, spring)) m.clear(x, y, z);
+            if (square) {
+                if (Math.abs(c) <= wide && y <= crown) m.clear(x, y, z);
+                if (Math.abs(c) == wide && y == crown && d == 0) b.stairs(s.trim, x, y, z, Mason.dir(0, Integer.signum(z)), true);
+            } else if (Masses.arch(c, y, w, spring)) m.clear(x, y, z);
             else if (Masses.arch(c, y, w + 1, spring)) b.trim(x, y, z);
         }
         for (int c = -wide; c <= wide; c++) for (int d = -1; d < recess; d++) {
@@ -176,8 +189,7 @@ final class GateFront {
         int peak = mid.height(mid.x(f, c0, 0), 0);
         for (int y = top; y < peak - 2; y++) for (int d = 0; d < 2; d++) b.set(b.calm, mid.x(f, c0, d), y, mid.z(f, c0, d));
         new GableLights(b, mid, f, c0, top, peak, gap).draw();
-        int[] rose = rose(wide, spring, crown);
-        if (rose != null) new RoseWindow(b, mid, f, c0, rose[0], rose[1], recess).draw();
+        if (rose[1] >= 2) new RoseWindow(b, mid, f, c0, rose[0], rose[1], recess).draw();
     }
 
     /** {height of the middle, radius} of the largest rose that goes inside the arch, or null. */
@@ -247,6 +259,11 @@ final class GateFront {
 
     /** A gangway from tower to tower through the height of the room, with a rose before and behind. */
     private void bridge(int cx, int y) {
+        // Across a broad room it stands on two piers, which are also something to get behind.
+        if (gap >= 13 && y == bridges().get(0)) for (int z = -gap / 2; z <= gap / 2; z += gap / 2 * 2) for (int c = -1; c <= 1; c++) for (int k = over; k < y - 1; k++) {
+            if (k == over || k == y - 2) b.trim(cx + c, k, z);
+            else b.set(b.calm, cx + c, k, z);
+        }
         for (int z = -gap; z <= gap; z++) {
             for (int c = -1; c <= 1; c++) {
                 m.set(cx + c, y - 1, z, s.timber);

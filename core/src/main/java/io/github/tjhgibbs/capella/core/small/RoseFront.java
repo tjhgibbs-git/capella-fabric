@@ -225,7 +225,7 @@ final class RoseFront {
         }
         for (int d = -out - 1; d < 2; d++) for (int z = -h - Math.max(0, -d); z <= h + Math.max(0, -d); z++) if (d >= -out) b.floorTile(x(f, d), -1, z, true);
         if (out > 1) {
-            m.set(x(f, -1), high, 0, "minecraft:iron_chain", "axis", "y");
+            for (int y = high; m.air(x(f, -1), y, 0) && y < high + 4; y++) m.set(x(f, -1), y, 0, "minecraft:iron_chain", "axis", "y");
             m.set(x(f, -1), high - 1, 0, "minecraft:lantern", "hanging", "true");
         }
     }
