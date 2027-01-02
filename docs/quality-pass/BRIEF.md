@@ -41,7 +41,7 @@ Never run Gradle, start, stop or restart a client, or kill processes you did not
 Work can stop without warning, and only what is pushed is safe: commit every step that compiles, and push about every
 15 minutes and before any long look or test run. A half-finished building may be pushed if it compiles and its tests pass; say so in the message.
 Small commits, each compiling, pushed straight to the pull request:
-`git fetch -q origin claude/optimistic-meitner-9mxdzh && git rebase origin/claude/optimistic-meitner-9mxdzh && git push origin HEAD:claude/optimistic-meitner-9mxdzh`
+`git fetch -q origin claude/optimistic-meitner-9mxdzh && git rebase FETCH_HEAD && git push origin HEAD:claude/optimistic-meitner-9mxdzh`
 (retry if somebody was faster; never force). Only touch files of your group, plus the few shared lists. End commit messages with:
 ```
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>

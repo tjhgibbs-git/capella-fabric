@@ -219,3 +219,27 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | ![jetty-walk](../images/pr-quality/docks/jetty-walk.jpg) | ![quay-cellar](../images/pr-quality/docks/quay-cellar.jpg) | ![harbourmole-water](../images/pr-quality/docks/harbourmole-water.jpg) | ![harbourmole-night](../images/pr-quality/docks/harbourmole-night.jpg) |
 | **Grand quay from the water** | **Its deck** | **The canal** | **The vaults** |
 | ![grandquay-water](../images/pr-quality/docks/grandquay-water.jpg) | ![grandquay-deck](../images/pr-quality/docks/grandquay-deck.jpg) | ![grandquay-canal](../images/pr-quality/docks/grandquay-canal.jpg) | ![grandquay-vaults](../images/pr-quality/docks/grandquay-vaults.jpg) |
+
+## Fountains and wells, with three new presets, one a grand palace fountain
+
+| The palace fountain | |
+|---|---|
+| ![Palace fountain from the approach](../images/pr-quality/fountains/palacefountain-day.jpg) | ![Palace fountain from a distance](../images/pr-quality/fountains/palacefountain-far.jpg) |
+| ![The falls and gilded figures](../images/pr-quality/fountains/palacefountain-terraces.jpg) | ![From the rim](../images/pr-quality/fountains/palacefountain-rim.jpg) |
+| ![From above](../images/pr-quality/fountains/palacefountain-above.jpg) | ![At night](../images/pr-quality/fountains/palacefountain-night.jpg) |
+| ![At night from above](../images/pr-quality/fountains/palacefountain-night-above.jpg) | ![Ruined](../images/pr-quality/fountains/palacefountain-ruined.jpg) |
+
+| Before | After |
+|---|---|
+| ![Market fountain before](../images/pr-quality/fountains/marketfountain-before.jpg) | ![Market fountain after](../images/pr-quality/fountains/marketfountain-after.jpg) |
+| ![Grand fountain before](../images/pr-quality/fountains/grandfountain-before.jpg) | ![Grand fountain after](../images/pr-quality/fountains/grandfountain-after.jpg) |
+| ![Village well before](../images/pr-quality/fountains/villagewell-before.jpg) | ![Village well after](../images/pr-quality/fountains/villagewell-after.jpg) |
+| ![Well house before](../images/pr-quality/fountains/wellhouse-before.jpg) | ![Well house after](../images/pr-quality/fountains/wellhouse-after.jpg) |
+
+| Wall fountain | Large wall fountain | Wash house | Its pool | At night |
+|---|---|---|---|---|
+| ![wallfountain](../images/pr-quality/fountains/wallfountain.jpg) | ![wallfountain-large](../images/pr-quality/fountains/wallfountain-large.jpg) | ![washhouse](../images/pr-quality/fountains/washhouse.jpg) | ![washhouse-pool](../images/pr-quality/fountains/washhouse-pool.jpg) | ![washhouse-night](../images/pr-quality/fountains/washhouse-night.jpg) |
+
+| Large market fountain | Under the village well | Under the well house |
+|---|---|---|
+| ![marketfountain-large](../images/pr-quality/fountains/marketfountain-large.jpg) | ![villagewell-cistern](../images/pr-quality/fountains/villagewell-cistern.jpg) | ![wellhouse-cistern](../images/pr-quality/fountains/wellhouse-cistern.jpg) |
