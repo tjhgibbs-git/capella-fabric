@@ -220,7 +220,7 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | **Grand quay from the water** | **Its deck** | **The canal** | **The vaults** |
 | ![grandquay-water](../images/pr-quality/docks/grandquay-water.jpg) | ![grandquay-deck](../images/pr-quality/docks/grandquay-deck.jpg) | ![grandquay-canal](../images/pr-quality/docks/grandquay-canal.jpg) | ![grandquay-vaults](../images/pr-quality/docks/grandquay-vaults.jpg) |
 
-## Fountains and wells, with three new presets, one a grand palace fountain
+## Fountains and wells
 
 | The palace fountain | |
 |---|---|
