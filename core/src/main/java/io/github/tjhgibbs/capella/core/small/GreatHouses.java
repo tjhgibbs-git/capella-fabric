@@ -245,7 +245,8 @@ final class GreatHouses extends Houses {
             m.set(3, 10, s * 13, "barrel", "facing", "up");
             m.set(3, 11, s * 13, "candle", "candles", "2", "lit", "true");
             m.set(8, 10, s * 13, "chest", "facing", "west");
-            casks(13, 15, 10, s * 13, s * 13);
+            // Under a hip the last place is too low for two.
+            casks(13, mainRoof == Params.HouseRoof.HIP ? 14 : 15, 10, s * 13, s * 13);
             m.set(12, 10, s * 13, "chest", "facing", s < 0 ? "south" : "north");
         }
         m.set(13, 10, 10, "hay_block", "axis", "x");
