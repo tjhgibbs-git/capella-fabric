@@ -60,8 +60,8 @@ Cathedrals use a faithful Java port of the cathedral path of
 The GUI, placement and export code come from
 [Sylvan](https://github.com/tjhgibbs-git/tree-generator-fabric).
 
-Castle towers have distinct silhouettes: a broad keep with four full-height octagonal corner
-turrets, a round watchtower with a battered plinth and a corbelled fighting crown, and a Gothic
+Castle towers have distinct silhouettes: a broad keep with four full-height corner
+turrets and a forebuilding, a round watchtower with a battered plinth and a corbelled fighting crown, and a Gothic
 turret with set-off buttresses, leaded pointed windows, pinnacles, gabled dormers and a tall
 copper pavilion roof. Recessed portals, hood moulds, projecting stage strings and restrained
 stone mixes give each elevation depth. Walls have splayed buttress feet, arch surrounds,
@@ -126,11 +126,12 @@ Press **H** to open the generator.
   (compact towers offer Ladder or None). Stair handrails are off by default.
   Floor spacing sets the approximate storey height (5–12 blocks); Vary floor heights
   redistributes the intervals with the seed while preserving the top deck. Furnishings toggles
-  encounter cover, barricades and room lighting. Stair flights and landings keep the same width
-  through their exits: two blocks in normal towers, one in compact footprints. Where there is
-  room for clear circulation, alternate galleries open firing angles across
-  a central shaft, with a narrow guarded bridge and a perimeter stair route. The keep's corner
-  turrets have level firing rooms and short climbs to their battlements.
+  furniture and room lighting. Every storey has a use of its own: in the keep a vaulted
+  undercroft, a great hall two storeys high with a wall gallery, the lord's rooms and a chapel,
+  kitchen, stores and a garrison. Two newel stairs climb from the keep's ground floor to its turret
+  tops; the round tower's stair winds inside its wall.
+  The keep also has **Forebuilding** (an outside stair, drawbridge pit and porch to the hall door;
+  on), **Turret tops** (battlements or pointed roofs) and **Timber hoarding** (off).
   Height measures to the deck; parapets and roofs rise above it. Wall walks have open ends
   for joining segments. Wall placement starts at the centre of the west end; tower placement
   starts at the west doorway. Stone and seed work as for churches.
@@ -289,17 +290,8 @@ are a hayloft, then grooms' rooms and workshops, and platforms on the tie beams 
 the hay. Ladders (and a stair from 13 wide and 21 long) lead up. Furnishings switches off everything loose. Every storey is tested to be reachable on foot.
 These are structure exports; no horses or other entities spawn.
 
-Castle masonry now follows the storeys rather than arbitrary horizontal stripes. Keeps have
-blind-arched wall panels and entrance gables, curtain walls have recessed bays and lower capped
+Castle masonry now follows the storeys rather than arbitrary horizontal stripes. Curtain walls have recessed bays and lower capped
 merlons, and Gothic turret roofs have hollow interiors. Existing parameter strings remain valid.
-
-For close inspection of keep windows, run `./gradlew :core:reviewKeepWindows -PcoreOnly`
-(optionally `-PreviewDir=<directory>`). This writes close exterior and room-side views, two
-successive masonry cutaways, and horizontal sill/opening slices for four keep widths. These
-views use the finished generated blocks, including any overlapping stairs and furnishings.
-Keep windows now use flush dressed jambs, shallow projecting sills and hoods, and reveals
-that widen inward. Larger keeps have paired upper lights with stone mullions; narrower keeps
-use single loops sized to fit between the corner drums. Entrance gables stay below upper windows.
 
 ### Gatehouses and wall joins
 
@@ -380,6 +372,7 @@ smoothing every step of the intrados. Crowns sit level under each tier.
   stair turret at each end, on the downstream face, links every gallery to the deck. The turret
   is built square to the world grid after the bridge is turned, so it climbs cleanly at all
   sixteen headings; a short passage joins it to the turned bridge.
+- **On the bridge**: nothing, gate towers with rooms and stairs on their own piers, or timber-framed houses with a room over the street.
 - **Parapet**: solid, pierced (an arcaded course of little stepped arches at eye level) or battlemented.
 - **Cutwaters**: capped (stepped weathering below the deck), refuges (pointed recesses in the
   parapet, for piers 5 wide) or pinnacles. Above a multi-tier bridge's lowest tier, buttress
@@ -390,7 +383,7 @@ deck options and the tiered viaduct to `core/build/gothic-bridge-review`. In-gam
 are in `docs/reviews/gothic-bridge/`.
 
 The sentry tower now has two-course masonry, splayed arrow-loop reveals, stepped angle piers,
-a framed level entrance and a corbelled crown. The ladder still reaches every five-block floor
+a framed level entrance and a corbelled crown. The ladder reaches every floor
 and exits onto the fighting deck; compact towers keep ladder/none access choices.
 
 Generate close-ups, cutaways (including the floors and ladder), bridge sections, uphill/downhill views and all sixteen
