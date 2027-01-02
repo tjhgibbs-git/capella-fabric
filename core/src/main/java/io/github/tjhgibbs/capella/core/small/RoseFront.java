@@ -2,6 +2,7 @@ package io.github.tjhgibbs.capella.core.small;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A west front with nothing behind it, after Strasbourg and Reims: a gabled porch, an open gallery over it, a great rose above that
@@ -228,17 +229,17 @@ final class RoseFront {
     }
 
     private void door(int f) {
-        int h = doorHalf(), high = Math.min(floors.get(1) - 2, 3 * h + 3), spring = Math.max(2, high - Masses.arch(h)), out = f == 0 ? 2 : 1;
+        int h = doorHalf(), high = Math.min(floors.get(1) - (gallery ? 2 : 3), 3 * h + 3), spring = Math.max(2, high - Masses.arch(h)), out = f == 0 && gallery ? 2 : 1;
         // The porch: a block with a steep gable, cut by an arch a little wider at every step outwards.
         int span = h + out + 1, foot = high + out - 1;
         for (int d = 1; d <= out; d++) for (int z = -span; z <= span; z++) {
-            int top = foot + span - Math.abs(z);
+            int top = gallery ? foot + span - Math.abs(z) : foot;
             for (int y = -1; y <= top; y++) {
                 if (y < 1) b.plinth(x(f, -d), y, z);
                 else wall(x(f, -d), y, z);
             }
             if (d == out || d == 1) {
-                if (z == 0) b.trim(x(f, -d), top + 1, z);
+                if (z == 0 || !gallery) b.trim(x(f, -d), top + 1, z);
                 else b.stairs(s.trim, x(f, -d), top + 1, z, Mason.dir(0, -Integer.signum(z)), false);
             } else b.stairs(s.roof, x(f, -d), top, z, z == 0 ? in(f) : Mason.dir(0, -Integer.signum(z)), false);
         }
@@ -330,7 +331,11 @@ final class RoseFront {
             b.trim(x, loft, z);
             if (Math.floorMod(k, 4) < 2) b.trim(x, loft + 1, z);
         }
-        for (int side = -1; side <= 1; side += 2) for (int f = 0; f < 2; f++) b.pinnacle(x(f, -1), loft + 2, side * (bay + 1), 4);
+        for (int side = -1; side <= 1; side += 2) {
+            for (int f = 0; f < 2; f++) b.pinnacle(x(f, -1), loft + 2, side * (bay + 1), 4);
+            for (int y = 0; y < 3; y++) m.clear(MID, loft + y, side * gable);
+            b.trim(MID, loft + 3, side * gable);
+        }
     }
 
     // ---- Turrets ---------------------------------------------------------------------------------
@@ -366,9 +371,13 @@ final class RoseFront {
         for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) for (int c = -1; c <= 1; c += 2) for (int y = look + 1; y < look + 4; y++) {
             int wx = MID + d[0] * turret + d[1] * c, wz = cz + d[1] * turret + d[0] * c;
             if (y == look + 3) b.stairs(s.trim, wx, y, wz, Mason.dir(-d[0], -d[1]), true);
-            else m.clear(wx, y, wz);
+            else {
+                m.clear(wx, y, wz);
+                m.clear(wx - d[0], y, wz - d[1]);
+            }
         }
-        m.set(MID, top, cz, s.timber);
+        // The lamp hangs from the point of the cone.
+        for (int y = top; m.air(MID, y, cz); y++) m.set(MID, y, cz, "minecraft:iron_chain", "axis", "y");
         m.set(MID, top - 1, cz, "minecraft:lantern", "hanging", "true");
     }
 
@@ -414,17 +423,70 @@ final class RoseFront {
 
     // ---- Inside ----------------------------------------------------------------------------------
 
+    /** Uses of the closed storeys from the ground up, for the rooms to the left and the right, and the one between them. */
+    private static final TowerRoom.Use[][] USES = {
+            {TowerRoom.Use.GALLERY, null, TowerRoom.Use.STORE},
+            {TowerRoom.Use.MUNIMENT, TowerRoom.Use.GALLERY, TowerRoom.Use.ARMOURY},
+            {TowerRoom.Use.STORE, TowerRoom.Use.CHAPEL, TowerRoom.Use.BUNKS},
+            {TowerRoom.Use.ARMOURY, TowerRoom.Use.WORKSHOP, TowerRoom.Use.MUNIMENT}};
+
     private void inside(boolean furnish) {
-        List<Integer> all = new ArrayList<>(floors);
-        all.add(loft);
-        for (int i = 0; i < all.size(); i++) {
-            int f = all.get(i), ceil = i + 1 < all.size() ? all.get(i + 1) - 2 : slope(0) - 2;
-            for (int z = -inner + 2; z <= inner - 2; z += Math.max(4, (2 * inner - 4) / Math.max(1, Math.round((2 * inner - 4) / 8f)))) {
-                int top = i + 1 < all.size() ? ceil : Math.min(ceil, slope(z) - 2), at = Math.min(top, f + 5);
-                if (i == all.size() - 1 && Math.abs(z) > gable) continue;
-                if (at >= f + 3) for (int y = at + 1; y <= top; y++) m.set(MID, y, z, "minecraft:iron_chain", "axis", "y");
-                if (at >= f + 3 && m.air(MID, at, z)) m.set(MID, at, z, "minecraft:lantern", "hanging", "true");
+        int storeys = floors.size() - 1;
+        for (int i = 0; i < storeys; i++) {
+            int f = floors.get(i), ceil = floors.get(i + 1) - 2, cut = cut();
+            TowerRoom.Use[] use = USES[i == 0 ? 0 : 1 + (i - 1) % 3];
+            if (cut == 0) {
+                room(f, ceil, -inner, inner, use[1], furnish);
+                continue;
             }
+            for (int side = -1; side <= 1; side += 2) cross(f, ceil, side * cut);
+            room(f, ceil, -inner, -cut - 1, use[0], furnish);
+            room(f, ceil, 1 - cut, cut - 1, use[1], furnish);
+            room(f, ceil, cut + 1, inner, use[2], furnish);
         }
+        room(walk, loft - 2, -inner, inner, TowerRoom.Use.GALLERY, furnish);
+        int end = Math.min(inner, gable - 1);
+        room(loft, slope(0) - 2, -end, end, TowerRoom.Use.LOFT, furnish);
+        if (!furnish) return;
+        // Something to find at the very top, beside the head of each stair.
+        int k = turret == 4 ? 2 : 1;
+        m.set(MID + k, look, -half + k, "minecraft:chest", "facing", "west");
+        m.set(MID + k, look, half - k, "minecraft:barrel", "facing", "up");
+    }
+
+    /** Where walls divide the closed storeys into three, or 0 if they are too short for that. */
+    private int cut() {
+        if (bay < inner) return bay + 1;
+        if (inner < 8) return 0;
+        int c = Math.max(doorHalf() + 2, inner / 3);
+        return c % 3 == 0 ? c + 1 : c;
+    }
+
+    private void cross(int f, int ceil, int z) {
+        for (int x = 2; x <= DEEP - 3; x++) for (int y = f; y <= ceil; y++) {
+            if (x == MID && y < f + 3) continue;
+            if (y == f + 3) b.trim(x, y, z);
+            else wall(x, y, z);
+        }
+    }
+
+    /** Lamps down the middle, and furniture along both walls with the way between left clear. */
+    private void room(int f, int ceil, int z0, int z1, TowerRoom.Use use, boolean furnish) {
+        int n = Math.max(1, Math.round((z1 - z0 + 1) / 8f));
+        for (int i = 0; i < n && (!furnish || use == null || ceil - f >= 12 || f == loft); i++) {
+            int z = z0 + (int) Math.floor((i + 0.5) * (z1 - z0 + 1) / n);
+            if (i * 2 >= n) z = z0 + z1 - (z0 + (int) Math.floor((n - 1 - i + 0.5) * (z1 - z0 + 1) / n));
+            int top = f == loft ? Math.min(ceil, slope(z) - 2) : ceil, at = Math.min(top, f + 5);
+            if (at < f + 3) continue;
+            for (int y = at + 1; y <= top; y++) m.set(MID, y, z, "minecraft:iron_chain", "axis", "y");
+            m.setIfAir(MID, at, z, "minecraft:lantern", "hanging", "true");
+        }
+        if (!furnish || use == null) return;
+        List<int[]> floor = new ArrayList<>(), ways = new ArrayList<>();
+        for (int z = z0; z <= z1; z++) {
+            for (int x = 2; x <= DEEP - 3; x++) floor.add(new int[]{x, z});
+            ways.add(new int[]{MID, z});
+        }
+        new TowerRoom(m, s, MID, (z0 + z1) / 2.0, f + z0, f, Set.of(), floor, ways).heated().furnish(use);
     }
 }
