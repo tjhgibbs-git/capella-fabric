@@ -71,17 +71,22 @@ final class YardGear {
      * thwarts between, and draw in at both ends.
      */
     static void skiff(Mason m, int x, int z, String wood) {
+        skiff(m, x, 0, z, wood);
+    }
+
+    /** The same with her waterline at y, as when she is laid up on the ground. */
+    static void skiff(Mason m, int x, int y, int z, String wood) {
         String planks = wood + "_planks", stairs = wood + "_stairs", slab = wood + "_slab";
-        for (int i = 1; i <= 5; i++) for (int d = -1; d <= 1; d++) if (d == 0 || i > 1 && i < 5) m.set(x + i, -1, z + d, planks);
+        for (int i = 1; i <= 5; i++) for (int d = -1; d <= 1; d++) if (d == 0 || i > 1 && i < 5) m.set(x + i, y - 1, z + d, planks);
         for (int i = 1; i <= 5; i++) for (int d : new int[]{-1, 1}) {
-            if (i == 1 || i == 5) m.stairs(x + i, 0, z + d, stairs, d < 0 ? "south" : "north", true);
-            else m.set(x + i, 0, z + d, planks);
+            if (i == 1 || i == 5) m.stairs(x + i, y, z + d, stairs, d < 0 ? "south" : "north", true);
+            else m.set(x + i, y, z + d, planks);
         }
-        m.set(x, 0, z, planks);
-        m.set(x + 6, 0, z, planks);
-        m.stairs(x + 6, -1, z, stairs, "west", true);
-        m.stairs(x, -1, z, stairs, "east", true);
-        m.slab(x + 6, 1, z, slab, false);
-        for (int i : new int[]{2, 4}) m.slab(x + i, 0, z, slab, false);
+        m.set(x, y, z, planks);
+        m.set(x + 6, y, z, planks);
+        m.stairs(x + 6, y - 1, z, stairs, "west", true);
+        m.stairs(x, y - 1, z, stairs, "east", true);
+        m.slab(x + 6, y + 1, z, slab, false);
+        for (int i : new int[]{2, 4}) m.slab(x + i, y, z, slab, false);
     }
 }

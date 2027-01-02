@@ -375,6 +375,8 @@ public class Houses {
     /** Soft red brick with a few burnt headers. */
     static final Style.Mix BRICK = new Style.Mix("brick", suite("bricks", "brick"), 1);
 
+    private static final Style.Mix DRESSED = new Style.Mix("dressed", suite("stone_bricks", "stone_brick"), 1);
+
     private static Style.Suite suite(String block, String form) {
         return new Style.Suite("minecraft:" + block, "minecraft:" + form + "_stairs", "minecraft:" + form + "_slab",
                 "minecraft:" + (form.equals("stone") ? "cobblestone" : form) + "_wall");
@@ -395,8 +397,8 @@ public class Houses {
 
     /**
      * A chimney breast against the outside of a wall, with an open hearth on the inside: three wide to the shoulder, then
-     * its stack up to {@code top}, with a corbelled course near its head and two pots. (x, z) is its middle, just outside the wall, and
-     * {@code out} the way it faces; {@code deep} is how far it stands out. {@code twin} flues are parted by a groove. Goes up before the roofs do, so that the eaves are laid round it.
+     * its stack up to {@code top}, with two pots on it. (x, z) is its middle, just outside the wall, and
+     * {@code out} the way it faces; {@code deep} is how far it stands out. {@code twin} flues are parted by a groove under a corbelled head. Goes up before the roofs do, so that the eaves are laid round it.
      */
     void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
         stack(mix, x, z, out, shoulder, top, deep, twin);
@@ -415,18 +417,21 @@ public class Houses {
             }
             boolean groove = twin && a == 0 && d == deep - 1;
             for (int y = -1; y <= top; y++) if (!groove || y < shoulder || y == top) lay(mix, px, y, pz);
-            if (a == 0) m.slab(px, top + 1, pz, mix.slab(m.seed, px, top + 1, pz, 0), false);
-            else m.set(px, top + 1, pz, mix.wall(m.seed, px, top + 1, pz, 0));
+            // A deep stack of rubble is finished in dressed stone.
+            Style.Mix coping = deep > 1 && mix == FIELDSTONE ? DRESSED : mix;
+            if (coping != mix) lay(coping, px, top, pz);
+            if (a == 0) m.slab(px, top + 1, pz, coping.slab(m.seed, px, top + 1, pz, 0), false);
+            else m.set(px, top + 1, pz, coping.wall(m.seed, px, top + 1, pz, 0));
         }
         int far = deep - 1;
-        head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top - 1);
+        if (twin) head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top - 1);
     }
 
     /** A course standing out all round a stack, one below its top. */
     private void head(Style.Mix mix, int x0, int x1, int z0, int z1, int y) {
         for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
             boolean end = x < x0 || x > x1, side = z < z0 || z > z1;
-            if (end || side) if (m.air(x, y, z)) m.stairs(x, y, z, mix.stairs(m.seed, x, y, z, 0), end ? x < x0 ? "east" : "west" : z < z0 ? "south" : "north", true);
+            if ((end || side) && m.air(x, y, z)) m.stairs(x, y, z, mix.stairs(m.seed, x, y, z, 0), end ? x < x0 ? "east" : "west" : z < z0 ? "south" : "north", true);
         }
     }
 
@@ -447,7 +452,6 @@ public class Houses {
             if (pot) m.set(x, top + 1, z, mix.wall(m.seed, x, top + 1, z, 0));
             else m.slab(x, top + 1, z, mix.slab(m.seed, x, top + 1, z, 0), false);
         }
-        head(mix, x0, x1, z0, z1, top - 1);
     }
 
     void bed(int x, int y, int z, String dye) {

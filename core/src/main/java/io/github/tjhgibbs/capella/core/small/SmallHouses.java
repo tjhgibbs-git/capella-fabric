@@ -23,6 +23,7 @@ final class SmallHouses extends Houses {
         shutters = true;
         String log = "stripped_spruce_log", bark = "spruce_log", roof = "dark_oak";
         int plate = 4;
+        verge = "spruce";
         rooms.add(new int[]{0, 8, -7, 7, -1, plate});
         box(0, 8, -1, -1, -7, 7, FLOOR);
         for (int x = 0; x <= 8; x++)
@@ -33,10 +34,7 @@ final class SmallHouses extends Houses {
                 // Courses run past each other by turns where two walls cross.
                 for (int y = 1; y <= plate; y++) m.set(x, y, z, log, "axis", end && side ? y % 2 == 0 ? "x" : "z" : end ? "z" : "x");
             }
-        for (int z : new int[]{-7, 7}) for (int x : new int[]{-1, 9}) {
-            lay(FIELDSTONE, x, 0, z);
-            m.set(x, 2, z, log, "axis", "x");
-        }
+        for (int z : new int[]{-7, 7}) for (int x : new int[]{-1, 9}) for (int y : new int[]{2, 4}) m.set(x, y, z, log, "axis", "x");
         for (int x : new int[]{0, 8}) for (int z : new int[]{-8, 8}) for (int y : new int[]{1, 3}) m.set(x, y, z, log, "axis", "z");
 
         Roof main = roof(0, 8, -7, 7, plate, false, mainRoof, roof, FLOOR, false);
@@ -48,7 +46,16 @@ final class SmallHouses extends Houses {
         box(1, 7, 3, 3, 1, 1, POST, "axis", "x");
         raiseRoofs();
 
+        // Purlins run out under the gable to carry the boards.
+        if (mainRoof != Params.HouseRoof.HIP) for (int x = 2; x <= 6; x += 2) m.setIfAir(x, main.h(x, 7) - 1, 8, bark, "axis", "z");
         porch(porch, bark, FLOOR, "spruce_planks");
+        // Rails and a seat to each side, and braces to the beam.
+        for (int z : new int[]{-2, 2}) {
+            String out = z < 0 ? "north" : "south";
+            for (int x = -2; x <= -1; x++) m.set(x, 0, z, trapdoor, "facing", out, "half", "bottom", "open", "true");
+            m.stairs(-1, 0, z / 2, "spruce_stairs", "east", false);
+            m.stairs(-3, 2, z / 2, roof + "_stairs", out, true);
+        }
         door(0, 0, "west");
         door(8, 0, "east");
         for (int z : new int[]{-5, 4}) {
@@ -64,8 +71,12 @@ final class SmallHouses extends Houses {
             if (x == 1 || x == 7) box(x, x, 0, 1, 9, 9, bark);
             if (x < 7) for (int y = 0; y <= (x == 5 ? 1 : x == 6 ? 0 : 2); y++) m.set(x, y, 8, x == 3 && y == 1 || x == 5 && y == 0 ? "birch_log" : bark, "axis", "z");
         }
-        // Chopping block.
+        // Chopping block, a billet split beside it, more wood in the dry by the back door and a butt for the rain.
         m.set(3, 0, 11, bark, "axis", "y");
+        m.slab(4, 0, 11, "spruce_slab", false);
+        box(9, 9, 0, 1, 2, 2, bark, "axis", "x");
+        m.set(9, 0, -2, "barrel", "facing", "up");
+        new HouseTrim(this, "cobblestone", "cobblestone_stairs", roof).plinth(0, 8, -7, 7, (x, z) -> Math.abs(z) > 2);
 
         box(1, 1, 0, 2, 1, 1, "stripped_spruce_log");
         for (int y = 0; y <= 3; y++) m.set(1, y, 0, "ladder", "facing", "north");
@@ -162,6 +173,8 @@ final class SmallHouses extends Houses {
         trapdoor = "warped_trapdoor";
         doorWood = "warped";
         String wall = "calcite", slate = "dark_prismarine";
+        HouseTrim trim = new HouseTrim(this, "stone_bricks", "cobblestone_stairs", slate);
+        verge = "pale_oak";
         room(0, 10, -4, 4, -1, 3, "cobblestone");
         masonry(FIELDSTONE, 0, 10, -4, 4, 0, 3);
         room(0, 10, -4, 4, 4, 8, wall);
@@ -171,6 +184,8 @@ final class SmallHouses extends Houses {
         breast(FIELDSTONE, 11, 0, "east", 5, main.top(5, 0) + 2, 2, false);
         hearth(FIELDSTONE, 10, 5, 0, "east");
         raiseRoofs();
+        trim.quoins(0, 10, -4, 4, 0, 3);
+        trim.course(0, 10, -4, 4, 4, "stone_bricks");
         // From the store to the living room, in the corner.
         m.clear(1, 4, -3);
         for (int y = 0; y <= 4; y++) m.set(1, y, -3, "ladder", "facing", "south");
@@ -201,6 +216,11 @@ final class SmallHouses extends Houses {
         m.set(10, 6, 6, "lantern");
 
         door(0, 0, "west");
+        // The store door in dressed stone, under a hood on two brackets.
+        for (int z : new int[]{-1, 1}) box(0, 0, 0, 2, z, z, "stone_bricks");
+        m.set(0, 2, 0, "stone_bricks");
+        for (int z = -2; z <= 2; z++) m.stairs(-1, 3, z, slate + "_stairs", "east", false);
+        for (int z : new int[]{-2, 2}) m.stairs(-1, 2, z, "dark_oak_stairs", "east", true);
         light(0, 1, -2, "west", 1, 1);
         light(0, 1, 2, "west", 1, 1);
         window(0, 6, -1, "west", 3, 2);
@@ -219,7 +239,18 @@ final class SmallHouses extends Houses {
             m.set(-2, 10, 0, "iron_chain", "axis", "y");
             m.set(-2, 9, 0, "iron_chain", "axis", "y");
             hangingLantern(-2, 8, 0);
+            // The ridge runs out in a prow to keep the rain off it.
+            for (int z = -1; z <= 1; z++) {
+                int y = main.top(0, z);
+                if (z == 0) m.slab(-2, y, z, slate + "_slab", false);
+                else m.stairs(-2, y, z, slate + "_stairs", z < 0 ? "south" : "north", false);
+                if (z == 0) for (int k = 12; k < y; k++) m.set(-2, k, 0, "pale_oak_planks");
+            }
         }
+        for (int x : new int[]{2, 7}) trim.lintel(x, 3, -4, "north", 2);
+        trim.plinth(0, 10, -4, 4, (x, z) -> z < 4);
+        // The boat laid up for the winter along the north wall.
+        if (furnished) YardGear.skiff(m, 2, 1, -7, "spruce");
         hangingLantern(3, 3, 0);
         hangingLantern(7, 3, 0);
         lamp(2, 5, 2);
