@@ -43,16 +43,41 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 |---|---|---|
 | ![roundwatchtower-armoury](../images/pr-quality/towers/roundwatchtower-armoury.jpg) | ![roundwatchtower-lodging](../images/pr-quality/towers/roundwatchtower-lodging.jpg) | ![gothicturret-watch](../images/pr-quality/towers/gothicturret-watch.jpg) |
 
+## Walls and gatehouses
+
+| Before | After |
+|---|---|
+| ![High curtain wall before](../images/pr-quality/walls/highwall-before.jpg) | ![High curtain wall after](../images/pr-quality/walls/highwall-after.jpg) |
+| ![Curtain wall before](../images/pr-quality/walls/curtainwall-before.jpg) | ![Curtain wall after](../images/pr-quality/walls/curtainwall-after.jpg) |
+| ![Arcaded wall before](../images/pr-quality/walls/arcadedwall-before.jpg) | ![Arcaded wall after](../images/pr-quality/walls/arcadedwall-after.jpg) |
+| ![Low wall before](../images/pr-quality/walls/plainwall-before.jpg) | ![Low wall after](../images/pr-quality/walls/plainwall-after.jpg) |
+| ![Gatehouse before](../images/pr-quality/walls/gatehouse-before.jpg) | ![Gatehouse after](../images/pr-quality/walls/gatehouse-after.jpg) |
+| ![Round gatehouse before](../images/pr-quality/walls/roundgatehouse-before.jpg) | ![Round gatehouse after](../images/pr-quality/walls/roundgatehouse-after.jpg) |
+| ![Roofed gatehouse before](../images/pr-quality/walls/roofedgatehouse-before.jpg) | ![Roofed gatehouse after](../images/pr-quality/walls/roofedgatehouse-after.jpg) |
+
+| Court arcade | Passage in the wall | Embrasure |
+|---|---|---|
+| ![highwall-court](../images/pr-quality/walls/highwall-court.jpg) | ![highwall-passage](../images/pr-quality/walls/highwall-passage.jpg) | ![curtainwall-embrasure](../images/pr-quality/walls/curtainwall-embrasure.jpg) |
+| **Winch room** | **At night** | **Ruined** |
+| ![gatehouse-winchroom](../images/pr-quality/walls/gatehouse-winchroom.jpg) | ![gatehouse-night](../images/pr-quality/walls/gatehouse-night.jpg) | ![roundgatehouse-ruined](../images/pr-quality/walls/roundgatehouse-ruined.jpg) |
+
 ## Halls and fronts
 
 | Before | After |
 |---|---|
 | ![Great hall before](../images/pr-quality/halls/greathall-before.jpg) | ![Great hall after](../images/pr-quality/halls/greathall-after.jpg) |
 | ![Palace range before](../images/pr-quality/halls/palacehall-before.jpg) | ![Palace range after](../images/pr-quality/halls/palacehall-after.jpg) |
+| ![Rose front before](../images/pr-quality/halls/rosefront-before.jpg) | ![Rose front after](../images/pr-quality/halls/rosefront-after.jpg) |
+| ![Rose gatehouse before](../images/pr-quality/halls/gatefront-before.jpg) | ![Rose gatehouse after](../images/pr-quality/halls/gatefront-after.jpg) |
+| ![Flying buttresses before](../images/pr-quality/halls/flyingbuttresses-before.jpg) | ![Flying buttresses after](../images/pr-quality/halls/flyingbuttresses-after.jpg) |
 
 | Great hall dais | Long gallery | Wall walk |
 |---|---|---|
 | ![greathall-dais](../images/pr-quality/halls/greathall-dais.jpg) | ![palacehall-longgallery](../images/pr-quality/halls/palacehall-longgallery.jpg) | ![palacehall-wallwalk](../images/pr-quality/halls/palacehall-wallwalk.jpg) |
+| **Broad rose front** | **Gallery below the rose** | **Rose front ruined** |
+| ![rosefront-broad](../images/pr-quality/halls/rosefront-broad.jpg) | ![rosefront-gallery](../images/pr-quality/halls/rosefront-gallery.jpg) | ![rosefront-ruined](../images/pr-quality/halls/rosefront-ruined.jpg) |
+| **Gatehouse from the road** | **Winch room** | **Bridge between the towers** |
+| ![gatefront-road](../images/pr-quality/halls/gatefront-road.jpg) | ![gatefront-winchroom](../images/pr-quality/halls/gatefront-winchroom.jpg) | ![gatefront-bridge](../images/pr-quality/halls/gatefront-bridge.jpg) |
 
 ## Small churches
 
