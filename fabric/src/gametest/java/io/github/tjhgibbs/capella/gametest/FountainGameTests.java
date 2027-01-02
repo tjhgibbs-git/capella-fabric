@@ -57,6 +57,16 @@ public class FountainGameTests {
     }
 
     @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void wallFountainRunsWithinItsTrough(GameTestHelper h) {
+        run(h, "wallfountain", 13, 10);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void washHouseRunsWithinItsPool(GameTestHelper h) {
+        run(h, "washhouse", 21, 13);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
     public void villageWellStandsStill(GameTestHelper h) {
         run(h, "villagewell", 9, 10);
     }
@@ -70,8 +80,8 @@ public class FountainGameTests {
     private static void run(GameTestHelper h, String preset, int width, int height) {
         ServerLevel level = h.getLevel();
         BlockVolume v = BuildingGenerator.generate(Presets.get(preset).params(7).set(Params.WIDTH, width).set(Params.HEIGHT, height)).volume();
-        BlockPos corner = h.absolutePos(new BlockPos(0, 1, 0)), base = corner.offset(10, 4, 31);
-        for (int y = 0; y < 4; y++) for (int z = 0; z < 63; z++) for (int x = 0; x < 63; x++) level.setBlock(corner.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos corner = h.absolutePos(new BlockPos(0, 1, 0)), base = corner.offset(10, 12, 31);
+        for (int y = 0; y < 12; y++) for (int z = 0; z < 63; z++) for (int x = 0; x < 63; x++) level.setBlock(corner.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         BuildingPlacer.enqueue(level, v, base, UUID.randomUUID(), placed -> {
             Map<BlockPos, BlockState> before = new HashMap<>();
             for (int y = -v.originY - 1; y <= v.height; y++) for (int z = -v.originZ - 2; z < v.length - v.originZ + 2; z++) for (int x = -2; x < v.width + 2; x++) {

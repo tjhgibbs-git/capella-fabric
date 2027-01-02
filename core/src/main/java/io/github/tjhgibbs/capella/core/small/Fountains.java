@@ -52,6 +52,8 @@ public final class Fountains {
             case TIERED -> f.tiered();
             case WELL -> f.well();
             case WELL_HOUSE -> f.wellHouse();
+            case WALL -> new WallFountain(f).build();
+            case WASH_HOUSE -> new WashHouse(f).build();
             case PALACE -> new PalaceFountain(f).build();
         }
         f.flow();

@@ -129,7 +129,7 @@ class FountainTest {
                 falls++;
                 assertTrue(w.amount(x, y - 1, z) == 8, p.encode() + ": a fall lands on " + w.at(x, y - 1, z));
             }
-            assertTrue(falls >= 8, p.encode() + ": " + falls);
+            assertTrue(falls >= (p.get(Params.FOUNTAIN) == Fountain.WALL ? 1 : p.get(Params.FOUNTAIN) == Fountain.WASH_HOUSE ? 4 : 8), p.encode() + ": " + falls);
         }
     }
 
@@ -167,7 +167,7 @@ class FountainTest {
     /** As tall as it is asked to be. */
     @Test
     void heightIsToTheTop() {
-        for (Fountain kind : Fountain.values()) for (int asked = 9; asked <= 30; asked++) {
+        for (Fountain kind : Fountain.values()) for (int asked = 7; asked <= 30; asked++) {
             BuildingParams p = of(kind, 15, asked);
             BlockVolume v = build(p, 0);
             Params.clampSizes(p);
@@ -216,6 +216,21 @@ class FountainTest {
             // Out over the curb, which has no coping there, and down the step.
             assertTrue(w.at(ladder - 1, g + 1, z).isEmpty() && w.at(ladder - 1, g + 2, z).isEmpty() && !w.at(ladder - 1, g, z).isEmpty(), p.encode());
             assertTrue(w.at(ladder - 2, g, z).contains("_stairs") && w.at(ladder - 2, g + 1, z).isEmpty(), p.encode());
+        }
+    }
+
+    /** One walks into the wash house from every side and all round the pool, without getting wet. */
+    @Test
+    void theWashHouseIsOpenOnEverySide() {
+        for (BuildingParams p : sizes()) {
+            if (p.get(Params.FOUNTAIN) != Fountain.WASH_HOUSE) continue;
+            World w = new World(build(p, 0));
+            int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2;
+            // Only the floor of the house itself: not round it on the ground.
+            Set<Long> reached = Walker.walk((cx, cy, cz) -> cx < 0 || cz < 0 || cx >= w.v.width || cz >= w.v.length ? "minecraft:stone" : w.at(cx, cy, cz), 0, g, z, 10_000);
+            for (int[] at : new int[][]{{2, z}, {w.v.width - 3, z}, {w.v.width - 1, z}, {x, 2}, {x, 0}, {x, w.v.length - 3}, {x, w.v.length - 1}}) {
+                assertTrue(reached.contains(Walker.key(at[0], g, at[1])), p.encode() + ": " + at[0] + " " + at[1]);
+            }
         }
     }
 

@@ -304,6 +304,10 @@ public final class Presets {
                 p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
         add("palacefountain", "Palace fountain", "Terraces of falling water round a jet as tall as a house, among gilded sea horses and swans: the showpiece before a palace.",
                 p -> size(p, BuildingType.FOUNTAIN, 45, 45, 26).set(Params.FOUNTAIN, Params.Fountain.PALACE).set(Params.STONE, Stone.CHALK).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("wallfountain", "Wall fountain", "A spout in a carved niche over a stone trough, to set against a wall in a street or a yard.",
+                p -> size(p, BuildingType.FOUNTAIN, 9, 9, 9).set(Params.FOUNTAIN, Params.Fountain.WALL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("washhouse", "Wash house", "A long pool with sloping stones to scrub on, under a tiled roof on oak posts, open on every side.",
+                p -> size(p, BuildingType.FOUNTAIN, 21, 21, 13).set(Params.FOUNTAIN, Params.Fountain.WASH_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("villagewell", "Village well", "A stone curb over a deep shaft, with a jar on a windlass under a little shingled roof.",
                 p -> size(p, BuildingType.FOUNTAIN, 9, 9, 10).set(Params.FOUNTAIN, Params.Fountain.WELL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("wellhouse", "Well house", "A well under a pointed stone roof, open on all four sides through arches.",
