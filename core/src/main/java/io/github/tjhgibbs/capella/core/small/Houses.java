@@ -34,6 +34,8 @@ public class Houses {
     final Map<Long, Integer> roofCells = new HashMap<>();
     String trapdoor = "spruce_trapdoor", doorWood = "spruce";
     boolean shutters;
+    /** Timber of the barge boards on the gables; without it the roof covering runs to the edge. */
+    String verge;
 
     Houses(BuildingParams params) {
         mainRoof = params.get(Params.HOUSE_ROOF);
@@ -212,12 +214,13 @@ public class Houses {
                         int n = r.covers(x + c[0], z + c[1]) ? r.top(x + c[0], z + c[1]) : top - 1;
                         below = Math.min(below, n);
                     }
-                    for (int y = below + 1; y < top; y++) putRoof(i, x, y, z, r.backing());
+                    boolean board = verge != null && r.profile() != Params.HouseRoof.HIP && (r.run(x, z) < r.start() || r.run(x, z) > r.end());
+                    for (int y = below + 1; y < top; y++) putRoof(i, x, y, z, board ? verge + "_planks" : r.backing());
                     if (r.peak(x, z)) {
-                        putRoof(i, x, top, z, r.slab(), "type", "bottom");
+                        putRoof(i, x, top, z, board ? verge + "_slab" : r.slab(), "type", "bottom");
                         continue;
                     }
-                    putRoof(i, x, top, z, r.stairs(), "facing", uphill(r, x, z), "half", "bottom");
+                    putRoof(i, x, top, z, board ? verge + "_stairs" : r.stairs(), "facing", uphill(r, x, z), "half", "bottom");
                 }
         }
         for (int i = 0; i < roofs.size(); i++) {
@@ -367,9 +370,8 @@ public class Houses {
         window(front, plate + 1, z - 1, "west", 3, 2);
     }
 
-    /** Weathered rubble walling, laid in drifts. */
-    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("andesite", "andesite"), 2, suite("stone", "stone"), 2,
-            suite("cobblestone", "cobblestone"), 5, suite("mossy_cobblestone", "mossy_cobblestone"), 1);
+    /** Rubble walling of near tones, so that the wall reads as one. */
+    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("andesite", "andesite"), 2, suite("cobblestone", "cobblestone"), 7);
     /** Soft red brick with a few burnt headers. */
     static final Style.Mix BRICK = new Style.Mix("brick", suite("bricks", "brick"), 1);
 
@@ -393,24 +395,34 @@ public class Houses {
 
     /**
      * A chimney breast against the outside of a wall, with an open hearth on the inside: three wide to the shoulder, then
-     * its stack up to {@code top}, under a coping and two pots. (x, z) is its middle, just outside the wall, and
-     * {@code out} the way it faces; {@code twin} flues part above the eaves and meet again under the coping. Goes up before the roofs do, so that the eaves are laid round it.
+     * its stack up to {@code top}, under a corbelled head and two pots. (x, z) is its middle, just outside the wall, and
+     * {@code out} the way it faces; {@code deep} is how far it stands out. {@code twin} flues are parted by a groove. Goes up before the roofs do, so that the eaves are laid round it.
      */
-    void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, boolean twin) {
+    void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
         int ox = dx(out), oz = dz(out), ax = oz != 0 ? 1 : 0, az = ox != 0 ? 1 : 0;
-        String inward = opposite(out);
-        for (int a = -2; a <= 2; a++) {
-            int px = x + ax * a, pz = z + az * a;
+        for (int a = -2; a <= 2; a++) for (int d = 0; d < deep; d++) {
+            int px = x + ax * a + ox * d, pz = z + az * a + oz * d;
             if (Math.abs(a) == 2) {
                 for (int y = -1; y < shoulder; y++) lay(mix, px, y, pz);
                 m.stairs(px, shoulder, pz, mix.stairs(m.seed, px, shoulder, pz, 0), Mason.dir(-ax * a, -az * a), false);
                 continue;
             }
-            for (int y = -1; y <= top; y++) if (!twin || a != 0 || y < shoulder + 6 || y == top) lay(mix, px, y, pz);
-            m.slab(px, top + 1, pz, mix.slab(m.seed, px, top + 1, pz, 0), false);
-            if (a != 0) m.set(px, top + 1, pz, mix.wall(m.seed, px, top + 1, pz, 0));
+            boolean groove = twin && a == 0 && d == deep - 1;
+            for (int y = -1; y <= top; y++) if (!groove || y < shoulder || y == top) lay(mix, px, y, pz);
+            if (a == 0) m.slab(px, top + 1, pz, mix.slab(m.seed, px, top + 1, pz, 0), false);
+            else m.set(px, top + 1, pz, mix.wall(m.seed, px, top + 1, pz, 0));
         }
+        int far = deep - 1;
+        head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top);
         hearth(mix, x - ox, 0, z - oz, out);
+    }
+
+    /** A course standing out all round the head of a stack. */
+    private void head(Style.Mix mix, int x0, int x1, int z0, int z1, int y) {
+        for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+            boolean end = x < x0 || x > x1, side = z < z0 || z > z1;
+            if (end || side) if (m.air(x, y, z)) m.stairs(x, y, z, mix.stairs(m.seed, x, y, z, 0), end ? x < x0 ? "east" : "west" : z < z0 ? "south" : "north", true);
+        }
     }
 
     /** An open fire in the thickness of a wall, its flue towards {@code out}, under a shelf of stone. (x, z) is its middle. */
@@ -430,6 +442,7 @@ public class Houses {
             if (pot) m.set(x, top + 1, z, mix.wall(m.seed, x, top + 1, z, 0));
             else m.slab(x, top + 1, z, mix.slab(m.seed, x, top + 1, z, 0), false);
         }
+        head(mix, x0, x1, z0, z1, top);
     }
 
     void bed(int x, int y, int z, String dye) {

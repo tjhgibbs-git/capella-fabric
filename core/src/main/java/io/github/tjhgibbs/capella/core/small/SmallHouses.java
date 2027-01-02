@@ -42,7 +42,7 @@ final class SmallHouses extends Houses {
         Roof main = roof(0, 8, -7, 7, plate, false, mainRoof, roof, FLOOR, false);
         Roof porch = new Roof(-3, 0, -2, 2, 3, true, Params.HouseRoof.GABLE, roof, FLOOR, true, false);
         roofs.add(porch);
-        breast(FIELDSTONE, 4, -8, "north", plate, main.top(4, 0) + 2, false);
+        breast(FIELDSTONE, 4, -8, "north", plate, main.top(4, 0) + 2, 2, false);
         // Loft over the south end, on a beam.
         box(1, 7, 3, 3, 1, 6, FLOOR);
         box(1, 7, 3, 3, 1, 1, POST, "axis", "x");
@@ -115,7 +115,7 @@ final class SmallHouses extends Houses {
         h.masonry(FIELDSTONE, a, b, z0, z1, 0, 0);
         for (int x : new int[]{a, b}) h.box(x, x, 1, plate - 1, z1, z1, wall);
         Roof main = h.roof(a, b, z0, z1, plate, false, Params.HouseRoof.GABLE, slate, wall, false);
-        h.breast(FIELDSTONE, cx, z1 + 1, "south", plate, main.top(cx, z1) + 2, false);
+        h.breast(FIELDSTONE, cx, z1 + 1, "south", plate, main.top(cx, z1) + 2, 2, false);
         h.dormerRoof(main, a, cx, z1 - 5);
         h.raiseRoofs();
         h.dormer(main, a, cx, z1 - 5, wall);
@@ -168,7 +168,7 @@ final class SmallHouses extends Houses {
         // Limewash runs over the corners; only the plate shows its timber.
         for (int x : new int[]{0, 10}) for (int z : new int[]{-4, 4}) box(x, x, 5, 7, z, z, wall);
         Roof main = roof(0, 10, -4, 4, 8, true, mainRoof, slate, wall, false);
-        breast(FIELDSTONE, 11, 0, "east", 5, main.top(5, 0) + 2, false);
+        breast(FIELDSTONE, 11, 0, "east", 5, main.top(5, 0) + 2, 2, false);
         hearth(FIELDSTONE, 10, 5, 0, "east");
         raiseRoofs();
         // From the store to the living room, in the corner.

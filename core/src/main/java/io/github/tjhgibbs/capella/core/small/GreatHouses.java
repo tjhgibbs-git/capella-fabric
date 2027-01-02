@@ -39,6 +39,8 @@ final class GreatHouses extends Houses {
      */
     private void manor() {
         String slate = "deepslate_tile";
+        HouseTrim trim = new HouseTrim(this, "stone_bricks", "stone_brick_stairs", slate);
+        verge = "dark_oak";
         for (int s : new int[]{-1, 1}) room(0, 16, s < 0 ? -16 : 8, s < 0 ? -8 : 16, -1, 3, "bricks");
         room(4, 12, -8, 8, -1, 3, "bricks");
         room(0, 4, -2, 2, -1, 3, "bricks");
@@ -48,7 +50,7 @@ final class GreatHouses extends Houses {
 
         Roof north = roof(-1, 16, -16, -8, 9, true, mainRoof, slate, PLASTER, true);
         roof(-1, 16, 8, 16, 9, true, mainRoof, slate, PLASTER, true);
-        roof(4, 12, -12, 12, 9, false, between(), slate, PLASTER, false);
+        Roof hall = roof(4, 12, -12, 12, 9, false, between(), slate, PLASTER, false);
         roof(0, 8, -2, 2, 9, true, Params.HouseRoof.GABLE, slate, PLASTER, true);
 
         // Framing, on the lines of the windows.
@@ -57,10 +59,10 @@ final class GreatHouses extends Houses {
             posts(new int[]{4, 9}, new int[]{s * 16}, 5, 8);
             posts(new int[]{4, 12}, new int[]{s * 3, s * 7}, 5, 8);
             int top = north.top(6, -12) + 1;
-            breast(BRICK, 6, s * 17, s < 0 ? "north" : "south", 5, top, true);
+            breast(BRICK, 6, s * 17, s < 0 ? "north" : "south", 5, top, 2, true);
             hearth(BRICK, 6, 5, s * 16, s < 0 ? "north" : "south");
         }
-        breast(BRICK, 13, 0, "east", 5, north.top(6, -12) + 1, true);
+        breast(BRICK, 13, 0, "east", 5, north.top(6, -12) + 1, 2, true);
         hearth(BRICK, 12, 5, 0, "east");
 
         // Ways through: porch to hall, hall to wings, and the same again upstairs.
@@ -78,6 +80,13 @@ final class GreatHouses extends Houses {
             opening(9, 9, 5, 6, s * 11, s * 11);
         }
         raiseRoofs();
+        // Brick to the jetty between stone corners, one dark beam under the timbering.
+        for (int[] r : new int[][]{{0, 16, -16, -8}, {0, 16, 8, 16}, {0, 4, -2, 2}}) {
+            trim.course(r[0], r[1], r[2], r[3], 3, "bricks");
+            trim.quoins(r[0], r[1], r[2], r[3], 0, 3);
+        }
+        trim.course(4, 12, -8, 8, 3, "bricks");
+        for (int[] r : new int[][]{{-1, 16, -16, -8}, {-1, 16, 8, 16}, {4, 12, -8, 8}, {0, 4, -2, 2}}) trim.course(r[0], r[1], r[2], r[3], 4, POST);
 
         for (int s : new int[]{-1, 1}) {
             loftFloor(0, 15, 9, s < 0 ? -15 : 9, s < 0 ? -9 : 15);
@@ -96,10 +105,11 @@ final class GreatHouses extends Houses {
         for (int s : new int[]{-1, 1}) {
             String flank = s < 0 ? "north" : "south";
             // The fronts of the wings: a broad light below, a three-light window on the jetty, a pair in the gable.
-            window(0, 1, s * 12 - 2, "west", 5, 2);
-            window(-1, 6, s * 12 - 1, "west", 3, 2);
+            trim.bay(0, s * 12, "west", 2, 3);
+            trim.oriel(-1, 5, s * 12, "west", "stone_bricks", "chiseled_stone_bricks", false);
             window(16, 1, s * 12 - 1, "east", 3, 2);
-            window(16, 6, s * 12 - 1, "east", 3, 2);
+            trim.lintel(16, 3, s * 12 - 1, "east", 3);
+            trim.oriel(16, 5, s * 12, "east", POST, PLASTER, true);
             if (mainRoof != Params.HouseRoof.HIP) for (int z : new int[]{-1, 1}) {
                 light(-1, 11, s * 12 + z, "west", 1, 2);
                 light(16, 11, s * 12 + z, "east", 1, 2);
@@ -110,7 +120,11 @@ final class GreatHouses extends Houses {
                 window(4, y, s * 5 - 1, "west", 3, 2);
                 window(12, y, s * 5 - 1, "east", 3, 2);
             }
-            for (int z : new int[]{8, 10, 14, 16}) m.stairs(-1, 3, s * z, "dark_oak_stairs", "east", true);
+            for (int z : new int[]{8, 16}) m.stairs(-1, 3, s * z, "dark_oak_stairs", "east", true);
+            trim.lintel(1, 3, s * 16, flank, 2);
+            trim.lintel(11, 3, s * 16, flank, 3);
+            trim.lintel(4, 3, s * 5 - 1, "west", 3);
+            trim.lintel(12, 3, s * 5 - 1, "east", 3);
         }
         window(0, 6, -1, "west", 3, 2);
         light(0, 11, 0, "west", 1, 1);
@@ -123,6 +137,12 @@ final class GreatHouses extends Houses {
         // The garden door, beside the hall's stack.
         opening(12, 12, 0, 1, 7, 7);
         door(12, 7, "east");
+        manorPorch();
+        trim.turret(hall, 8, 0, POST);
+        for (int s : new int[]{-1, 1}) trim.plinth(0, 16, s < 0 ? -16 : 8, s < 0 ? -8 : 16);
+        for (int s : new int[]{-1, 1}) trim.plinth(-2, 0, s * 12 - 2, s * 12 + 2);
+        trim.plinth(4, 12, -8, 8);
+        trim.plinth(0, 4, -2, 2);
         hangingLantern(2, 3, 0);
         for (int z : new int[]{-3, 3}) {
             hangingLantern(8, 3, z);
@@ -137,6 +157,23 @@ final class GreatHouses extends Houses {
         }
         for (int z : new int[]{-3, 3}) lamp(8, 10, z);
         if (furnished) furnishManor();
+    }
+
+    /** A stone porch before the door: an arch to each side on four piers, and a parapet round the leads over it. */
+    private void manorPorch() {
+        box(-3, -1, -1, -1, -2, 2, "stone_bricks");
+        for (int x = -3; x <= -1; x++) for (int z = -2; z <= 2; z++) {
+            boolean side = Math.abs(z) == 2, front = x == -3;
+            m.set(x, 4, z, "stone_bricks");
+            if (side && x != -2) box(x, x, 0, 3, z, z, "stone_bricks");
+            else if (side) m.stairs(x, 3, z, "stone_brick_stairs", "east", true);
+            else if (front && z != 0) m.stairs(x, 3, z, "stone_brick_stairs", z < 0 ? "north" : "south", true);
+            if (side || front) m.set(x, 5, z, side && front || front && z == 0 ? "chiseled_stone_bricks" : "stone_brick_wall");
+        }
+        for (int z : new int[]{-2, 2}) m.slab(-3, 6, z, "stone_brick_slab", false);
+        // A bench in each side arch.
+        for (int z : new int[]{-2, 2}) m.stairs(-2, 0, z, "dark_oak_stairs", z < 0 ? "north" : "south", false);
+        hangingLantern(-2, 3, 0);
     }
 
     private void furnishManor() {
@@ -245,9 +282,9 @@ final class GreatHouses extends Houses {
         posts(new int[]{4}, new int[]{-8, 18}, 5, 8);
         posts(new int[]{14, 18}, new int[]{-8, 0}, 5, 8);
         posts(new int[]{22}, new int[]{-6, -2}, 5, 8);
-        breast(FIELDSTONE, 4, -9, "north", 5, street.top(4, 5) + 2, false);
+        breast(FIELDSTONE, 4, -9, "north", 5, street.top(4, 5) + 2, 2, false);
         hearth(FIELDSTONE, 4, 5, -8, "north");
-        breast(FIELDSTONE, 23, -4, "east", 5, lodging.top(18, -4) + 2, false);
+        breast(FIELDSTONE, 23, -4, "east", 5, lodging.top(18, -4) + 2, 2, false);
 
         // Carriageway: cobbles underfoot, joists and braces over.
         for (int x = 0; x <= 9; x++) for (int z = 9; z <= 13; z++) lay(FIELDSTONE, x, -1, z);

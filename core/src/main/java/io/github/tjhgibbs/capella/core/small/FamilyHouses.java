@@ -169,7 +169,7 @@ final class FamilyHouses extends Houses {
         for (int x : new int[]{4, 9})
             for (int z : new int[]{-2, 6}) box(x, x, 5, 8, z, z, POST);
         for (int z : new int[]{1, 3}) box(-1, -1, 5, 8, z, z, POST);
-        breast(BRICK, 15, 2, "east", 5, main.top(5, 2) + 2, false);
+        breast(BRICK, 15, 2, "east", 5, main.top(5, 2) + 2, 1, false);
         hearth(BRICK, 14, 5, 2, "east");
         // Partitions on the post line, below and above, with a door each.
         screen(9, 9, 0, 3, -1, 5, PLASTER);
@@ -366,7 +366,7 @@ final class FamilyHouses extends Houses {
         masonry(FIELDSTONE, 0, 10, -8, 8, 0, 0);
         roof(5, 17, 0, 6, 3, true, Params.HouseRoof.GABLE, "dark_oak", wall, false);
         wingFrame(8, 5, 0, 3, wall, "dark_oak", wall);
-        breast(FIELDSTONE, 14, 7, "south", 2, 9, false);
+        breast(FIELDSTONE, 14, 7, "south", 2, 9, 1, false);
         flue(BRICK, 4, 6, 1, 3, main.top(5, 0) + 2);
         hearth(BRICK, 5, 0, 1, "south");
         hearth(BRICK, 5, 0, 3, "north");

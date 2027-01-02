@@ -234,6 +234,7 @@ def main():
     a.add_argument("--true-light", action="store_true")
     a.add_argument("--cam", action="append", default=[], help="x,y,z,yaw,pitch instead of the planned shots")
     a.add_argument("--mod", action="store_true", help="build with the client's own mod, as a player would")
+    a.add_argument("--time", type=int, default=5000, help="time of day, e.g. 18000 for night; give --true-light with it")
     a.add_argument("--keep", action="store_true", help="with --cam: shoot the building placed last, without placing it again")
     o = a.parse_args()
     last = Path(f"/tmp/capella-last-{PORT}-" + str(HERE).replace("/", "_"))
@@ -252,6 +253,8 @@ def main():
         else:
             at = place(plan, function)
             last.write_text(json.dumps(at))
+        if o.time != 5000:
+            run(f"time set {o.time}")
         shots = []
         if o.cam:
             run("gamemode spectator @a")
