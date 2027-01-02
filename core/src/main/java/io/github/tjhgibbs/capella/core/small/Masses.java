@@ -350,7 +350,7 @@ public final class Masses {
 
         // ---- Windows -----------------------------------------------------------------------------
 
-        private void window(int side, int a, int b, int from, int to, Window kind) {
+        void window(int side, int a, int b, int from, int to, Window kind) {
             int wide = b - a + 1, high = to - from + 1, mid = (a + b) / 2;
             if (wide < 3 || high < 3 || kind == Window.NONE) return;
             boolean even = wide % 2 == 0;
@@ -1071,37 +1071,9 @@ public final class Masses {
         return out;
     }
 
-    /** A front on its own: a tall gabled screen with a rose, to finish off anything. */
+    /** A front on its own, with a rose, to finish off anything. */
     private void roseFront() {
-        int w = odd(p.integer(Params.WIDTH)), half = w / 2, h = p.integer(Params.HEIGHT);
-        Mass a = mass(0, -half, 4, half, 0, h);
-        a.thick = 2;
-        a.bay = Math.max(8, w / 3);
-        a.roof = PartRoof.GABLE;
-        a.pitch = 1.8;
-        a.gable = Window.LANCETS;
-        a.stages(1);
-        a.windows = one();
-        a.doors[3] = a.doors[1] = true;
-        a.corners = false;
-        a.build();
-        int r = Math.clamp(Math.min(half - 3, h / 4), 3, 9);
-        for (int side = 1; side <= 3; side += 2) {
-            int mid = half;
-            clearFace(a, side, mid - r - 2, mid + r + 2, h - 2 * r - 5, h - 1);
-            a.rose(side, mid, h - r - 3, r);
-        }
-        int tr = Math.clamp(w / 10 + 1, 2, 4);
-        for (int z = -half; z <= half; z += 2 * half) turret(2, z, tr, 0, h + 3, true);
-    }
-
-    private void clearFace(Mass a, int side, int u0, int u1, int y0, int y1) {
-        for (int u = Math.max(1, u0); u <= Math.min(a.length(side) - 2, u1); u++) for (int y = y0; y <= y1; y++) {
-            m.clear(a.x(side, u, -1), y, a.z(side, u, -1));
-            m.clear(a.x(side, u, -2), y, a.z(side, u, -2));
-            wall(a.x(side, u, 0), y, a.z(side, u, 0));
-            wall(a.x(side, u, 1), y, a.z(side, u, 1));
-        }
+        new RoseFront(this, odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT), one()[0]).build(furnish);
     }
 
     /** Two square towers with lit eyes and a rose between them, over a passage that runs right through. */
