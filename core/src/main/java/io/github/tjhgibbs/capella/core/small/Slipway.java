@@ -391,9 +391,9 @@ final class Slipway extends Yard {
         for (int px = x - 1; px <= x + 6; px++) {
             for (int d : new int[]{-1, 1}) for (int i = 0; i < 2; i++) {
                 int z = mid + d * (2 - i);
-                m.stairs(px, q + 4 + i, z, s.roof.stairs(seed, px, q + 4, z, 0), d < 0 ? "south" : "north", false);
+                m.stairs(px, q + 4 + i, z, roofing.stairs(seed, px, q + 4, z, 0), d < 0 ? "south" : "north", false);
             }
-            m.set(px, q + 5, mid, s.roof.block(seed, px, q + 5, mid, 0));
+            m.set(px, q + 5, mid, roofing.block(seed, px, q + 5, mid, 0));
             m.slab(px, q + 6, mid, s.ridge.slab(seed, px, q + 6, mid, 0), false);
         }
         lantern(x + 2, q + 4, mid);

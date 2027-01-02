@@ -44,7 +44,7 @@ abstract class Range {
             posts[nb - i] = l - 1 - posts[i];
         }
         wall = s.wall.without("stone", "mossy_stone_bricks", "chiseled_sandstone", "mud_bricks");
-        roofing = s.roof.without("cobbled_deepslate", "granite");
+        roofing = s.roof.without("cobbled_deepslate", "granite", "deepslate_bricks");
         furnish = p.bool(Params.FURNISHINGS);
         liningStairs = s.lining.replace("_planks", "_stairs");
         bed = s.carpet.replace("_carpet", "_bed");

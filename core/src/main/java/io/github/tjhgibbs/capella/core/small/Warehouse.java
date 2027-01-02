@@ -159,6 +159,7 @@ final class Warehouse extends Yard {
         int mid = u0 + (u1 - u0) / 2;
         if (u1 - u0 < 3) {
             f.window(mid, 0, y, y + 1, 1, 0, 0, 0, "minecraft:glass_pane");
+            walls.shutters(f, mid, mid, y);
             return;
         }
         boolean odd = (u1 - u0) % 2 == 0;
@@ -175,12 +176,19 @@ final class Warehouse extends Yard {
             if (!jamb && f.air(u, y - 1, 1)) f.ledge(u, y - 1, 1, true);
         }
         if (odd) f.trim(mid, y + 2, 0);
+        walls.shutters(f, a0, a1, y);
+    }
+
+    /** The uppermost course of a gable at this distance from its middle. */
+    int gableTop(int z) {
+        int d = hw + 1 - Math.abs(z);
+        return eaves + Math.min(hw + 1, 2 * ((d + 1) / 2)) + 1;
     }
 
     /** Crow-stepped gable over an end wall, a string course at its foot and a light in its head. */
     private void gable(Face f) {
         for (int z = -hw; z <= hw; z++) {
-            int d = hw + 1 - Math.abs(z), step = Math.min(hw + 1, 2 * ((d + 1) / 2)), top = eaves + step + 1;
+            int top = gableTop(z);
             for (int y = eaves; y <= top; y++) {
                 if (y >= top - 1) f.trim(z, y, 0);
                 else f.stone(z, y, 0);
@@ -258,6 +266,7 @@ final class Warehouse extends Yard {
             if (n > 1) f.ledge(z, level(1) - 1, 1, true);
             f.ledge(z, loft - 1, 1, true);
         }
+        walls.belt(f, -hw, hw);
         // Piers divide the front into the door's bay, a bay of lights and the stair tower.
         int in = hw >= 10 ? 4 : hw >= 7 ? 3 : 0;
         for (int side : new int[]{-1, 1}) {
@@ -286,6 +295,10 @@ final class Warehouse extends Yard {
                 lights(f, u - 1 - hw % 2, u + 2 - hw % 2, y);
             }
         }
+        // A foot to the wall, either side of the door.
+        for (int z = -hw; z <= hw; z++) if (Math.abs(z) > half + 2 && f.air(z, q, 1)) f.ledge(z, q, 1, false);
+        if (in > 0 && n > 1) for (int side : new int[]{-1, 1}) if (!(turret && side < 0)) walls.barred(f, side * ((in + hw) / 2), q + 1);
+        if (in > 0) walls.gable(f, 2 * in <= hw - 2 ? new int[]{in, 2 * in} : new int[]{in}, !turret, turret ? 1 : 0);
         if (hw >= 7) f.rose(0, eaves + 5, 1, 0, 0, 0);
         else f.window(0, 0, eaves + 1, eaves + 2, 1, 0, 0, 0, "minecraft:glass_pane");
         f.set(-half - 1, q + 4, 1, "minecraft:lantern", "hanging", "true");
@@ -322,12 +335,19 @@ final class Warehouse extends Yard {
             f.ledge(2, y - 1, 1, true);
             if (i < n) for (int side : new int[]{-1, 1}) {
                 int u = side * (hw >= 7 ? 5 : 4);
-                if (Math.abs(u) < hw - 1 + (hw < 7 ? 1 : 0)) f.window(u, 0, y + 1, y + 2, 1, 0, 0, 0, "minecraft:glass_pane");
-                if (hw >= 12) f.window(side * 10, 0, y + 1, y + 2, 1, 0, 0, 0, "minecraft:glass_pane");
+                if (Math.abs(u) < hw - 1 + (hw < 7 ? 1 : 0)) {
+                    f.window(u, 0, y + 1, y + 2, 1, 0, 0, 0, "minecraft:glass_pane");
+                    walls.shutters(f, u, u, y + 1);
+                }
+                if (hw >= 12) {
+                    f.window(side * 10, 0, y + 1, y + 2, 1, 0, 0, 0, "minecraft:glass_pane");
+                    walls.shutters(f, side * 10, side * 10, y + 1);
+                }
             }
         }
         if (hw >= 9) f.rose(0, eaves + 7, 1, 0, 0, 0);
         if (hw >= 9) for (int side : new int[]{-1, 1}) f.window(side * 5, 0, eaves + 1, eaves + 2, 1, 0, 0, 0, "minecraft:glass_pane");
+        if (hw >= 7) walls.gable(f, hw >= 10 ? new int[]{3, 8} : hw >= 8 ? new int[]{3, 6} : new int[]{3}, false, 0);
         if (crane) hoist(f);
     }
 
@@ -340,9 +360,9 @@ final class Warehouse extends Yard {
             int x = f.x(t, d);
             if (t == 0) {
                 m.set(x, y + 1, t, s.lining);
-                m.set(x, cap, t, s.roof.block(seed, x, cap, t, 0));
+                m.set(x, cap, t, roofing.block(seed, x, cap, t, 0));
                 m.slab(x, cap + 1, t, s.ridge.slab(seed, x, cap + 1, t, 0), false);
-            } else m.stairs(x, cap, t, s.roof.stairs(seed, x, cap, t, 0), t < 0 ? "south" : "north", false);
+            } else m.stairs(x, cap, t, roofing.stairs(seed, x, cap, t, 0), t < 0 ? "south" : "north", false);
         }
         for (int t : new int[]{-1, 1}) f.set(t, y, 1, s.timberStairs, "facing", f.inward, "half", "top");
         int load = q + Math.max(3, Math.min(h - 3, h / 2));
