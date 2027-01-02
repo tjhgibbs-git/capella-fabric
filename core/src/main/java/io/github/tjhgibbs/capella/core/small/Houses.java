@@ -370,8 +370,8 @@ public class Houses {
         window(front, plate + 1, z - 1, "west", 3, 2);
     }
 
-    /** Rubble walling of near tones, so that the wall reads as one. */
-    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("andesite", "andesite"), 2, suite("cobblestone", "cobblestone"), 7);
+    /** Rubble walling, all of one stone: mixed with smoother ones it came out in patches. */
+    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("cobblestone", "cobblestone"), 1);
     /** Soft red brick with a few burnt headers. */
     static final Style.Mix BRICK = new Style.Mix("brick", suite("bricks", "brick"), 1);
 
@@ -395,10 +395,16 @@ public class Houses {
 
     /**
      * A chimney breast against the outside of a wall, with an open hearth on the inside: three wide to the shoulder, then
-     * its stack up to {@code top}, under a corbelled head and two pots. (x, z) is its middle, just outside the wall, and
+     * its stack up to {@code top}, with a corbelled course near its head and two pots. (x, z) is its middle, just outside the wall, and
      * {@code out} the way it faces; {@code deep} is how far it stands out. {@code twin} flues are parted by a groove. Goes up before the roofs do, so that the eaves are laid round it.
      */
     void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
+        stack(mix, x, z, out, shoulder, top, deep, twin);
+        hearth(mix, x - dx(out), 0, z - dz(out), out);
+    }
+
+    /** A breast and its stack alone, without a hearth. */
+    void stack(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
         int ox = dx(out), oz = dz(out), ax = oz != 0 ? 1 : 0, az = ox != 0 ? 1 : 0;
         for (int a = -2; a <= 2; a++) for (int d = 0; d < deep; d++) {
             int px = x + ax * a + ox * d, pz = z + az * a + oz * d;
@@ -413,11 +419,10 @@ public class Houses {
             else m.set(px, top + 1, pz, mix.wall(m.seed, px, top + 1, pz, 0));
         }
         int far = deep - 1;
-        head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top);
-        hearth(mix, x - ox, 0, z - oz, out);
+        head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top - 1);
     }
 
-    /** A course standing out all round the head of a stack. */
+    /** A course standing out all round a stack, one below its top. */
     private void head(Style.Mix mix, int x0, int x1, int z0, int z1, int y) {
         for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
             boolean end = x < x0 || x > x1, side = z < z0 || z > z1;
@@ -442,7 +447,7 @@ public class Houses {
             if (pot) m.set(x, top + 1, z, mix.wall(m.seed, x, top + 1, z, 0));
             else m.slab(x, top + 1, z, mix.slab(m.seed, x, top + 1, z, 0), false);
         }
-        head(mix, x0, x1, z0, z1, top);
+        head(mix, x0, x1, z0, z1, top - 1);
     }
 
     void bed(int x, int y, int z, String dye) {

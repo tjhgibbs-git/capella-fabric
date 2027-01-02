@@ -20,11 +20,16 @@ final class HouseTrim {
 
     /** A sloped footing round the outer walls of a room, wherever there is open ground beside them. Not across a door. */
     void plinth(int x0, int x1, int z0, int z1) {
+        plinth(x0, x1, z0, z1, (x, z) -> true);
+    }
+
+    /** The same on some sides only, as a yard is kept clear. */
+    void plinth(int x0, int x1, int z0, int z1, java.util.function.BiPredicate<Integer, Integer> here) {
         for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
             boolean end = x < x0 || x > x1, side = z < z0 || z > z1;
             // The sill of a low window gives way to it.
             boolean open = m.air(x, 0, z) || m.get(x, 0, z).name.endsWith("_trapdoor");
-            if (!end && !side || !open || h.inRoom(x, 0, z)) continue;
+            if (!end && !side || !open || h.inRoom(x, 0, z) || !here.test(x, z)) continue;
             int wx = Math.max(x0, Math.min(x1, x)), wz = Math.max(z0, Math.min(z1, z));
             if (!(end && side) && (m.air(wx, 0, wz) || m.get(wx, 0, wz).name.contains("door"))) continue;
             m.stairs(x, 0, z, step, end ? Mason.dir(wx - x, 0) : Mason.dir(0, wz - z), false);
