@@ -97,3 +97,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - The rig places with `strict`, so its water never moves. Place without it, wait and compare to prove that water stays.
 - Panes make jets and arcs; gold blocks with yellow concrete stairs make gilding.
 - Cellars under paving no longer get a coping round them in Compose (`PieceBuilder`, `finished`).
+
+### Exteriors ([exteriors.md](exteriors.md))
+- `HouseTrim` gives any house a plinth, bay, oriel, lintels and a ridge turret; `Houses.verge` gives it barge boards. None of it touches the rooms.
+- A plinth, dressed corners and a contrasting verge did most for every house; the walls themselves could stay.
+- Chimneys need two blocks of depth. A corbelled head on a stack one block thick looks like a cross from the side.
+- `ingame.py --time 18000 --true-light` takes night pictures.
