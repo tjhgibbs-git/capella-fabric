@@ -91,3 +91,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - One dark timber along every edge (`Wharf.dark`) did more for the outline of the jetties than any detail.
 - `ingame.py` now loads the land before it digs: the far end of anything over 80 long used to stand on dry ground.
 - At night lower the lamps to what they should light: over water a lantern at the crown of a vault lights nothing.
+
+### Fountains and wells ([fountains.md](fountains.md))
+- `Fountains.flow` runs water to rest for any builder that holds a `Fountains`; lay only springs. `PalaceFountain`, `WallFountain` and `WashHouse` use it.
+- The rig places with `strict`, so its water never moves. Place without it, wait and compare to prove that water stays.
+- Panes make jets and arcs; gold blocks with yellow concrete stairs make gilding.
+- Cellars under paving no longer get a coping round them in Compose (`PieceBuilder`, `finished`).

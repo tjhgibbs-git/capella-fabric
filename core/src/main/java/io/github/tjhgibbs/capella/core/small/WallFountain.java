@@ -11,12 +11,15 @@ final class WallFountain {
     private final Fountains f;
     private final Style s;
     private final Mason m;
+    /** The stone's own wall without its odd bricks, which would spoil so small a front. */
+    private final Style.Mix wall;
     private final int half, cornice, gable, spout;
 
     WallFountain(Fountains f) {
         this.f = f;
         s = f.s;
         m = f.m;
+        wall = s.wall.without("mud_bricks", "chiseled_sandstone", "mossy_stone_bricks", "mossy_cobblestone", "cobblestone");
         half = f.half;
         gable = Math.min(half, f.height - 6);
         cornice = f.height - 1 - gable;
@@ -35,9 +38,9 @@ final class WallFountain {
         for (int z = -half; z <= half; z++) {
             int a = Math.abs(z);
             for (int x = 0; x <= BACK; x++) stone(x == 0 ? s.floorBorder : s.plinth, x, -1, z);
-            for (int x = FACE; x <= BACK; x++) for (int y = 0; y <= cornice; y++) stone(y == 0 ? s.plinth : y == cornice ? s.trim : s.wall, x, y, z);
+            for (int x = FACE; x <= BACK; x++) for (int y = 0; y <= cornice; y++) stone(y == 0 ? s.plinth : y == cornice ? s.trim : wall, x, y, z);
             // The pilasters, two broad.
-            if (a >= half - 1) for (int y = 0; y < cornice; y++) stone(y == 0 ? s.plinth : y == cornice - 1 ? s.trim : s.wall, NICHE, y, z);
+            if (a >= half - 1) for (int y = 0; y < cornice; y++) stone(y == 0 ? s.plinth : y == cornice - 1 ? s.trim : wall, NICHE, y, z);
             stairs(s.trim, NICHE, cornice, z, "east", true);
             if (a == half - 2) stairs(s.trim, NICHE, cornice - 1, z, Mason.dir(0, z), true);
             trough(z, a);

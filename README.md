@@ -100,11 +100,14 @@ Press **H** to open the generator.
   or black bands, a red spiral, white, or bare stone. Each floor has a use, from the oil store to the watch room, and a tall tower has a second gallery. **Keeper's house** adds or leaves out the cottage at its foot.
   `timberlighthouse` is eight-sided, of pale boards and dark posts on a fieldstone storey under a copper cap. `pharos` is an
   ancient one in sandstone: a square stage with a battlemented terrace to walk, an eight-sided stage, a round one, and an open fire on top.
-- **Fountains and wells** (`marketfountain`, `grandfountain`, `villagewell`, `wellhouse`, a group of their own). The market fountain is a stone column in a basin with a
-  spout on each side; the grand one is a four-lobed pool with bowls that brim over one into the next. They are up to 33 across and take any
-  stone. The water is placed as it would run, so it stays where it is.
-  The village well has a jar on a windlass under a small shingled roof; the well house is an arcaded stone one with a pointed roof. Both
-  are real shafts with a ladder out. The **Fountain** setting switches between the four.
+- **Fountains and wells** (`marketfountain`, `grandfountain`, `palacefountain`, `wallfountain`, `washhouse`, `villagewell`, `wellhouse`, a group of their own).
+  The market fountain is a stone column with a spout on each side and a lamp in an open tabernacle over them; the grand one is a four-lobed pool with
+  bowls that brim over one into the next. Both are up to 33 across. The palace fountain, 37 to 49 across, has three terraces of falling water round a
+  tall jet, gilded sea horses and winged figures, swans in its bays and arcs of water from the rim. The wall fountain is a spout in a niche over a trough,
+  for a street or a yard, and the wash house a long pool under a tiled roof on posts. They take any stone. The water is placed as it would run, so it
+  stays where it is. The village well has a jar on a windlass under a small shingled roof; the well house is an arcaded stone one with four gables. Both are real
+  shafts with a ladder, down to a cistern with a walk round its pool: a cool store under the one, a shrine under the other. They go ten blocks down.
+  The **Fountain** setting switches between the seven.
 - **Side entrance** (wayside chapel, chapel, village and parish church): the door in the side and its porch. Switch it off for a plain
   wall, for instance on a cliff.
 - **Town church, round church, stave church.** Larger churches, each on its own plan. The *town church*

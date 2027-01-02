@@ -298,7 +298,7 @@ public final class Presets {
                         .set(Params.GATE_STYLE, Params.GateStyle.TIMBER));
         add("plainwall", "Low enclosure wall", "A low, solid castle boundary with stone coping; enable Wall walk to add a guarded deck.",
                 p -> size(p, BuildingType.PLAIN_WALL, 24, 5, 6).set(Params.WALKABLE, false));
-        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lantern on top.",
+        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lamp in an open tabernacle over them.",
                 p -> Params.changeType(p, BuildingType.FOUNTAIN));
         add("grandfountain", "Grand fountain", "Two pale bowls under a jet, each brimming over into the next, in a lobed basin up a step from the square.",
                 p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
@@ -308,9 +308,9 @@ public final class Presets {
                 p -> size(p, BuildingType.FOUNTAIN, 9, 9, 9).set(Params.FOUNTAIN, Params.Fountain.WALL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("washhouse", "Wash house", "A long pool with sloping stones to scrub on, under a tiled roof on oak posts, open on every side.",
                 p -> size(p, BuildingType.FOUNTAIN, 21, 21, 13).set(Params.FOUNTAIN, Params.Fountain.WASH_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
-        add("villagewell", "Village well", "A stone curb over a deep shaft, with a jar on a windlass under a little shingled roof.",
+        add("villagewell", "Village well", "A stone curb and a jar on a windlass under a little shingled roof. A ladder goes down the shaft to a cool store round the water.",
                 p -> size(p, BuildingType.FOUNTAIN, 9, 9, 10).set(Params.FOUNTAIN, Params.Fountain.WELL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
-        add("wellhouse", "Well house", "A well under a pointed stone roof, open on all four sides through arches.",
+        add("wellhouse", "Well house", "A well under a stone roof with four gables, open through an arch on each side, over a cistern with a shrine.",
                 p -> size(p, BuildingType.FOUNTAIN, 13, 13, 13).set(Params.FOUNTAIN, Params.Fountain.WELL_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
     }
 
