@@ -13,8 +13,8 @@ The outsides of buildings whose first pass was mostly indoors. Pictures: `docs/i
 | Boathouse | Long red walls with nothing on them; bare door; chimney one block thick | A gabled porch on stone cheeks; white posts with brackets under the eaves; one white line between storeys instead of three bands; white barge boards; a proper stack; a hoist in the seaward gable |
 | Stables, three storeys and more | A grid of identical plaster squares | A boarded bay of hatches up the middle of each side; a moulded beam at every floor; the hoist over the topmost door under a hood. From four storeys the second storey is stone too. Broad fronts get more posts and lights |
 
-Seen in game: every building by day from four or more sides and once at night, and ruined (the granary's ruin stands for both stores at a middle size). Houses with hipped, steep and
-gambrel roofs; the smallest and largest warehouse and boathouse; stables 10x15x21 in sandstone and 21x24x65 in deepslate. Houses have no size or stone setting.
+Seen in game: every building by day from the front corner, the opposite back corner and close to, once at night, and once ruined. Houses with hipped and gambrel roofs (the manor
+steep as well); the smallest and largest warehouse and boathouse; stables 10x15x21 in sandstone and 21x24x65 in deepslate. Houses have no size or stone setting.
 
 Shared code that changed: `Houses.FIELDSTONE` is now cobblestone alone, which also shows on the farmhouse, cottage and lighthouse. The yards' walls and roofs, and the roofs of barracks and
 stables, leave out the blocks that read as patches. `HouseTrim` holds plinth, bay, oriel, lintel and turret for any house.
