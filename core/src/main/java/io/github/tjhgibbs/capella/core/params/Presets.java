@@ -302,6 +302,8 @@ public final class Presets {
                 p -> Params.changeType(p, BuildingType.FOUNTAIN));
         add("grandfountain", "Grand fountain", "Two pale bowls under a jet, each brimming over into the next, in a lobed basin up a step from the square.",
                 p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
+        add("palacefountain", "Palace fountain", "Terraces of falling water round a jet as tall as a house, among gilded sea horses and swans: the showpiece before a palace.",
+                p -> size(p, BuildingType.FOUNTAIN, 45, 45, 26).set(Params.FOUNTAIN, Params.Fountain.PALACE).set(Params.STONE, Stone.CHALK).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("villagewell", "Village well", "A stone curb over a deep shaft, with a jar on a windlass under a little shingled roof.",
                 p -> size(p, BuildingType.FOUNTAIN, 9, 9, 10).set(Params.FOUNTAIN, Params.Fountain.WELL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("wellhouse", "Well house", "A well under a pointed stone roof, open on all four sides through arches.",

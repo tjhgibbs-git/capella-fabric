@@ -239,7 +239,9 @@ public final class Params {
     public enum Fountain {
         MARKET, TIERED,
         /** Wells: a curb over a shaft, under a shingled roof on two posts or an arcaded stone house. */
-        WELL, WELL_HOUSE;
+        WELL, WELL_HOUSE,
+        /** The showpiece before a palace: see small.PalaceFountain. */
+        PALACE;
 
         public boolean well() {
             return this == WELL || this == WELL_HOUSE;
@@ -289,7 +291,7 @@ public final class Params {
             case BOATHOUSE -> new int[][]{{15, 31}, {11, 17}, {9, 9}}[i];
             case TOWNHOUSE, COTTAGE, FARMHOUSE, CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
             case LIGHTHOUSE -> new int[][]{{11, 25}, {11, 25}, {18, 80}}[i];
-            case FOUNTAIN -> new int[][]{{9, 33}, {9, 33}, {9, 24}}[i];
+            case FOUNTAIN -> new int[][]{{9, 49}, {9, 49}, {9, 30}}[i];
             case TIMBER_LIGHTHOUSE -> new int[][]{{11, 21}, {11, 21}, {18, 48}}[i];
             case PHAROS -> new int[][]{{11, 33}, {11, 33}, {24, 96}}[i];
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
@@ -595,12 +597,13 @@ public final class Params {
         if (bp.get(TYPE) != BuildingType.FOUNTAIN || p != WIDTH && p != HEIGHT) return r;
         boolean wide = p == WIDTH;
         return switch (bp.get(FOUNTAIN)) {
-            case MARKET -> r;
+            case MARKET -> wide ? new int[]{9, 33} : new int[]{9, 24};
             // Bowls that brim over need a basin wide enough to catch them.
-            case TIERED -> wide ? new int[]{15, r[1]} : r;
+            case TIERED -> wide ? new int[]{15, 33} : new int[]{9, 24};
             // A well is no wider than its roof can span, and as high as that roof needs.
             case WELL -> wide ? new int[]{9, 15} : new int[]{9, 14};
             case WELL_HOUSE -> wide ? new int[]{11, 15} : new int[]{13, 18};
+            case PALACE -> wide ? new int[]{37, 49} : new int[]{16, 30};
         };
     }
 

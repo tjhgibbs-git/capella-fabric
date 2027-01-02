@@ -59,7 +59,7 @@ class RuinedPieceTest {
     /** A fountain keeps every drop where it was when it is set in a site, whole or broken. */
     @Test
     void aFountainIsTheSameInCompose() {
-        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) for (Ruination state : Ruination.values()) {
+        for (String id : List.of("marketfountain", "grandfountain", "palacefountain", "villagewell", "wellhouse")) for (Ruination state : Ruination.values()) {
             BuildingParams p = Presets.get(id).params(4).set(Params.RUINATION, state);
             var ghost = Composer.shape(p.encode(), 1).volume();
             Project project = new Project();

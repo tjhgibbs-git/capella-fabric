@@ -28,10 +28,18 @@ class FountainTest {
         return p.set(Params.FOUNTAIN, kind).set(Params.WIDTH, width).set(Params.LENGTH, width).set(Params.HEIGHT, height);
     }
 
+    /** Every preset of the group. */
+    private static List<String> ids() {
+        return Presets.all().stream().filter(p -> p.params(1).get(Params.TYPE) == BuildingType.FOUNTAIN).map(Presets.Preset::id).toList();
+    }
+
     private static List<BuildingParams> sizes() {
         List<BuildingParams> out = new ArrayList<>();
-        int[] w = Params.range(Params.WIDTH, BuildingType.FOUNTAIN), h = Params.range(Params.HEIGHT, BuildingType.FOUNTAIN);
-        for (Fountain kind : Fountain.values()) for (int width = w[0]; width <= w[1]; width++) for (int height = h[0]; height <= h[1]; height += 2) out.add(of(kind, width, height));
+        for (Fountain kind : Fountain.values()) {
+            BuildingParams any = of(kind, 9, 9);
+            int[] w = Params.range(Params.WIDTH, any), h = Params.range(Params.HEIGHT, any);
+            for (int width = w[0]; width <= w[1]; width++) for (int height = h[0]; height <= h[1]; height += 2) out.add(of(kind, width, height));
+        }
         return out;
     }
 
@@ -125,7 +133,7 @@ class FountainTest {
 
     @Test
     void statesAreLegalAndLampsStandInEveryStone() {
-        for (Params.Stone stone : Params.Stone.values()) for (Fountain kind : Fountain.values()) for (int width : new int[]{9, 13, 15, 24, 33}) for (int turn = 0; turn < 4; turn++) {
+        for (Params.Stone stone : Params.Stone.values()) for (Fountain kind : Fountain.values()) for (int width : new int[]{9, 13, 15, 24, 33, 42}) for (int turn = 0; turn < 4; turn++) {
             BlockVolume v = build(of(kind, width, 14).set(Params.STONE, stone), turn);
             World w = new World(v);
             assertEquals(List.of(), w.unsettled(), stone + " " + kind);
@@ -135,14 +143,14 @@ class FountainTest {
                 assertTrue(!s.contains("fence") && !s.contains("waterlogged=true"), s);
             }
             v.forEachBlock((x, y, z, s) -> {
-                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") : w.at(x, y - 1, z).contains("_wall["), s);
+                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") : w.at(x, y - 1, z).contains("_wall[") || w.at(x, y - 1, z).equals("minecraft:gold_block"), s);
             });
         }
     }
 
     @Test
     void turnedAboutItIsTheSameFountainOnItsWestEdge() {
-        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) {
+        for (String id : ids()) {
             int count = build(Presets.get(id).params(1), 0).blockCount();
             for (int turn = 0; turn < 4; turn++) {
                 BlockVolume v = build(Presets.get(id).params(1), turn);
@@ -157,12 +165,13 @@ class FountainTest {
     /** As tall as it is asked to be. */
     @Test
     void heightIsToTheTop() {
-        for (Fountain kind : Fountain.values()) for (int asked = 9; asked <= 24; asked++) {
+        for (Fountain kind : Fountain.values()) for (int asked = 9; asked <= 30; asked++) {
             BuildingParams p = of(kind, 15, asked);
             BlockVolume v = build(p, 0);
             Params.clampSizes(p);
             int h = p.integer(Params.HEIGHT);
-            assertTrue(h == asked || kind.well(), kind + " " + asked);
+            int[] range = Params.range(Params.HEIGHT, p);
+            assertEquals(Math.clamp(asked, range[0], range[1]), h, kind + " " + asked);
             assertEquals(h, v.height - v.originY, kind + " " + h);
         }
     }
@@ -170,7 +179,7 @@ class FountainTest {
     /** In ruins the springs are dry: water is left only below the ground, where nothing breaks. */
     @Test
     void ruinsHoldOnlyRain() {
-        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
+        for (String id : ids()) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
             BuildingParams p = Presets.get(id).params(seed).set(Params.RUINATION, r);
             World w = new World(build(p, 0));
             assertEquals(List.of(), w.unsettled(), id + " " + seed + " " + r);

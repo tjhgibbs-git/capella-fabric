@@ -5,7 +5,10 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 import io.github.tjhgibbs.capella.core.raster.Volume;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -19,15 +22,15 @@ import java.util.Map;
 public final class Fountains {
     private static final String WATER = "minecraft:water";
     /** The floor of every basin, under two blocks of water or more. */
-    private static final int FLOOR = -2;
+    static final int FLOOR = -2;
 
-    private final BuildingParams p;
-    private final Mason m;
-    private final Style s;
-    private final double seed;
-    private final boolean running, lit;
+    final BuildingParams p;
+    final Mason m;
+    final Style s;
+    final double seed;
+    final boolean running, lit;
     /** Half the width, the middle along x, and the height of the topmost block over the ground. */
-    private final int half, cx, height;
+    final int half, cx, height;
 
     private Fountains(BuildingParams source) {
         p = source.copy();
@@ -49,6 +52,7 @@ public final class Fountains {
             case TIERED -> f.tiered();
             case WELL -> f.well();
             case WELL_HOUSE -> f.wellHouse();
+            case PALACE -> new PalaceFountain(f).build();
         }
         f.flow();
         return f.m.toVolume(turns);
@@ -56,16 +60,16 @@ public final class Fountains {
 
     // ---- shapes ---------------------------------------------------------------------------------
 
-    private interface Plan {
+    interface Plan {
         /** In the figure, drawn in by {@code k} all round (or out, when negative). */
         boolean has(int dx, int dz, int k);
     }
 
-    private static boolean disc(int dx, int dz, double r) {
+    static boolean disc(int dx, int dz, double r) {
         return r >= 0 && dx * dx + dz * dz <= (r + 0.4) * (r + 0.4);
     }
 
-    private static boolean octagon(int dx, int dz, int r) {
+    static boolean octagon(int dx, int dz, int r) {
         int a = Math.abs(dx), b = Math.abs(dz);
         return Math.max(a, b) <= r && a + b <= Math.round(r * 1.45);
     }
@@ -77,38 +81,38 @@ public final class Fountains {
         return (x, z, k) -> disc(x, z, middle - k) || disc(Math.abs(x) - d, z, lobe - k) || disc(x, Math.abs(z) - d, lobe - k);
     }
 
-    private static String inward(int dx, int dz) {
+    static String inward(int dx, int dz) {
         return Math.abs(dx) >= Math.abs(dz) ? Mason.dir(-dx, 0) : Mason.dir(0, -dz);
     }
 
-    private void stone(Style.Mix mix, int dx, int y, int dz) {
+    void stone(Style.Mix mix, int dx, int y, int dz) {
         m.set(cx + dx, y, dz, mix.block(seed, cx + dx, y, dz, 0));
     }
 
-    private void stairs(Style.Mix mix, int dx, int y, int dz, boolean top) {
+    void stairs(Style.Mix mix, int dx, int y, int dz, boolean top) {
         stairs(mix, dx, y, dz, top, inward(dx, dz));
     }
 
-    private void stairs(Style.Mix mix, int dx, int y, int dz, boolean top, String facing) {
+    void stairs(Style.Mix mix, int dx, int y, int dz, boolean top, String facing) {
         m.stairs(cx + dx, y, dz, mix.stairs(seed, cx + dx, y, dz, 0), facing, top);
     }
 
     /** Which way a moulding just outside {@code plan} drawn in by {@code k} backs on to it. */
-    private static String against(Plan plan, int dx, int dz, int k) {
+    static String against(Plan plan, int dx, int dz, int k) {
         int sx = -Integer.signum(dx), sz = -Integer.signum(dz);
         boolean alongX = plan.has(dx + sx, dz, k), alongZ = plan.has(dx, dz + sz, k);
         return alongX == alongZ ? inward(dx, dz) : alongX ? Mason.dir(sx, 0) : Mason.dir(0, sz);
     }
 
-    private void post(int dx, int y, int dz) {
+    void post(int dx, int y, int dz) {
         m.set(cx + dx, y, dz, s.trim.wall(seed, cx + dx, y, dz, 0));
     }
 
-    private void lamp(int dx, int y, int dz) {
+    void lamp(int dx, int y, int dz) {
         m.set(cx + dx, y, dz, "lantern", "hanging", "false");
     }
 
-    private void spring(int dx, int y, int dz) {
+    void spring(int dx, int y, int dz) {
         if (running || y < 0) m.set(cx + dx, y, dz, WATER, "level", "0");
         else m.clear(cx + dx, y, dz);
     }
@@ -117,7 +121,7 @@ public final class Fountains {
      * A basin standing full to {@code brim}: paved floor, and a wall round it drawn in by {@code k} from the plan. Lights lie
      * in the floor where {@code glow} says.
      */
-    private void basin(Plan plan, int k, int brim, Plan glow) {
+    void basin(Plan plan, int k, int brim, Plan glow) {
         for (int dx = -half; dx <= half; dx++) for (int dz = -half; dz <= half; dz++) {
             if (!plan.has(dx, dz, k)) continue;
             boolean wet = plan.has(dx, dz, k + 1);
@@ -357,29 +361,68 @@ public final class Fountains {
      */
     private void flow() {
         int[] b = m.bounds();
+        Comparator<int[]> upwards = Comparator.<int[]>comparingInt(c -> c[1]).thenComparingInt(c -> c[0]).thenComparingInt(c -> c[2]);
+        List<int[]> moving = new ArrayList<>();
+        for (int y = b[1]; y <= b[4]; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) if (level(x, y, z) >= 0) moving.add(new int[]{x, y, z});
         Map<Long, Integer> next = new HashMap<>();
         do {
             next.clear();
-            for (int y = b[1]; y <= b[4]; y++) for (int x = b[0] - 8; x <= b[3] + 8; x++) for (int z = b[2] - 8; z <= b[5] + 8; z++) {
-                int is = level(x, y, z);
-                if (is < 0) continue;
-                // Falls until it meets water or a floor.
-                if (m.air(x, y - 1, z) && y > b[1]) {
-                    next.put(key(x, y - 1, z), 8);
-                    if (is > 0) continue;
-                } else if (is > 0 && level(x, y - 1, z) >= 0) continue;
-                for (int i = 0; i < 4; i++) {
-                    int nx = x + (i == 0 ? 1 : i == 1 ? -1 : 0), nz = z + (i == 2 ? 1 : i == 3 ? -1 : 0), to = is == 8 ? 1 : is + 1;
-                    if (to > 7 || !m.air(nx, y, nz)) continue;
-                    int springs = 0;
-                    for (int j = 0; j < 4; j++) if (level(nx + (j == 0 ? 1 : j == 1 ? -1 : 0), y, nz + (j == 2 ? 1 : j == 3 ? -1 : 0)) == 0) springs++;
-                    int under = level(nx, y - 1, nz);
-                    if (springs > 1 && (under == 0 || under < 0 && !m.air(nx, y - 1, nz))) to = 0;
-                    next.merge(key(nx, y, nz), to, Math::min);
-                }
+            // Water that has nowhere to go never will have: only what moved, and what it reached, is looked at again.
+            List<int[]> still = new ArrayList<>();
+            for (int[] c : moving) if (run(c[0], c[1], c[2], b[1], next)) still.add(c);
+            next.forEach((k, l) -> {
+                int[] c = {(int) (k >> 32), (int) (k >> 16 & 0xFFFF) - 64, (int) (k & 0xFFFF) - 512};
+                m.set(c[0], c[1], c[2], WATER, "level", String.valueOf(l));
+                still.add(c);
+            });
+            // At the end what came early is brought up to what came after it, which may set more of it going.
+            if (next.isEmpty()) still.addAll(settle(b));
+            still.sort(upwards);
+            moving = still;
+        } while (!next.isEmpty() || !moving.isEmpty());
+    }
+
+    /** Gives all running water the level it has from what now stands over and beside it; the cells that changed. */
+    private List<int[]> settle(int[] b) {
+        List<int[]> changed = new ArrayList<>();
+        for (int y = b[1]; y <= b[4]; y++) for (int x = b[0]; x <= b[3]; x++) for (int z = b[2]; z <= b[5]; z++) {
+            int is = level(x, y, z), springs = 0, least = 8;
+            if (is <= 0) continue;
+            for (int i = 0; i < 4; i++) {
+                int beside = level(x + (i == 0 ? 1 : i == 1 ? -1 : 0), y, z + (i == 2 ? 1 : i == 3 ? -1 : 0));
+                if (beside < 0) continue;
+                if (beside == 0) springs++;
+                least = Math.min(least, beside % 8 + 1);
             }
-            next.forEach((k, l) -> m.set((int) (k >> 32), (int) (k >> 16 & 0xFFFF) - 64, (int) (k & 0xFFFF) - 512, WATER, "level", String.valueOf(l)));
-        } while (!next.isEmpty());
+            int under = level(x, y - 1, z), to = springs > 1 && (under == 0 || under < 0 && !m.air(x, y - 1, z)) ? 0 : level(x, y + 1, z) >= 0 ? 8 : least;
+            if (to == is) continue;
+            m.set(x, y, z, WATER, "level", String.valueOf(to));
+            changed.add(new int[]{x, y, z});
+        }
+        return changed;
+    }
+
+    /** Where the water in this cell goes next, into {@code next}; whether it goes anywhere. */
+    private boolean run(int x, int y, int z, int bottom, Map<Long, Integer> next) {
+        int is = level(x, y, z);
+        boolean moves = false;
+        // Falls until it meets water or a floor.
+        if (m.air(x, y - 1, z) && y > bottom) {
+            next.put(key(x, y - 1, z), 8);
+            if (is > 0) return true;
+            moves = true;
+        } else if (is > 0 && level(x, y - 1, z) >= 0) return false;
+        for (int i = 0; i < 4; i++) {
+            int nx = x + (i == 0 ? 1 : i == 1 ? -1 : 0), nz = z + (i == 2 ? 1 : i == 3 ? -1 : 0), to = is == 8 ? 1 : is + 1;
+            if (to > 7 || !m.air(nx, y, nz)) continue;
+            int springs = 0;
+            for (int j = 0; j < 4; j++) if (level(nx + (j == 0 ? 1 : j == 1 ? -1 : 0), y, nz + (j == 2 ? 1 : j == 3 ? -1 : 0)) == 0) springs++;
+            int under = level(nx, y - 1, nz);
+            if (springs > 1 && (under == 0 || under < 0 && !m.air(nx, y - 1, nz))) to = 0;
+            next.merge(key(nx, y, nz), to, Math::min);
+            moves = true;
+        }
+        return moves;
     }
 
     private static long key(int x, int y, int z) {

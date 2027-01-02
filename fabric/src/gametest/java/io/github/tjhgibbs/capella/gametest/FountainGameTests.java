@@ -47,6 +47,16 @@ public class FountainGameTests {
     }
 
     @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void palaceFountainRunsWithinItsBasin(GameTestHelper h) {
+        run(h, "palacefountain", 45, 26);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void leastPalaceFountainRunsWithinItsBasin(GameTestHelper h) {
+        run(h, "palacefountain", 37, 16);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
     public void villageWellStandsStill(GameTestHelper h) {
         run(h, "villagewell", 9, 10);
     }
