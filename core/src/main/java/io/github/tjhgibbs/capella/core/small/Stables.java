@@ -581,7 +581,7 @@ final class Stables extends Range {
             int x = mid(b), z = i == 0 ? zc : king, y = i == n ? ceiling(king) - 1 : level(i) + 3;
             while (i < n && y < h + 9 && m.air(x, y + 1, z)) y++;
             int at = i == n ? Math.max(h + 3, y - 3) : level(i) + 3;
-            if (!m.air(x, at, z)) continue;
+            if (!m.air(x, at, z) || m.air(x, y + 1, z)) continue;
             for (int k = at + 1; k <= y; k++) m.set(x, k, z, "minecraft:iron_chain", "axis", "y");
             lantern(x, at, z, true);
         }

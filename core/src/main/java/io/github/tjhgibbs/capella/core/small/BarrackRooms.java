@@ -162,6 +162,7 @@ final class BarrackRooms {
             int top = y + 3;
             if (!m.air(x, top, 0) || m.is(x, top, 0, "minecraft:ladder")) continue;
             while (top < y + 9 && m.air(x, top + 1, 0)) top++;
+            if (m.air(x, top + 1, 0)) continue;
             for (int k = top; k > y + 3; k--) m.set(x, k, 0, "minecraft:iron_chain", "axis", "y");
             b.lantern(x, y + 3, 0, true);
         }

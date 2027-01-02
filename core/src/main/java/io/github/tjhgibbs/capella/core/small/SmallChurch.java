@@ -369,7 +369,7 @@ public final class SmallChurch {
         if (!towered) westFront(nave);
         // A loft at the west end wherever there is height to stand on it, leading on to the ringers' floor if there is a tower.
         int loft = towered ? ChurchRooms.RINGING : 4;
-        boolean gallery = height >= loft + 3 && hv >= 5 && naveU1 - naveU0 >= loft + 15;
+        boolean gallery = height >= 8 && hv >= 5 && naveU1 - naveU0 >= loft + 15;
         // A chapel with no lower end may have one under its altar.
         boolean crypt = chancel == null && !towered && hv >= 5 && interiorVariant != 1 && interiorVariant != 4
                 && naveU1 - naveU0 - 3 >= ChurchRooms.CRYPT_LENGTH + (gallery ? 9 : 3);

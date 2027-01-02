@@ -161,7 +161,7 @@ public final class Params {
     public static final Param.Bool HANDRAILS = reg(new Param.Bool("handrails", "Stair handrails", Category.INTERIOR, false));
 
     /** Square keep: the guarded outside stair to the hall, the tops of the corner turrets, and timber galleries hung outside the parapet. */
-    public static final Param.Bool FOREBUILDING = reg(new Param.Bool("forebuilding", "Forebuilding", Category.PLAN, true));
+    public static final Param.Bool FOREBUILDING = reg(new Param.Bool("forebuilding", "Forebuilding", Category.PLAN, false));
     public static final Param.Choice<TurretTops> TURRET_TOPS = reg(new Param.Choice<>("turret_tops", "Turret tops", Category.TOWERS, TurretTops.class, TurretTops.BATTLEMENTS));
     public static final Param.Bool HOARDING = reg(new Param.Bool("hoarding", "Timber hoarding", Category.TOWERS, false));
 

@@ -33,7 +33,8 @@ public final class Floodlight {
         };
     }
 
-    static boolean apply(Volume v, Floodlights kind) {
+    /** @param clear keep lanterns out of the way of anyone walking: off doorways, stairs, passages and narrow walks */
+    static boolean apply(Volume v, Floodlights kind, boolean clear) {
         if (kind == Floodlights.NONE) return false;
         boolean accents = kind == Floodlights.ACCENTS;
         int apart = accents ? APART * 3 / 2 : APART;
@@ -79,6 +80,7 @@ public final class Floodlight {
         int id = v.intern(kind != Floodlights.LANTERNS ? new BlockState("minecraft:light", Map.of("level", "13", "waterlogged", "false"))
                 : new BlockState("minecraft:lantern", Map.of("hanging", "false", "waterlogged", "false")));
         boolean changed = false;
+        boolean[] walked = clear && kind == Floodlights.LANTERNS ? walked(v) : null;
         for (int y = Math.max(0, -v.minY); y < sy - 1; y++) for (int z = 1; z < sz - 1; z++) for (int x = 1; x < sx - 1; x++) {
             int i = y * layer + z * sx + x, wx = v.minX + x, wy = v.minY + y, wz = v.minZ + z;
             if (!out[i]) continue;
@@ -100,12 +102,97 @@ public final class Floodlight {
                 }
                 wall = solid >= RISE - 1;
             }
-            if (!wall || near(placed, wx, wy, wz, apart)) continue;
+            if (!wall || near(placed, wx, wy, wz, apart) || walked != null && inTheWay(walked, sx, sy, sz, x, y, z)) continue;
             v.setId(wx, wy, wz, id, RasterPass.DECORATION);
             placed.computeIfAbsent(key(wx, wy, wz), k -> new ArrayList<>()).add(new int[]{wx, wy, wz});
             changed = true;
         }
         return changed;
+    }
+
+    private static final int OPEN = 1, LOW = 2, LADDER = 4;
+    private static final int[][] ROUND = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+
+    /** What a block is to someone on foot: nothing in the way, a tread to stand in, or a ladder. */
+    private static int footing(BlockState s) {
+        String b = s.name.substring(s.name.indexOf(':') + 1);
+        if (b.equals("ladder") || b.endsWith("vine")) return OPEN | LADDER;
+        if (b.endsWith("air") || b.equals("structure_void") || b.equals("light") || b.endsWith("_door") || b.endsWith("_fence_gate") || b.endsWith("trapdoor") || b.endsWith("carpet")
+                || b.endsWith("_plate") || b.endsWith("_button") || b.endsWith("banner") || b.endsWith("torch") || b.endsWith("_sign")) return OPEN;
+        return b.endsWith("_stairs") && "bottom".equals(s.prop("half")) || b.endsWith("_slab") && "bottom".equals(s.prop("type")) ? LOW : 0;
+    }
+
+    /** Every place that can be stood in on foot from the ground: a step up at a time (from a tread, its own height and one more), a drop of up to three, and up and down ladders. */
+    private static boolean[] walked(Volume v) {
+        int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ, layer = sx * sz, base = Math.max(0, -v.minY);
+        int[] kind = new int[v.paletteSize()];
+        kind[0] = OPEN;
+        for (int id = 1; id < kind.length; id++) kind[id] = footing(v.stateOfId(id));
+        byte[] at = new byte[layer * (sy + 2)];
+        java.util.Arrays.fill(at, (byte) OPEN);
+        for (int y = 0; y < sy; y++) for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) at[y * layer + z * sx + x] = (byte) kind[v.idAt(v.minX + x, v.minY + y, v.minZ + z)];
+        boolean[] stand = new boolean[layer * sy], got = new boolean[layer * sy];
+        for (int i = 0; i < stand.length; i++) {
+            boolean head = (at[i + layer] & OPEN) != 0;
+            if (at[i] == LOW) stand[i] = head && (at[i + 2 * layer] & OPEN) != 0;
+            else if ((at[i] & OPEN) != 0 && head) stand[i] = (at[i] & LADDER) != 0 || i < layer || i / layer == base || (at[i - layer] & OPEN) == 0 && at[i - layer] != LOW || (at[i - layer] & LADDER) != 0;
+        }
+        int[] stack = new int[1024];
+        int top = 0;
+        for (int z = 0; z < sz; z++) for (int x = 0; x < sx; x++) {
+            if (x > 0 && z > 0 && x < sx - 1 && z < sz - 1) continue;
+            int i = base * layer + z * sx + x;
+            if (i >= stand.length || !stand[i]) continue;
+            got[i] = true;
+            if (top == stack.length) stack = java.util.Arrays.copyOf(stack, top * 2);
+            stack[top++] = i;
+        }
+        while (top > 0) {
+            int i = stack[--top], z = i % layer / sx, x = i % sx;
+            for (int d = 0; d < 5; d++) {
+                int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = z + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                if (nx < 0 || nz < 0 || nx >= sx || nz >= sz) continue;
+                for (int dy = -3; dy <= (at[i] == LOW ? 2 : 1); dy++) {
+                    int o = i + dy * layer + (nz - z) * sx + nx - x;
+                    if (o < 0 || o >= stand.length || got[o] || !stand[o]) continue;
+                    if (d == 4 && ((at[i] | at[o]) & LADDER) == 0) continue;
+                    got[o] = true;
+                    if (top + 1 >= stack.length) stack = java.util.Arrays.copyOf(stack, top * 2);
+                    stack[top++] = o;
+                }
+            }
+        }
+        return got;
+    }
+
+    /** Whether a lamp here would part the places one can walk to on either side of it. */
+    private static boolean inTheWay(boolean[] walked, int sx, int sy, int sz, int x, int y, int z) {
+        int layer = sx * sz;
+        if (!walked[y * layer + z * sx + x]) return false;
+        // The level one stands at on each side, 0 being the lamp's own.
+        int none = 9, runs = 0;
+        int[] level = new int[8];
+        boolean even = true;
+        for (int k = 0; k < 8; k++) {
+            int nx = x + ROUND[k][0], nz = z + ROUND[k][1];
+            // Beyond the building lies open ground.
+            if (nx < 0 || nz < 0 || nx >= sx || nz >= sz) continue;
+            level[k] = none;
+            for (int dy = -3; dy <= 1; dy++) {
+                int ny = y + dy;
+                if (ny >= 0 && ny < sy && walked[ny * layer + nz * sx + nx] && Math.abs(dy) < Math.abs(level[k])) level[k] = dy;
+            }
+            even &= level[k] == 0;
+        }
+        if (even) return false;
+        // Each unbroken run of places on one level that one could step to from here is one side.
+        for (int k = 0; k < 8; k++) {
+            if (level[k] == none || level[(k + 7) % 8] == level[k]) continue;
+            boolean step = false;
+            for (int j = k; level[j % 8] == level[k]; j++) step |= j % 2 == 0;
+            if (step) runs++;
+        }
+        return runs > 1;
     }
 
     private static long key(int x, int y, int z) {

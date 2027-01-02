@@ -160,6 +160,31 @@ class PartsTest {
         }
     }
 
+    /** Lanterns outside never stand in a doorway, on a stair or across a passage: every place reached without them is reached with them. */
+    @Test
+    void outsideLanternsLeaveEveryWayOpen() {
+        for (String id : new String[]{"squarekeep", "roundwatchtower", "gothicturret", "gabledkeep", "greathall", "gatefront", "tieredspire", "statelytower"}) for (int seed = 1; seed <= 2; seed++) {
+            BuildingParams p = Presets.get(id).params(seed);
+            BlockVolume dark = BuildingGenerator.generate(p).volume(), lit = BuildingGenerator.generate(p.copy().set(Params.FLOODLIGHTS, Params.Floodlights.LANTERNS)).volume();
+            Set<Long> before = onFoot(dark), after = onFoot(lit);
+            assertTrue(before.size() > 200, id + " " + before.size());
+            int lamps = 0;
+            for (int i = 0; i < dark.data().length; i++) if (!dark.palette().get(dark.data()[i]).equals(lit.palette().get(lit.data()[i]))) lamps++;
+            before.removeAll(after);
+            // The lamp's own place is gone, and now and then a corner behind it.
+            assertTrue(before.size() <= 2 * lamps, id + " " + seed + ": " + lamps + " lamps cut off " + before.size() + " places");
+        }
+    }
+
+    private static Set<Long> onFoot(BlockVolume v) {
+        return Walker.walk((x, y, z) -> {
+            int vx = x + v.originX, vy = y + v.originY, vz = z + v.originZ;
+            if (vx < -3 || vz < -3 || vx > v.width + 2 || vz > v.length + 2) return "minecraft:stone";
+            String s = vx < 0 || vy < 0 || vz < 0 || vx >= v.width || vy >= v.height || vz >= v.length ? "minecraft:air" : v.palette().get(v.idAt(vx, vy, vz));
+            return y < 0 && s.endsWith("air") ? "minecraft:stone" : s;
+        }, -v.originX - 2, 0, 0, 400000);
+    }
+
     @Test
     void aCathedralTakesFourTransepts() {
         BuildingParams p = Presets.get("minster").params(1).set(Params.LENGTH, 180);

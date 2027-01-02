@@ -38,6 +38,9 @@ class SmallChurchTest {
             int[] d = kind == Kind.CHAPEL ? new int[]{27, 13, 11} : new int[]{48, 15, 12};
             for (int seed = 1; seed <= 8; seed++)
                 out.add(new SmallChurch.Spec(kind, d[0], d[1], d[2], kind == Kind.CHAPEL ? Belfry.BELLCOTE : Belfry.TOWER, CAPS[seed % 4], true, true, Stone.LIMESTONE, seed));
+            // Every height, where a loft first finds room under the roof.
+            for (int h = SmallChurch.ranges(kind)[2][0]; h <= 12; h++) for (Belfry b : Belfry.values())
+                out.add(new SmallChurch.Spec(kind, kind == Kind.CHAPEL ? 35 : d[0], d[1], h, b, CAPS[h % 4], true, true, Stone.LIMESTONE, h));
         }
         return out;
     }

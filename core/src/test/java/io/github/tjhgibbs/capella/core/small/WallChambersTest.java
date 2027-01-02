@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** One gets up on a wall and through a gatehouse on foot, whatever their size, and the wall still joins on at both ends. */
 class WallChambersTest {
-    private static final int[][] SIZES = {{24, 5, 7}, {24, 6, 9}, {25, 7, 12}, {40, 5, 12}, {41, 7, 13}, {33, 7, 18}, {64, 9, 24}, {41, 8, 28}, {90, 11, 40}, {50, 10, 17}, {60, 5, 40}, {160, 6, 31}};
+    private static final int[][] SIZES = {{24, 5, 7}, {24, 6, 9}, {25, 7, 12}, {40, 5, 12}, {41, 7, 13}, {33, 7, 18}, {30, 9, 30}, {46, 9, 30}, {77, 10, 36}, {64, 9, 24}, {41, 8, 28}, {90, 11, 40}, {50, 10, 17}, {60, 5, 40}, {160, 6, 31}};
 
     private static BuildingParams wall(BuildingType type, int[] size) {
         return new BuildingParams().set(Params.TYPE, type).set(Params.LENGTH, size[0]).set(Params.WIDTH, size[1]).set(Params.HEIGHT, size[2]).set(Params.WALKABLE, true).seed(5);

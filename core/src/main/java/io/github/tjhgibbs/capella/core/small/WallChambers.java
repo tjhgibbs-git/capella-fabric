@@ -139,23 +139,28 @@ final class WallChambers {
     private void gallery() {
         int[] lv = levels(h);
         int n = lv.length - 1, outer = w >= 8 ? 3 : 2, za = z0 + outer, zb = z1 - 3, a = from + ENDS, b = to - ENDS;
+        // Two stairs, mirrored, where there is room: more than one way round.
+        int[] ways = b - a + 1 >= 2 * (tallest(lv) + 4) ? new int[]{1, -1} : new int[]{1};
         for (int i = 0; i < n; i++) {
             int L = lv[i], top = L + Math.min(lv[i + 1] - L - 3, 5);
             for (int x = a; x <= b; x++) for (int z = za; z <= zb; z++) vault(x, L, top, z, za, zb);
             for (int b2 = 0; b2 + 1 < bays.size(); b2++) {
                 int p0 = bays.get(b2)[1] + 1, p1 = bays.get(b2 + 1)[0] - 1;
                 // Every second pier comes down into the passage as a wall with a doorway: somewhere to hold.
+                // Never where a stair comes out.
                 boolean closed = (b2 + i) % 2 == 1 && zb - za >= 2;
+                for (int dir : ways) {
+                    int foot = dir > 0 ? a + 1 : b - 1, head = i > 0 ? foot + dir * (lv[i] - lv[i - 1] + 1) : foot;
+                    closed &= (foot < p0 || foot > p1) && (head < p0 || head > p1);
+                }
                 for (int x = Math.max(a, p0); x <= Math.min(b, p1); x++) rib(x, L, top, za, zb, closed);
             }
             for (int[] bay : bays) casemate(bay, L, za);
         }
         // The floors show on the plain court face as courses of dressed stone.
         for (int i = 1; i < n; i++) for (int x = from; x <= to; x++) trim(x, lv[i] - 1, z1);
-        // Two stairs, mirrored, where there is room: more than one way round.
-        int longest = tallest(lv), room = b - a + 1;
         List<Integer> doors = new ArrayList<>();
-        for (int dir : room >= 2 * (longest + 4) ? new int[]{1, -1} : new int[]{1}) {
+        for (int dir : ways) {
             int foot = dir > 0 ? a + 1 : b - 1;
             for (int i = 0; i < (walk ? n : n - 1); i++) {
                 int rise = lv[i + 1] - lv[i], head = foot + dir * (rise + 1);

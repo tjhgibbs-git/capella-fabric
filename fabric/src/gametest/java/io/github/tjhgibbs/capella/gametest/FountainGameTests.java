@@ -76,6 +76,29 @@ public class FountainGameTests {
         run(h, "wellhouse", 13, 13);
     }
 
+    /** Set four blocks above the bottom of the world, as on a superflat one, a well leaves no way out below. */
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void wellLeavesTheFloorOfTheWorldWhole(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockVolume v = BuildingGenerator.generate(Presets.get("villagewell").params(7)).volume();
+        BlockPos at = h.absolutePos(new BlockPos(20, 1, 31));
+        BlockPos base = new BlockPos(at.getX(), level.getMinY() + 4, at.getZ());
+        for (int y = -4; y < 0; y++) for (int z = -12; z <= 12; z++) for (int x = -3; x <= 20; x++) level.setBlock(base.offset(x, y, z), (y == -4 ? Blocks.BEDROCK : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
+        BuildingPlacer.enqueue(level, v, base, UUID.randomUUID(), placed -> {
+            boolean dug = false;
+            for (int z = -12; z <= 12; z++) for (int x = -3; x <= 20; x++) {
+                BlockPos p = base.offset(x, -4, z);
+                if (!level.getBlockState(p).isCollisionShapeFullBlock(level, p)) {
+                    h.fail("a hole in the floor of the world: " + level.getBlockState(p) + " at " + p.subtract(base));
+                    return;
+                }
+                dug |= level.getBlockState(p.above()).getBlock() == Blocks.LADDER;
+            }
+            if (dug) h.succeed();
+            else h.fail("the well was not dug at all");
+        });
+    }
+
     /** Places it on a stone floor, wakes every drop and block of it, waits, and looks for anything that is not as it was placed. */
     private static void run(GameTestHelper h, String preset, int width, int height) {
         ServerLevel level = h.getLevel();

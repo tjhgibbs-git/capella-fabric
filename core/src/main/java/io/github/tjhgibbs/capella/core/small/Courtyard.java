@@ -111,7 +111,14 @@ public final class Courtyard {
         c.ladder();
         c.garth();
         if (c.furnish) new CourtyardFittings(c).furnish();
+        c.looseLamps();
         return c.m.toVolume(turns);
+    }
+
+    /** Lamps whose vault a taller room has since taken the place of. */
+    private void looseLamps() {
+        for (int y = top + h; y > 0; y--) for (int x = 0; x <= 2 * hx; x++) for (int z = (int) -hz; z <= hz; z++)
+            if (m.air(x, y + 1, z) && (m.is(x, y, z, "minecraft:iron_chain") || m.is(x, y, z, "minecraft:lantern") && "true".equals(m.get(x, y, z).prop("hanging")))) m.clear(x, y, z);
     }
 
     // ---- Plan ----------------------------------------------------------------------------------

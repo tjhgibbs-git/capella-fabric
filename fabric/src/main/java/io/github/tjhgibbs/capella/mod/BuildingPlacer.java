@@ -116,8 +116,8 @@ public final class BuildingPlacer {
                     }
                     BlockState st = id == 0 ? air : states[id];
                     BlockPos p = base.offset(x - v.originX, y - v.originY, z - v.originZ);
-                    // Cellars and wells are not dug through the floor of the world.
-                    if (st != null && p.getY() == minY && st.isAir()) {
+                    // Cellars and wells are not dug through the floor of the world: only whole blocks replace what closes it.
+                    if (st != null && p.getY() == minY && !st.isCollisionShapeFullBlock(level, p) && !level.getBlockState(p).isAir()) {
                         continue;
                     }
                     if (st != null && p.getY() >= minY && p.getY() <= maxY) {
