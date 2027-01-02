@@ -163,7 +163,7 @@ final class WallChambers {
                 opening(foot, lv[i]);
                 doors.add(foot);
                 climb(foot, lv[i], z1 - 1, rise, dir);
-                for (int k = 3; k < rise - 1; k += 4) slit(foot + dir * k, lv[i] + k + 1, z1);
+                for (int k = 3; k < rise - 2; k += 4) slit(foot + dir * k, lv[i] + k + 1, z1);
                 if (i < n - 1) {
                     hollow(head, lv[i + 1], z1 - 1);
                     opening(head, lv[i + 1]);

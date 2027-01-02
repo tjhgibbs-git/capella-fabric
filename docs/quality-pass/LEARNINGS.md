@@ -103,3 +103,9 @@ generator builds) are left out. Each group has its own page here; [BRIEF.md](BRI
 - A plinth, dressed corners and a contrasting verge did most for every house; the walls themselves could stay.
 - Chimneys need two blocks of depth. A corbelled head on a stack one block thick looks like a cross from the side.
 - `ingame.py --time 18000 --true-light` takes night pictures.
+
+### Fronts, buttresses and walls ([halls.md](halls.md), [walls.md](walls.md))
+- A rose reads as glass only with slim bars (wall blocks); full blocks leave a stone disc with holes. `RoseWindow` draws one on any face.
+- Floors in multiples of four make a half-slab vice turn once to each, so every door of a stair turret lines up.
+- A large blank face wants one order of tall arches from ground to cornice, one block deep, rather than more small windows.
+- Set the arch or the middle back between two towers: that depth did more for the gatehouse than any ornament.
