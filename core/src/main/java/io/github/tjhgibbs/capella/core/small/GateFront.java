@@ -1,8 +1,11 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.params.Params.PartRoof;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A gatehouse like the front of a great church: two towers, and between them a tall arch with a rose at the back of it over the
@@ -29,7 +32,7 @@ final class GateFront {
         l = length;
         h = height;
         half = width / 2;
-        int t = Math.clamp(Math.round(width * 0.32f), 9, 17);
+        int t = Math.clamp(Math.round(width * 0.27f), 9, 17);
         tower = t % 2 == 0 ? t - 1 : t;
         gap = half - tower;
         lines = b.mass(0, 0, 1, 1, 0, h).stages(Math.max(3, stages)).lines;
@@ -46,11 +49,10 @@ final class GateFront {
         mid.bay = 200;
         mid.shafts = false;
         mid.windows = new Masses.Window[]{Masses.Window.NONE};
-        mid.roof = io.github.tjhgibbs.capella.core.params.Params.PartRoof.GABLE;
-        mid.ridgeX = false;
-        mid.pitch = 1.5;
+        mid.roof = PartRoof.GABLES;
+        mid.pitch = 1.6;
         mid.walls[0] = mid.walls[2] = false;
-        mid.gable = Masses.Window.NONE;
+        mid.gable = Masses.Window.LANCETS;
         mid.shell = true;
         mid.build();
         for (int side = -1; side <= 1; side += 2) tower(side);
@@ -70,9 +72,10 @@ final class GateFront {
         t.windows = new Masses.Window[lines.length - 1];
         Arrays.fill(t.windows, Masses.Window.PAIR);
         t.windows[0] = Masses.Window.SLIT;
+        for (int i = 2; i < t.windows.length; i += 2) t.windows[i] = Masses.Window.LANCETS;
         t.windows[t.windows.length - 1] = Masses.Window.OCULUS;
         t.rich = true;
-        t.roof = io.github.tjhgibbs.capella.core.params.Params.PartRoof.HIP;
+        t.roof = PartRoof.HIP;
         t.pitch = 2;
         t.shell = true;
         t.build();
@@ -158,7 +161,22 @@ final class GateFront {
             int x = mid.x(f, c0 + c, recess - 1), z = mid.z(f, c0 + c, recess - 1);
             if (m.air(x, over - 1, z)) b.stairs(s.trim, x, over - 1, z, in, true);
         }
-        int[] rose = rose(wide - 1, spring, crown);
+        for (int c = hw + 3; c < wide; c++) for (int sgn = -1; sgn <= 1; sgn += 2) {
+            // Blind arches beside the way in.
+            int x = mid.x(f, c0 + sgn * c, recess), z = mid.z(f, c0 + sgn * c, recess);
+            if ((c - hw) % 3 == 2) {
+                for (int y = 3; y < over - 3; y++) b.trim(x, y, z);
+                continue;
+            }
+            for (int y = 3; y < over - 4; y++) m.clear(x, y, z);
+            b.trim(x, 2, z);
+            b.stairs(s.trim, x, over - 4, z, in, true);
+        }
+        // The gable: the one light the roof gave it makes way for a group.
+        int peak = mid.height(mid.x(f, c0, 0), 0);
+        for (int y = top; y < peak - 2; y++) for (int d = 0; d < 2; d++) b.set(b.calm, mid.x(f, c0, d), y, mid.z(f, c0, d));
+        new GableLights(b, mid, f, c0, top, peak, gap).draw();
+        int[] rose = rose(wide, spring, crown);
         if (rose != null) new RoseWindow(b, mid, f, c0, rose[0], rose[1], recess).draw();
     }
 
@@ -189,7 +207,7 @@ final class GateFront {
         windlass(x0, x1, cx, furnish);
         for (int y : bridges()) bridge(cx, y);
         lamps(x0, x1, cx);
-        if (furnish) loft(x0, x1);
+        if (furnish) fitted(x0, x1, top, TowerRoom.Use.LOFT);
     }
 
     /** Arches across the road that carry the room over it, and holes in the floor between them to shoot through. */
@@ -200,7 +218,7 @@ final class GateFront {
                 int edge = gap - Math.abs(z);
                 if (rib) {
                     b.trim(x, over - 3, z);
-                    if (edge < 2) b.stairs(s.trim, x, over - 4 - edge * 0, z, Mason.dir(0, z < 0 ? -1 : 1), true);
+                    if (edge < 2) b.stairs(s.trim, x, over - 4, z, Mason.dir(0, z < 0 ? -1 : 1), true);
                     if (edge == 0) b.trim(x, over - 4, z);
                 }
             }
@@ -224,14 +242,7 @@ final class GateFront {
             m.set(cx, y - 1, z, s.timberFence);
         }
         if (!furnish) return;
-        // Stones to drop, along the walls to either side of the doors.
-        for (int x = x0; x <= x1; x++) for (int side = -1; side <= 1; side += 2) {
-            if (Math.abs(x - cx) < 3) continue;
-            int z = side * gap;
-            if ((x - x0) % 3 == 0) m.set(x, over, z, "minecraft:cobblestone");
-            else if ((x - x0) % 3 == 1) m.set(x, over, z, "minecraft:barrel", "facing", "up");
-            if ((x - x0) % 3 == 0) m.set(x, over + 1, z, "minecraft:cobblestone_slab", "type", "bottom");
-        }
+        fitted(x0, x1, over, TowerRoom.Use.GUARD);
     }
 
     /** A gangway from tower to tower through the height of the room, with a rose before and behind. */
@@ -242,39 +253,47 @@ final class GateFront {
                 if (c != 0) m.set(cx + c, y, z, s.timberFence);
             }
             int edge = gap - Math.abs(z);
-            if (edge < 3) for (int c = -1; c <= 1; c++) m.stairs(cx + c, y - 2 - 0, z, s.timberStairs, Mason.dir(0, z < 0 ? -1 : 1), true);
+            if (edge < 3) for (int c = -1; c <= 1; c++) m.stairs(cx + c, y - 2, z, s.timberStairs, Mason.dir(0, z < 0 ? -1 : 1), true);
             if (edge == 0) for (int c = -1; c <= 1; c++) b.stairs(s.trim, cx + c, y - 2, z, Mason.dir(0, z < 0 ? -1 : 1), true);
         }
     }
 
+    /** Over the road, in the room above it, along the gangways and in the loft, near enough together to leave no dark corner. */
     private void lamps(int x0, int x1, int cx) {
-        // Over the road between the ribs, in the room above to either side of the bridge, and in the loft.
-        for (int x : new int[]{x0 + (x1 - x0) / 4, x1 - (x1 - x0) / 4}) {
-            for (int z : gap >= 7 ? new int[]{-gap / 2, gap / 2} : new int[]{0}) {
-                hang(x, over - 3, z, 1);
-                hang(x, top - 2, z, Math.max(1, top - over - 7));
-                if (bridges().size() > 0) hang(x, top - 2, z, 2);
-            }
+        int nx = Math.max(2, (x1 - x0 + 9) / 9), nz = Math.max(1, (2 * gap + 9) / 9);
+        List<Integer> levels = new ArrayList<>(List.of(over - 4, over + 5, top + 5));
+        for (int y : bridges()) levels.add(y + 4);
+        for (int i = 0; i < nx; i++) for (int k = 0; k < nz; k++) {
+            int x = at(x0, x1, i, nx), z = at(-gap, gap, k, nz);
+            if (Math.abs(x - cx) < 2) x = i * 2 < nx ? cx - 2 : cx + 2;
+            for (int y : levels) hang(x, y, z);
         }
-        hang(cx, top + 30, 0, 1);
+        // The lofts of narrow towers have no beams of their own to hang a lamp from.
+        int n = (l + 3) / 7;
+        if (tower < 13) for (int i = 0; i < n; i++) for (int side = -1; side <= 1; side += 2) hang(at(2, l - 3, i, n), h + 4, side * (gap + tower / 2 + 1));
     }
 
-    /** A lantern {@code drop} under whatever is overhead at or below {@code y}. */
-    private void hang(int x, int y, int z, int drop) {
-        while (y > 0 && !m.air(x, y, z)) y--;
+    /** The middle of part {@code i} of {@code n}, mirrored about the middle of the whole. */
+    private static int at(int a, int b, int i, int n) {
+        return i * 2 < n ? a + (int) ((i + 0.5) * (b - a + 1) / n) : b - (int) ((n - 1 - i + 0.5) * (b - a + 1) / n);
+    }
+
+    /** A lantern at {@code y} on a chain from whatever is overhead. */
+    private void hang(int x, int y, int z) {
         int up = y;
-        while (up < h + 40 && m.air(x, up, z)) up++;
-        if (up >= h + 40) return;
-        for (int k = 1; k < drop; k++) m.setIfAir(x, up - k, z, "minecraft:iron_chain", "axis", "y");
-        m.setIfAir(x, up - drop, z, "minecraft:lantern", "hanging", "true");
+        while (up < y + 60 && m.air(x, up, z)) up++;
+        if (up == y || up == y + 60) return;
+        for (int k = y + 1; k < up; k++) m.set(x, k, z, "minecraft:iron_chain", "axis", "y");
+        m.set(x, y, z, "minecraft:lantern", "hanging", "true");
     }
 
-    private void loft(int x0, int x1) {
+    /** Furniture on a floor between the towers, off the way from the one to the other. */
+    private void fitted(int x0, int x1, int y, TowerRoom.Use use) {
         List<int[]> floor = new ArrayList<>(), ways = new ArrayList<>();
         for (int z = -gap; z <= gap; z++) {
             for (int x = x0; x <= x1; x++) floor.add(new int[]{x, z});
-            ways.add(new int[]{l / 2, z});
+            ways.add(new int[]{l / 2 + (y == over && Math.abs(z) < gap - 1 ? 1 : 0), z});
         }
-        new TowerRoom(m, s, l / 2.0, 0, 90, top, java.util.Set.of(), floor, ways).heated().furnish(TowerRoom.Use.LOFT);
+        new TowerRoom(m, s, l / 2.0, 0, 90, y, Set.of(), floor, ways).heated().furnish(use);
     }
 }

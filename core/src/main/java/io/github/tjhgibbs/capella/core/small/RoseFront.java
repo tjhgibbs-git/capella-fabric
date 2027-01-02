@@ -265,33 +265,8 @@ final class RoseFront {
             }
         }
         for (int f = 0; f < 2; f++) {
-            for (int z = -gable + 1; z < gable; z++) {
-                b.trim(x(f, 0), loft + 2, z);
-                string(f, z, loft + 2);
-                if (Math.floorMod(z, 2) == 1) m.clear(x(f, 0), loft, z);
-                if (Math.floorMod(z, 2) == 1) b.stairs(s.trim, x(f, 0), loft + 1, z, in(f), true);
-            }
-            crown(f, peak);
+            new GableLights(b, a, f == 0 ? 3 : 1, half, loft, peak, gable).draw();
             b.finial(x(f, 0), peak + 2, 0);
-        }
-    }
-
-    /** In the gable: a row of stepped lights, and an eye over it. */
-    private void crown(int f, int peak) {
-        int rise = peak - loft - 3, n = Math.max(1, gable / 5), tall = rise * 2 / 5;
-        for (int k = -n; k <= n; k++) {
-            int to = loft + 4 + tall - Math.abs(k) * 3;
-            if (to < loft + 6) continue;
-            lancet(f, 2 * k, loft + 4, to);
-        }
-        int cy = loft + 4 + tall + 5, r = rise >= 24 ? 2 : 1;
-        if (cy + r + 3 > peak - 2) return;
-        for (int z = -r - 1; z <= r + 1; z++) for (int v = -r - 1; v <= r + 1; v++) {
-            double d = Math.hypot(z, v);
-            if (d <= r + (r == 1 ? 0.1 : 0.45)) {
-                m.clear(x(f, 0), cy + v, z);
-                glass(x(f, 1), cy + v, z, d < 0.5 ? "yellow" : "blue");
-            } else if (d <= r + 1.45) b.trim(x(f, 0), cy + v, z);
         }
     }
 
