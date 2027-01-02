@@ -253,6 +253,15 @@ public final class Fortification {
             }
         }
 
+        // The wall spreads at its foot: a weathered course between the buttresses, and one round each of them.
+        for (int side : sides) for (int x = 0; x < length; x++) {
+            int edge = side < 0 ? z0 : z1, out = edge + side * (pier[x] ? wallButtressReach(0) + 1 : 1);
+            if (m.air(x, 0, edge)) continue;
+            stone(x, -1, out, false);
+            m.stairs(x, 0, out, style.trim.stairs(p.seed(), x, 0, out, 0), side < 0 ? "south" : "north", false);
+        }
+        for (WallChambers in : insides) if (in.passages()) in.courtArcade();
+
         if (walk) for (int x = 0; x < length; x++) {
             if (plain) for (int z : new int[]{z0, z1}) {
                 stone(x, h, z, false);

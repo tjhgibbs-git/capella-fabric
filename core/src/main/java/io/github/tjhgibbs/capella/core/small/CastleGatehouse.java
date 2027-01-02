@@ -272,8 +272,28 @@ public final class CastleGatehouse {
             stone(x,top-1,z,true);
             parapet(x,z,x0,x1);
         }
-        if(!a.compact()) inside(x0,x1,lv);
+        if(!a.compact()) { dress(x0,x1);inside(x0,x1,lv); }
         if(p.get(Params.GATE_TOWERS)==Params.GateTower.ROOFED) towerRoof(x0,x1);
+    }
+
+    /** Outside: a spreading foot, a course that carries the line of the wall walk round the tower, brackets under the eaves. */
+    private void dress(int x0,int x1) {
+        int h=a.wallHeight(),top=a.towerHeight();
+        boolean roofed=p.get(Params.GATE_TOWERS)==Params.GateTower.ROOFED;
+        for(int x=x0-1;x<=x1+1;x++) for(int z=a.z0()-1;z<=a.z1()+1;z++) {
+            if(footprint(x,z,x0,x1)||x>=a.gate0()&&x<=a.gate1()) continue;
+            int[] in=inward(x,z,x0,x1);
+            boolean beside=footprint(x+in[0],z+in[1],x0,x1),near=beside;
+            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++) near|=footprint(x+dx,z+dz,x0,x1);
+            if(!near) continue;
+            String back=Mason.dir(in[0],in[1]);
+            if(z<wallZ0||z>wallZ1) {
+                for(int y=-1;y<=0;y++) if(m.air(x,y,z)) stone(x,y,z,false);
+                if(m.air(x,1,z)) stairs(x,1,z,back,false);
+                if(m.air(x,h-1,z)) m.slab(x,h-1,z,s.trim.slab(p.seed(),x,h-1,z,0),true);
+            }
+            if(roofed&&beside&&(x<x0||x>x1?Math.min(z-a.z0(),a.z1()-z):Math.min(x-x0,x1-x))%2==0) stairs(x,top+2,z,back,true);
+        }
     }
 
     private boolean edge(int x,int z,int x0,int x1) {
@@ -427,6 +447,8 @@ public final class CastleGatehouse {
     private void loop(int x,int y,int z) {
         if(m.air(x,y,z)) return;
         m.clear(x,y,z);
+        // The foot of the tower is notched in front of a loop that stands so low.
+        if(y==1) for(int[] d:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}) if(m.get(x+d[0],1,z+d[1])!=null&&m.get(x+d[0],1,z+d[1]).name.endsWith("_stairs")) m.clear(x+d[0],1,z+d[1]);
         stone(x,y-1,z,true);
         m.slab(x,y+1,z,s.trim.slab(p.seed(),x,y,z,0),true);
         stone(x,y+2,z,true);

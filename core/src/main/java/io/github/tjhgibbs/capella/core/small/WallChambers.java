@@ -120,6 +120,7 @@ final class WallChambers {
             else if (step != 0) m.stairs(x, y, z, s.trim.stairs(seed, x, y, z, 0), step > 0 ? "east" : "west", true);
             else if (z == z1 && arch.ring(x, y)) trim(x, y, z);
         }
+        for (int x = lo; x <= hi; x++) m.clear(x, 0, z1 + 1);
         for (int x = lo; x <= hi; x++) m.stairs(x, 0, slit + 1, s.trim.stairs(seed, x, 0, slit + 1, 0), "north", false);
         // In a broken wall they are walled up: the torn end is climbed there, and an open slit would cut the way up.
         if (!stopped) for (int x : loops(lo, hi)) loop(x, 2, z0, slit);
@@ -186,6 +187,32 @@ final class WallChambers {
             for (int x : loops(bay[0], bay[1])) window(x, L);
             if (j % 2 == 0) m.set((bay[0] + bay[1]) / 2, top, (za + zb) / 2, "minecraft:lantern", "hanging", "true");
             if (furnish) fit(bay, L, zb, j + 2 * i, doors, zb > za + 1);
+        }
+    }
+
+    /**
+     * The court face of a thick wall: one tall arch to each bay from pier to pier, carrying the back of the walk on a
+     * cornice. Built before the chambers, whose doors, slits and lights are then cut through it.
+     */
+    void courtArcade() {
+        int out = z1 + 1, crown = h - 5;
+        boolean[] open = new boolean[to + 2];
+        for (int[] bay : bays) {
+            Fortification.Pointed arch = Fortification.Pointed.fit(bay[0], bay[1], 0, crown, Math.min(6, h / 2));
+            for (int x = bay[0]; x <= bay[1]; x++) {
+                open[x] = true;
+                for (int y = 0; y <= h - 2; y++) {
+                    int step = arch.step(x, y);
+                    if (arch.open(x, y)) continue;
+                    if (step != 0) m.stairs(x, y, out, s.trim.stairs(seed, x, y, out, 0), step > 0 ? "east" : "west", true);
+                    else if (arch.ring(x, y)) trim(x, y, out);
+                    else stone(x, y, out);
+                }
+            }
+        }
+        for (int x = from; x <= to; x++) {
+            if (!open[x]) for (int y = -1; y <= h - 2; y++) if (y == 1) trim(x, y, out); else stone(x, y, out);
+            trim(x, h - 1, out);
         }
     }
 
@@ -307,6 +334,7 @@ final class WallChambers {
 
     private void slit(int x, int y, int z) {
         m.clear(x, y, z);
+        if (z == z1) m.clear(x, y, z1 + 1);
         trim(x, y - 1, z);
         trim(x, y + 1, z);
     }
@@ -331,6 +359,7 @@ final class WallChambers {
     }
 
     private void door(int x) {
+        for (int y = 0; y <= 2; y++) m.clear(x, y, z1 + 1);
         for (int y = 0; y <= 2; y++) for (int dx = -1; dx <= 1; dx++) trim(x + dx, y, z1);
         for (int y = 0; y <= 1; y++)
             m.set(x, y, z1, s.door, "facing", "north", "half", y == 0 ? "lower" : "upper", "hinge", "left", "open", "false");
