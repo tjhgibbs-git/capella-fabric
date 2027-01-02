@@ -190,6 +190,11 @@ final class RoseFront {
 
     private void aisle(int f, int side) {
         int z0 = bay + 3, z1 = inner, mid = (z0 + z1) / 2, wide = z1 - z0 + 1;
+        for (int i = 0; i + 1 < floors.size(); i++) {
+            int lo = floors.get(i) + (i == 0 ? 3 : 2), hi = floors.get(i + 1) - 3;
+            if (i == 0) panels(f, side * (z0 + 1), side * (z1 - 1), lo, hi);
+            else for (int k = -1; k <= 1; k++) lancet(f, side * (mid + 3 * k), lo, hi - Math.abs(k) * 2);
+        }
         int n = half + (f == 0 ? -1 : 1) * side * mid, r = (wide - 1) / 2;
         int top = loft - 4, from = gallery ? walk + 7 : walk + 2;
         a.window(f == 0 ? 3 : 1, n - r, n + r, from, Math.min(top, from + 26), window);
