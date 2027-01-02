@@ -105,7 +105,7 @@ final class RoseFront {
             string(f, z, loft - 1);
         }
         if (gallery) arcade(f);
-        rose(f);
+        new RoseWindow(b, a, f == 0 ? 3 : 1, half, eye, rose, 0).draw();
         for (int side = -1; side <= 1; side += 2) {
             for (int i = 0; i + 1 < floors.size(); i++) lights(f, side, i);
             if (bay == inner) continue;
@@ -161,35 +161,8 @@ final class RoseFront {
         }
     }
 
-    /** The wheel: an eye, petals round it, and twice as many lights in a ring round those. Slim bars, so that it is glass more than stone. */
-    private void rose(int f) {
-        int r = rose, petals = r >= 11 ? 12 : r >= 7 ? 8 : r >= 5 ? 6 : 8;
-        double hub = r >= 5 ? Math.max(1.1, r * 0.2) : 0.5, ring = r >= 5 ? r * 0.6 : 99;
-        for (int z = -r - 2; z <= r + 2; z++) for (int v = -r - 2; v <= r + 2; v++) {
-            double d = Math.hypot(z, v);
-            int y = eye + v;
-            if (d > r + 1.35) {
-                // A hood over the upper half and a sill under the lower one.
-                if (d <= r + 2.3 && Math.abs(z) <= r + 1 && m.air(x(f, -1), y, z)) b.stairs(s.trim, x(f, -1), y, z, in(f), v < 0);
-                continue;
-            }
-            if (d > r + 0.35) {
-                b.trim(x(f, 0), y, z);
-                if (m.air(x(f, -1), y, z)) b.trim(x(f, -1), y, z);
-                continue;
-            }
-            m.clear(x(f, 0), y, z);
-            int spokes = d > ring ? 2 * petals : petals;
-            double turn = Math.atan2(v, z) / (2 * Math.PI) * spokes, off = Math.abs(turn - Math.rint(turn)) / spokes * 2 * Math.PI * d;
-            if (Math.abs(d - ring) < 0.45) b.trim(x(f, 1), y, z);
-            else if (d > hub && off < 0.45) b.trimWall(x(f, 1), y, z);
-            else glass(x(f, 1), y, z, d <= hub ? "yellow" : d < ring ? "blue" : Math.floorMod((int) Math.floor(turn), 2) == 0 ? "red" : "blue");
-        }
-        for (int c = -1; c <= 1; c += 2) b.glow(x(f, -2), eye - r, c * (r - 1));
-    }
-
     private void glass(int x, int y, int z, String colour) {
-        m.set(x, y, z, "minecraft:" + colour + "_stained_glass_pane");
+        RoseWindow.glass(m, x, y, z, colour);
     }
 
     /** A buttress between the rose and the windows beside it, drawn in at each floor and ending in a pinnacle. */

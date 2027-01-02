@@ -84,6 +84,14 @@ final class GabledKeepRooms {
         return this;
     }
 
+    /** For a tower of a gatehouse, with doors at these levels. */
+    GabledKeepRooms joined(List<Integer> levels) {
+        doors.addAll(levels);
+        loft = true;
+        balconies = false;
+        return this;
+    }
+
     void fit(List<Masses.Mass> tiers, Role[] low, Role[] high) {
         end = 1;
         int used = 0;

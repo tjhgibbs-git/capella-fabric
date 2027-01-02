@@ -29,6 +29,8 @@ public final class Masses {
     final Style s;
     final double seed;
     final boolean furnish;
+    /** Whether walls leave out the weathered blocks outside too. */
+    private boolean plain;
     /** The stone without its weathered blocks, for walls seen from inside. */
     final Style.Mix calm;
     /** Whether caps and collars are lit. */
@@ -872,6 +874,10 @@ public final class Masses {
     }
 
     void wall(int x, int y, int z) {
+        if (plain) {
+            set(calm, x, y, z);
+            return;
+        }
         m.set(x, y, z, s.wall.block(seed, x, y, z, 0.02));
     }
 
@@ -1078,59 +1084,8 @@ public final class Masses {
 
     /** Two square towers with lit eyes and a rose between them, over a passage that runs right through. */
     private void gateFront() {
-        int w = odd(p.integer(Params.WIDTH)), l = p.integer(Params.LENGTH), h = p.integer(Params.HEIGHT);
-        int t = odd(Math.clamp(Math.round(w * 0.32f), 9, 17)), half = w / 2;
-        Mass mid = mass(2, -half + t - 2, l - 3, half - t + 2, 0, Math.round(h * 0.86f));
-        mid.thick = 3;
-        mid.bay = 200;
-        mid.shafts = false;
-        mid.stages(2);
-        // The room over the passage is level with a floor of the towers, so they open into it.
-        Mass plan = mass(0, 0, 1, 1, 0, h).stages(Math.max(3, p.integer(Params.PART_STAGES)));
-        int want = Math.min(mid.top - 9, Math.max(13, mid.top / 2)), over = plan.lines[1];
-        for (int i = 1; i < plan.lines.length - 1; i++) if (plan.lines[i] <= mid.top - 9 && Math.abs(plan.lines[i] - want) < Math.abs(over - want)) over = plan.lines[i];
-        mid.lines[1] = over;
-        mid.windows = new Window[]{Window.NONE, Window.ROSE};
-        mid.roof = PartRoof.GABLE;
-        mid.ridgeX = false;
-        mid.pitch = 1.5;
-        mid.walls[0] = mid.walls[2] = false;
-        mid.gable = Window.NONE;
-        mid.floors = true;
-        mid.stair = false;
-        mid.build();
-        // The passage, wide enough to ride through.
-        int hw = Math.clamp((half - t) - 1, 2, 4), high = mid.lines[1] - 4;
-        for (int side = 1; side <= 3; side += 2) mid.door(side, half - t + 2, hw, high);
-        for (int x = mid.x0 + 3; x <= mid.x1 - 3; x++) for (int c = -hw; c <= hw; c++) floorTile(x, -1, c, true);
-        // Murder holes over it, and a grating drawn up in the head of each arch.
-        for (int x = mid.x0 + 5; x <= mid.x1 - 5; x += 3) for (int c = -1; c <= 1; c++) m.set(x, over - 1, 2 * c, s.timberTrapdoor, "half", "top", "open", "false", "facing", "east");
-        for (int x : new int[]{mid.x0 + 1, mid.x1 - 1}) for (int c = -hw; c <= hw; c++) for (int y = 6; y < high; y++) if (m.air(x, y, c)) m.set(x, y, c, "minecraft:iron_bars");
-        for (int side = -1; side <= 1; side += 2) {
-            int a = side < 0 ? -half : half - t + 1;
-            Mass tower = mass(0, a, l - 1, a + t - 1, 0, h);
-            tower.thick = 3;
-            tower.bay = Math.max(l, t);
-            tower.stages(Math.max(3, p.integer(Params.PART_STAGES)));
-            tower.floors = true;
-            tower.windows = new Window[tower.lines.length - 1];
-            Arrays.fill(tower.windows, Window.SLIT);
-            for (int i = 0; i < Math.max(1, tower.windows.length / 2); i++) tower.windows[i] = Window.PAIR;
-            tower.windows[tower.windows.length - 1] = Window.OCULUS;
-            tower.rich = true;
-            tower.roof = PartRoof.HIP;
-            tower.pitch = 2;
-            tower.build();
-            // Doors from the tower into the room over the passage, at both ends in case the stair is passing one of them.
-            for (int x : new int[]{4, l - 5}) for (int z = -1; z <= 3; z++) {
-                int at = side < 0 ? a + t - 1 - z + 1 : a + z - 1;
-                for (int y = 0; y < 3; y++) m.clear(x, over + y, at);
-                floorTile(x, over - 1, at, false);
-            }
-            // A door from the passage into each tower.
-            int face = side < 0 ? a + t - 1 : a;
-            for (int d = -1; d < 3; d++) for (int y = 0; y < 3; y++) m.clear(l / 2, y, face - side * -d);
-        }
+        plain = true;
+        new GateFront(this, p.integer(Params.LENGTH), odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT), p.integer(Params.PART_STAGES)).build(furnish);
     }
 
     /** A tall block with a gable on every bay, and a narrower one rising through its roof. */
