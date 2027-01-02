@@ -34,6 +34,7 @@ final class WarehouseWalls {
                 if (b.n > 1) f.ledge(u, b.level(1) - 1, 1, true);
                 f.ledge(u, b.eaves - 1, 1, true);
             }
+            belt(f, b.a, b.b);
             for (int k = 0; k <= bays; k++) {
                 int u = b.bays[k];
                 if (k == 0) u++;
@@ -45,6 +46,43 @@ final class WarehouseWalls {
             }
             if (b.n > 1) for (int k = 0; k < bays; k++) b.giantArch(f, b.bays[k] + (k == 0 ? 2 : 1), b.bays[k + 1] - (k + 1 == bays ? 2 : 1), b.eaves);
         }
+    }
+
+    /** A second string half way up a tall store, which would be one unbroken cliff of windows otherwise. */
+    void belt(Face f, int u0, int u1) {
+        if (b.n >= 5) for (int u = u0; u <= u1; u++) if (f.air(u, b.level(b.n / 2 + 1) - 1, 1)) f.ledge(u, b.level(b.n / 2 + 1) - 1, 1, true);
+    }
+
+    /** Board shutters folded back against the wall on either side of a light from u0 to u1, where nothing stands in front. */
+    void shutters(Face f, int u0, int u1, int y) {
+        for (int u : new int[]{u0 - 1, u1 + 1}) {
+            if (!f.air(u, y, 1) || !f.air(u, y + 1, 1) || f.air(u, y, 0)) continue;
+            for (int v = y; v <= y + 1; v++) f.set(u, v, 1, s.timberTrapdoor, "facing", f.outward, "open", "true", "half", "bottom");
+        }
+    }
+
+    /**
+     * The gable over an end wall, in relief: the piers below go on up through the steps and out at the top as pinnacles, with a blind
+     * arch between each pair and a shuttered hatch in it. {@code piers} are their places from the middle outwards on each side.
+     */
+    void gable(Face f, int[] piers, boolean middle, int onlySide) {
+        for (int side : new int[]{-1, 1}) {
+            if (onlySide != 0 && side != onlySide) continue;
+            for (int i = 0; i < piers.length; i++) {
+                int top = b.gableTop(piers[i]);
+                for (int y = b.eaves; y <= top + 1; y++) f.trim(side * piers[i], y, 1);
+                b.trimWall(f.x(0, 1), top + 2, side * piers[i]);
+                if (i == 0) continue;
+                int in = piers[i - 1] + 1, out = piers[i] - 1;
+                b.giantArch(f, side > 0 ? in : -out, side > 0 ? out : -in, b.gableTop(out) + 1);
+                for (int u = in; u <= out; u++) {
+                    if (out - in == 2 && u != in + 1) continue;
+                    for (int y = b.eaves; y <= b.eaves + 1; y++) if (f.air(side * u, y, 1) && !f.air(side * u, y, 0) && !m.get(f.x(0, 0), b.eaves + 1, side * u).name.endsWith("_pane"))
+                        f.set(side * u, y, 1, s.timberTrapdoor, "facing", f.outward, "open", "true", "half", "bottom");
+                }
+            }
+        }
+        if (middle && piers.length > 0) b.giantArch(f, -piers[0] + 1, piers[0] - 1, b.gableTop(piers[0] - 1) + 1);
     }
 
     private void deepen(Face f, int u) {
@@ -95,7 +133,7 @@ final class WarehouseWalls {
     }
 
     /** Barred lights in a blind arch: nobody climbs in from the quay. */
-    private void barred(Face f, int u, int y) {
+    void barred(Face f, int u, int y) {
         for (int v = y; v <= y + 1; v++) f.set(u, v, 0, "minecraft:iron_bars");
         for (int t = -1; t <= 1; t++) f.trim(u + t, y + 2, 0);
         for (int t : new int[]{-1, 1}) for (int v = y - 1; v <= y + 1; v++) f.trim(u + t, v, 0);

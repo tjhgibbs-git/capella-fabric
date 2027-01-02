@@ -20,6 +20,10 @@ abstract class Yard {
     final BuildingParams p;
     final Mason m;
     final Style s;
+    /** The wall stone without its odd blocks, which read as patches on fronts and gables as broad as these. */
+    final Style.Mix wall;
+    /** The same for the roof covering. */
+    final Style.Mix roofing;
     final double seed;
     final int q, l, w, h;
     final boolean furnish, crane;
@@ -35,6 +39,8 @@ abstract class Yard {
         this.p = p;
         this.m = m;
         s = Style.of(p.get(Params.STONE));
+        wall = s.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate", "andesite");
+        roofing = s.roof.without("cobbled_deepslate", "granite", "deepslate_bricks");
         seed = p.seed();
         q = p.integer(Params.QUAY_HEIGHT);
         l = p.integer(Params.LENGTH);
@@ -57,7 +63,7 @@ abstract class Yard {
     // ---- Materials ----------------------------------------------------------------------------
 
     void stone(int x, int y, int z) {
-        m.set(x, y, z, s.wall.block(seed, x, y, z, 0));
+        m.set(x, y, z, wall.block(seed, x, y, z, 0));
     }
 
     void trim(int x, int y, int z) {
@@ -418,11 +424,11 @@ abstract class Yard {
             String facing = dn < ds ? "south" : "north";
             for (int x = x0; x <= x1; x++) {
                 if (dn == ds) {
-                    m.set(x, y, z, s.roof.block(seed, x, y, z, 0));
+                    m.set(x, y, z, roofing.block(seed, x, y, z, 0));
                     m.slab(x, y + 1, z, s.ridge.slab(seed, x, y + 1, z, 0), false);
                     if (dn > 1) m.set(x, y - 1, z, s.lining);
                 } else {
-                    m.stairs(x, y, z, s.roof.stairs(seed, x, y, z, 0), facing, false);
+                    m.stairs(x, y, z, roofing.stairs(seed, x, y, z, 0), facing, false);
                     if (Math.min(dn, ds) > 1) m.stairs(x, y - 1, z, liningStairs, back(facing), true);
                 }
             }
@@ -440,12 +446,12 @@ abstract class Yard {
                 boolean edge = x == a || x == b || z == c || z == e;
                 if (!edge) continue;
                 if (a == b) {
-                    m.set(x, y, z, s.roof.block(seed, x, y, z, 0));
+                    m.set(x, y, z, roofing.block(seed, x, y, z, 0));
                     continue;
                 }
                 String f = z == c && x > a && x < b ? "south" : z == e && x > a && x < b ? "north" : x == a ? "east" : "west";
-                if (steep && d >= 0) m.set(x, y, z, s.roof.block(seed, x, y, z, 0));
-                m.stairs(x, y + (steep && d >= 0 ? 1 : 0), z, s.roof.stairs(seed, x, y, z, 0), f, false);
+                if (steep && d >= 0) m.set(x, y, z, roofing.block(seed, x, y, z, 0));
+                m.stairs(x, y + (steep && d >= 0 ? 1 : 0), z, roofing.stairs(seed, x, y, z, 0), f, false);
             }
             y += steep && d >= 0 ? 2 : 1;
         }
@@ -468,9 +474,9 @@ abstract class Yard {
                 int cap = base + 5 - Math.abs(dx);
                 if (Math.abs(dx) == 2 && k > 3) continue;
                 if (dx == 0) {
-                    m.set(x, cap, z, s.roof.block(seed, x, cap, z, 0));
+                    m.set(x, cap, z, roofing.block(seed, x, cap, z, 0));
                     if (k < 5) m.slab(x, cap + 1, z, s.ridge.slab(seed, x, cap + 1, z, 0), false);
-                } else m.stairs(x + dx, cap, z, s.roof.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
+                } else m.stairs(x + dx, cap, z, roofing.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
                 if (k == 0 || Math.abs(dx) == 2) continue;
                 for (int y = base; y < cap; y++) {
                     if (k == 1 && dx == 0 && (y == base + 1 || y == base + 2)) m.set(x, y, z, "minecraft:glass_pane");

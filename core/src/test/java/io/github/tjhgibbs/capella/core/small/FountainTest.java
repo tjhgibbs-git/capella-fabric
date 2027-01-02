@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.BuildingGenerator;
+import io.github.tjhgibbs.capella.core.Walker;
 import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -28,10 +30,18 @@ class FountainTest {
         return p.set(Params.FOUNTAIN, kind).set(Params.WIDTH, width).set(Params.LENGTH, width).set(Params.HEIGHT, height);
     }
 
+    /** Every preset of the group. */
+    private static List<String> ids() {
+        return Presets.all().stream().filter(p -> p.params(1).get(Params.TYPE) == BuildingType.FOUNTAIN).map(Presets.Preset::id).toList();
+    }
+
     private static List<BuildingParams> sizes() {
         List<BuildingParams> out = new ArrayList<>();
-        int[] w = Params.range(Params.WIDTH, BuildingType.FOUNTAIN), h = Params.range(Params.HEIGHT, BuildingType.FOUNTAIN);
-        for (Fountain kind : Fountain.values()) for (int width = w[0]; width <= w[1]; width++) for (int height = h[0]; height <= h[1]; height += 2) out.add(of(kind, width, height));
+        for (Fountain kind : Fountain.values()) {
+            BuildingParams any = of(kind, 9, 9);
+            int[] w = Params.range(Params.WIDTH, any), h = Params.range(Params.HEIGHT, any);
+            for (int width = w[0]; width <= w[1]; width++) for (int height = h[0]; height <= h[1]; height += 2) out.add(of(kind, width, height));
+        }
         return out;
     }
 
@@ -119,13 +129,13 @@ class FountainTest {
                 falls++;
                 assertTrue(w.amount(x, y - 1, z) == 8, p.encode() + ": a fall lands on " + w.at(x, y - 1, z));
             }
-            assertTrue(falls >= 8, p.encode() + ": " + falls);
+            assertTrue(falls >= (p.get(Params.FOUNTAIN) == Fountain.WALL ? 1 : p.get(Params.FOUNTAIN) == Fountain.WASH_HOUSE ? 4 : 8), p.encode() + ": " + falls);
         }
     }
 
     @Test
     void statesAreLegalAndLampsStandInEveryStone() {
-        for (Params.Stone stone : Params.Stone.values()) for (Fountain kind : Fountain.values()) for (int width : new int[]{9, 13, 15, 24, 33}) for (int turn = 0; turn < 4; turn++) {
+        for (Params.Stone stone : Params.Stone.values()) for (Fountain kind : Fountain.values()) for (int width : new int[]{9, 13, 15, 24, 33, 42}) for (int turn = 0; turn < 4; turn++) {
             BlockVolume v = build(of(kind, width, 14).set(Params.STONE, stone), turn);
             World w = new World(v);
             assertEquals(List.of(), w.unsettled(), stone + " " + kind);
@@ -135,14 +145,14 @@ class FountainTest {
                 assertTrue(!s.contains("fence") && !s.contains("waterlogged=true"), s);
             }
             v.forEachBlock((x, y, z, s) -> {
-                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") : w.at(x, y - 1, z).contains("_wall["), s);
+                if (s.contains("lantern[")) assertTrue(s.contains("hanging=true") ? w.at(x, y + 1, z).contains("_log[") || y < v.originY && !w.at(x, y + 1, z).contains("air") : w.at(x, y - 1, z).contains("_wall[") || w.at(x, y - 1, z).equals("minecraft:gold_block"), s);
             });
         }
     }
 
     @Test
     void turnedAboutItIsTheSameFountainOnItsWestEdge() {
-        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) {
+        for (String id : ids()) {
             int count = build(Presets.get(id).params(1), 0).blockCount();
             for (int turn = 0; turn < 4; turn++) {
                 BlockVolume v = build(Presets.get(id).params(1), turn);
@@ -157,12 +167,13 @@ class FountainTest {
     /** As tall as it is asked to be. */
     @Test
     void heightIsToTheTop() {
-        for (Fountain kind : Fountain.values()) for (int asked = 9; asked <= 24; asked++) {
+        for (Fountain kind : Fountain.values()) for (int asked = 7; asked <= 30; asked++) {
             BuildingParams p = of(kind, 15, asked);
             BlockVolume v = build(p, 0);
             Params.clampSizes(p);
             int h = p.integer(Params.HEIGHT);
-            assertTrue(h == asked || kind.well(), kind + " " + asked);
+            int[] range = Params.range(Params.HEIGHT, p);
+            assertEquals(Math.clamp(asked, range[0], range[1]), h, kind + " " + asked);
             assertEquals(h, v.height - v.originY, kind + " " + h);
         }
     }
@@ -170,7 +181,7 @@ class FountainTest {
     /** In ruins the springs are dry: water is left only below the ground, where nothing breaks. */
     @Test
     void ruinsHoldOnlyRain() {
-        for (String id : List.of("marketfountain", "grandfountain", "villagewell", "wellhouse")) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
+        for (String id : ids()) for (long seed = 1; seed <= 4; seed++) for (Params.Ruination r : Params.Ruination.values()) {
             BuildingParams p = Presets.get(id).params(seed).set(Params.RUINATION, r);
             World w = new World(build(p, 0));
             assertEquals(List.of(), w.unsettled(), id + " " + seed + " " + r);
@@ -183,26 +194,72 @@ class FountainTest {
         }
     }
 
-    /** Deep water under a dry shaft, a way out of it, and the jar hanging clear over the middle. */
+    /** A dry shaft over a pool deep enough to drop into, a way out of it, and the jar hanging clear over the middle. */
     @Test
     void wellsCanBeDrawnFromAndClimbedOutOf() {
         for (BuildingParams p : sizes()) {
             if (!p.get(Params.FOUNTAIN).well()) continue;
             World w = new World(build(p, 0));
             int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2, jars = 0;
-            for (int y = 0; y < w.v.height; y++) for (int cz = 0; cz < w.v.length; cz++) for (int cx = 0; cx < w.v.width; cx++) if (w.at(cx, y, cz).contains("decorated_pot")) {
+            for (int y = g + 1; y < w.v.height; y++) for (int cz = 0; cz < w.v.length; cz++) for (int cx = 0; cx < w.v.width; cx++) if (w.at(cx, y, cz).contains("decorated_pot")) {
                 jars++;
                 assertTrue(cx == x && cz == z, p.encode());
                 for (int up = y + 1; !w.at(cx, up, cz).contains("_log["); up++) assertTrue(w.at(cx, up, cz).contains("chain"), p.encode() + " hangs from " + w.at(cx, up, cz));
             }
             assertEquals(1, jars, p.encode());
-            assertTrue(w.spring(x, g - 2, z) && w.spring(x, g - 3, z) && w.at(x, g - 1, z).contains("air") && w.at(x, g, z).contains("air"), p.encode());
+            assertTrue(w.spring(x, g - 8, z) && w.spring(x, g - 9, z), p.encode());
+            for (int y = g - 7; y <= g; y++) assertTrue(w.at(x, y, z).contains("air"), p.encode());
             int ladder = x;
             while (!w.at(ladder, g, z).contains("ladder")) ladder--;
-            assertTrue(w.at(ladder, g - 1, z).contains("ladder") && w.spring(ladder, g - 2, z), p.encode());
+            for (int y = g - 7; y <= g; y++) assertTrue(w.at(ladder, y, z).contains("ladder") && !w.at(ladder - 1, y, z).contains("air"), p.encode());
+            assertTrue(w.spring(ladder, g - 8, z), p.encode());
             // Out over the curb, which has no coping there, and down the step.
             assertTrue(w.at(ladder - 1, g + 1, z).isEmpty() && w.at(ladder - 1, g + 2, z).isEmpty() && !w.at(ladder - 1, g, z).isEmpty(), p.encode());
             assertTrue(w.at(ladder - 2, g, z).contains("_stairs") && w.at(ladder - 2, g + 1, z).isEmpty(), p.encode());
+        }
+    }
+
+    /** One walks into the wash house from every side and all round the pool, without getting wet. */
+    @Test
+    void theWashHouseIsOpenOnEverySide() {
+        for (BuildingParams p : sizes()) {
+            if (p.get(Params.FOUNTAIN) != Fountain.WASH_HOUSE) continue;
+            World w = new World(build(p, 0));
+            int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2;
+            // Only the floor of the house itself: not round it on the ground.
+            Set<Long> reached = Walker.walk((cx, cy, cz) -> cx < 0 || cz < 0 || cx >= w.v.width || cz >= w.v.length ? "minecraft:stone" : w.at(cx, cy, cz), 0, g, z, 10_000);
+            for (int[] at : new int[][]{{2, z}, {w.v.width - 3, z}, {w.v.width - 1, z}, {x, 2}, {x, 0}, {x, w.v.length - 3}, {x, w.v.length - 1}}) {
+                assertTrue(reached.contains(Walker.key(at[0], g, at[1])), p.encode() + ": " + at[0] + " " + at[1]);
+            }
+        }
+    }
+
+    /** Under a well one walks all the way round the pool and up to the chest, and nothing opens into the ground. */
+    @Test
+    void cisternsAreSealedAndCanBeWalkedRound() {
+        for (BuildingParams p : sizes()) {
+            if (!p.get(Params.FOUNTAIN).well()) continue;
+            World w = new World(build(p.set(Params.FUNCTIONAL_BLOCKS, true), 0));
+            int g = w.v.originY, z = w.v.originZ, x = w.v.width / 2, y = g - 7, edge = x + 2;
+            while (w.spring(edge, y - 1, z)) edge++;
+            Set<Long> reached = Walker.walk(w::at, edge, y, z, 10_000);
+            for (int cx = 0; cx < w.v.width; cx++) for (int cz = 0; cz < w.v.length; cz++) {
+                if (!Double.isNaN(Walker.stand(w::at, cx, y, cz))) assertTrue(reached.contains(Walker.key(cx, y, cz)), p.encode() + ": cut off at " + cx + " " + cz);
+                for (int cy = 0; cy < g - 1; cy++) {
+                    String s = w.at(cx, cy, cz);
+                    if (!s.contains("air") && !s.contains("water")) continue;
+                    for (int[] d : SIDES) assertTrue(!w.at(cx + d[0], cy, cz + d[1]).equals("minecraft:dirt"), p.encode() + ": open to the ground at " + cx + " " + cy + " " + cz);
+                    assertTrue(!w.at(cx, cy - 1, cz).equals("minecraft:dirt") && !w.at(cx, cy + 1, cz).equals("minecraft:dirt"), p.encode());
+                }
+            }
+            int chests = 0;
+            for (int cx = 0; cx < w.v.width; cx++) for (int cy = 0; cy < g; cy++) for (int cz = 0; cz < w.v.length; cz++) if (w.at(cx, cy, cz).startsWith("minecraft:chest")) {
+                chests++;
+                int front = cx - 1, at = cz;
+                while (!w.at(front, y, at).contains("air")) front--;
+                assertTrue(cx - front <= 2 && reached.contains(Walker.key(front, y, at)), p.encode());
+            }
+            assertEquals(1, chests, p.encode());
         }
     }
 }

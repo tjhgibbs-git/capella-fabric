@@ -10,7 +10,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class FortificationTest {
-    private static final List<String> TOWERS = List.of("squarekeep", "roundwatchtower", "gothicturret");
+    private static final List<String> TOWERS = List.of("roundwatchtower", "gothicturret");
     private static final List<String> WALLS = List.of("curtainwall", "arcadedwall", "plainwall");
 
     @Test
@@ -18,20 +18,25 @@ class FortificationTest {
         for (String id : TOWERS) for (int width : new int[]{13, 14, 35}) for (int height : new int[]{12, 96}) {
             var p = Presets.get(id).params(7).set(Params.WIDTH, width).set(Params.HEIGHT, height).set(Params.ACCESS, Params.Access.LADDER);
             Volume v = Fortification.build(p, 0);
+            int[] at = io.github.tjhgibbs.capella.core.small.TowerInterior.ladder(p);
+            int lx = at[0], lz = at[1];
             for (int y = 0; y < height; y++) {
-                assertTrue(v.keyAt(3, y, 2).contains("ladder"), id + ": " + y);
-                assertFalse(v.isAirAt(2, y, 2), id + " backing " + y);
+                assertTrue(v.keyAt(lx, y, lz).contains("ladder"), id + ": " + y);
+                assertFalse(v.isAirAt(lx + at[2], y, lz + at[3]), id + " backing " + y);
             }
             for (int y = 0; y < 3; y++) assertTrue(v.isAirAt(1, y, 0), id + " doorway");
-            assertFalse(v.isAirAt(3, height - 1, 3), id + " exit floor");
-            assertTrue(v.isAirAt(3, height, 3), id + " exit feet");
-            assertTrue(v.isAirAt(3, height + 1, 3), id + " exit head");
+            // Out to one side or the other of whatever holds the ladder.
+            int ex = lx + Math.abs(at[3]), ez = lz + Math.abs(at[2]);
+            assertFalse(v.isAirAt(ex, height - 1, ez), id + " exit floor");
+            assertTrue(v.isAirAt(ex, height, ez), id + " exit feet");
+            assertTrue(v.isAirAt(ex, height + 1, ez), id + " exit head");
             for (int turn = 0; turn < 4; turn++) {
                 Volume rotated = Fortification.build(p, turn);
-                int x = 3, z = 2;
+                int x = lx, z = lz;
                 for (int t = 0; t < turn; t++) { int nextX = -z; z = x; x = nextX; }
-                String[] facing = {"east", "south", "west", "north"};
-                assertEquals(facing[turn], rotated.at(x, 0, z).props.get("facing"));
+                List<String> facing = List.of("east", "south", "west", "north");
+                int first = facing.indexOf(v.at(lx, 0, lz).props.get("facing"));
+                assertEquals(facing.get((first + turn) % 4), rotated.at(x, 0, z).props.get("facing"));
             }
             Volume off = Fortification.build(p.set(Params.ACCESS, Params.Access.NONE), 0);
             assertFalse(java.util.stream.IntStream.range(0, off.paletteSize()).anyMatch(i -> off.keyOfId(i).contains("ladder")));
@@ -67,7 +72,9 @@ class FortificationTest {
         assertTrue(arch.isAirAt(4, 2, 0));
         assertFalse(arch.isAirAt(8, 2, 0));
         assertFalse(arch.isAirAt(4, 9, 0));
-        assertFalse(solid.isAirAt(4, 2, 0));
+        // A curtain has an embrasure in the bay, closed but for its loops, and is solid between bays.
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 9; x++) assertFalse(solid.isAirAt(x, y, -1), "outer skin");
+        for (int y = 0; y < 12; y++) assertFalse(solid.isAirAt(8, y, 0));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.tjhgibbs.capella.core.small;
 
 import io.github.tjhgibbs.capella.core.params.Params.BuildingType;
+import io.github.tjhgibbs.capella.core.small.ShipFittings.Kind;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -21,12 +22,14 @@ final class ShipRooms {
     private final ShipCastles castles;
     /** Lanes run at these distances from the centreline. */
     private final int lane0, lane1;
+    private final ShipFittings fittings;
 
     ShipRooms(Ship s, ShipCastles castles) {
         this.s = s;
         this.castles = castles;
         m = s.m;
         t = s.t;
+        fittings = new ShipFittings(s);
         lane0 = s.b >= 9 ? 3 : 0;
         lane1 = s.b >= 9 ? 4 : s.b >= 5 ? 1 : 0;
     }
@@ -37,11 +40,14 @@ final class ShipRooms {
             bulkhead(i, s.l * 30 / 100);
             bulkhead(i, s.l * 71 / 100);
         }
+        // The long halls under the castles are two rooms each.
+        for (int i = 0; i < s.aft.length; i++) if (s.aft[i] - castles.stern(i) >= 20) screen(s.weather + i * s.storey, (s.aft[i] + castles.stern(i)) / 2);
         for (int y : s.decks) lanes(y, 0, s.l - 1);
         for (int i = 1; i <= s.aft.length; i++) lanes(s.weather + i * s.storey, castles.stern(Math.min(i, s.aft.length - 1)), s.aft[i - 1]);
         for (int i = 1; i <= s.fore.length; i++) lanes(s.weather + i * s.storey, s.fore[i - 1], castles.stem());
         rooms();
         if (s.furnish) {
+            if (lane0 > 0) stations();
             for (int i = 0; i + 1 < s.decks.length; i++) {
                 int y = s.decks[i], high = s.decks[i + 1] - 1 - y;
                 if (i == s.decks.length - 2 && i > 0) berths(y, high);
@@ -67,9 +73,73 @@ final class ShipRooms {
     }
 
     private void ends(int y, int x0, int x1) {
-        for (int dir = 1; dir >= -1; dir -= 2) end:for (int x = dir > 0 ? x0 : x1; x >= x0 && x <= x1; x += dir) for (int z = 0; z < 4; z++) if (s.pass(x, y, z)) {
+        for (int dir = 1; dir >= -1; dir -= 2) end:for (int x = dir > 0 ? x0 : x1; x >= x0 && x <= x1; x += dir) for (int k = 0; k < 4; k++) {
+            // On a lane if there are two, to leave the middle for what stands there.
+            int z = lane0 > 0 ? 3 - k : k;
+            if (!s.pass(x, y, z)) continue;
             s.goals.add(new int[]{x, y, z});
             break end;
+        }
+    }
+
+    /** A partition across a cabin, open on the lanes, with the head of each opening framed. */
+    private void screen(int y, int want) {
+        if (s.b < 9) return;
+        int top = y + s.storey - 1;
+        for (int off = 0; off < 6; off++) for (int sign = -1; sign <= 1; sign += 2) {
+            int x = want + sign * off;
+            boolean ok = true;
+            for (int z = -s.b; z <= s.b; z++) ok &= m.air(x, y, z) ? !s.kept(x, y, z) || Math.abs(z) >= lane0 && Math.abs(z) <= lane1 : Math.abs(z) > lane1 + 1;
+            for (int z = lane0; z <= lane1; z++) for (int q = -1; q <= 1; q++) ok &= s.pass(x + q, y, z) && s.pass(x + q, y, -z);
+            if (!ok) continue;
+            for (int side = -1; side <= 1; side += 2) for (int a = side > 0 ? 0 : 1; a <= s.b && m.air(x, y, side * a); a++) for (int q = y; q < top; q++) {
+                boolean door = a >= lane0 && a <= lane1;
+                if (door && q < y + 2 || !m.air(x, q, side * a)) continue;
+                if (a == lane0 - 1 || a == lane1 + 1) s.log(x, q, side * a, t.wale(), "y");
+                else if (door || q == top - 1) s.log(x, q, side * a, t.wale(), "z");
+                else m.set(x, q, side * a, t.boards());
+            }
+            return;
+        }
+    }
+
+    /** What each deck of a broad ship is for, set out down the middle and, in the broadest, along the sides too. */
+    private void stations() {
+        int aft = s.l * 30 / 100, fore = s.l * 71 / 100, n = s.decks.length - 1;
+        int hold = s.decks[0], berth = s.decks[n - 1];
+        fittings.row(hold, 2, aft - 2, 0, 2, Kind.CASKS);
+        fittings.sides(hold, 2, aft - 2, lane1, 2, Kind.CASKS);
+        fittings.row(hold, fore + 2, s.l, 0, 2, Kind.CABLE);
+        if (n > 2) {
+            // The orlop: gunner and armourer aft, boatswain and carpenter amidships, the sick in the bows.
+            int orlop = s.decks[1];
+            fittings.row(orlop, 2, aft - 2, 0, 2, Kind.ARMOURER, Kind.PIKES);
+            fittings.sides(orlop, 2, aft - 2, lane1, 2, Kind.PIKES, Kind.CASKS);
+            fittings.row(orlop, aft + 2, fore - 2, 0, 3, Kind.CANVAS, Kind.CARPENTER, Kind.CABLE);
+            fittings.sides(orlop, aft + 2, fore - 2, lane1, 4, Kind.CARPENTER, Kind.CANVAS);
+            fittings.row(orlop, fore + 2, s.l, 0, 2, Kind.SICKBAY);
+            fittings.sides(orlop, fore + 2, s.l, lane1, 2, Kind.SICKBAY);
+        }
+        fittings.row(berth, 2, s.l, 0, 3, Kind.TABLE);
+        for (int i = 0; i < s.aft.length; i++) {
+            int y = s.weather + i * s.storey, x0 = castles.stern(i) + 2, x1 = s.aft[i] - 2;
+            if (i == s.aft.length - 1) {
+                fittings.row(y, x0 + 3, x1, 0, 2, Kind.TABLE, Kind.CHARTS);
+                fittings.sides(y, x0 + 4, x1, lane1, 2, Kind.CHARTS, Kind.TABLE);
+                continue;
+            }
+            if (i == 0) {
+                fittings.row(y, x0, x1, 0, 1, Kind.HELM, Kind.PIKES, Kind.TABLE, Kind.ARMOURER, Kind.CHARTS);
+                continue;
+            }
+            fittings.row(y, x0, x1, 0, 2, Kind.CHARTS, Kind.TABLE, Kind.PIKES);
+            fittings.sides(y, x0, x1, lane1, 3, Kind.CHARTS, Kind.ARMOURER, Kind.PIKES);
+        }
+        for (int i = 0; i < s.fore.length; i++) {
+            int y = s.weather + i * s.storey, x0 = s.fore[i] + 2, x1 = i == 0 ? s.l - 2 : castles.stem() - 1;
+            if (i == 0) fittings.row(y, x0, x1, 0, 2, Kind.HEARTH, Kind.TABLE, Kind.CASKS, Kind.CABLE);
+            else fittings.row(y, x0, x1, 0, 2, Kind.PIKES, Kind.ARMOURER);
+            fittings.sides(y, x0, x1, lane1, 2, i == 0 ? Kind.TABLE : Kind.PIKES, Kind.CASKS);
         }
     }
 
@@ -238,7 +308,8 @@ final class ShipRooms {
         }
         for (int i = 0; i < s.fore.length; i++) {
             int y = s.weather + i * s.storey, x0 = s.fore[i] + 1, x1 = i == 0 ? s.l - 2 : castles.stem() - 1;
-            if (i == 0 && carrack) galley(y, x0);
+            // A broad ship has her hearth in the middle of the deck.
+            if (i == 0 && carrack && lane0 == 0) galley(y, x0);
             if (lane0 > 0) for (int x = x0 + 1; x + 6 < x1; x++) if (table(x, y, 0, 5)) x += 8;
             for (int x = x0; x <= x1; x++) for (int side = -1; side <= 1; side += 2) {
                 int z = wall(x, y, side);
@@ -307,6 +378,16 @@ final class ShipRooms {
                 m.set(x, y, z, "minecraft:bookshelf");
                 if (s.storey > 4) m.set(x, y + 1, z, "minecraft:bookshelf");
             } else if (n == 3) m.set(x, y, z, sd > 0 ? "minecraft:chest" : "minecraft:barrel", "facing", Mason.dir(0, -sd));
+        }
+        if (side.applyAsInt(Math.max(0, x0)) - 1 <= lane1 && x1 - x0 >= 4) {
+            // So narrow a cabin has its things right aft, and one walks between them.
+            boolean clear = true;
+            for (int x = x0; x <= x0 + 1; x++) for (int z = -1; z <= 1; z++) clear &= s.pass(x, y, z) && m.air(x, y, z);
+            if (clear) {
+                bed(x0, y, -1, "red");
+                m.set(x0, y, 1, "minecraft:chest", "facing", "north");
+                m.set(x0 + 1, y, 1, "minecraft:bookshelf");
+            }
         }
         int desk = x0 + 2;
         if (s.b >= 6 && m.air(desk, y, 0) && m.air(desk, y, 1) && m.air(desk, y, -1) && m.air(desk, y + 1, 1)) {
@@ -426,6 +507,8 @@ final class ShipRooms {
             seats(y, x0, x1);
         }
         boolean cable = s.b < 7;
+        // Without a forecastle the cable comes in over the open bow.
+        if (s.fore.length == 0 && s.b >= 4) windlass(s.weather, s.main.x() + 4, s.l * 80 / 100);
         for (int i = 0; i < s.fore.length; i++) {
             int y = s.weather + (i + 1) * s.storey, x0 = s.fore[i] + 1;
             boolean head = i == s.fore.length - 1;
@@ -476,10 +559,12 @@ final class ShipRooms {
 
     /** The barrel that heaves the cable in, between its two bitts. */
     private boolean windlass(int y, int x0, int x1) {
-        int half = Math.min(3, s.b / 3);
+        int half = Math.max(2, Math.min(3, s.b / 3));
         for (int x = x1; x >= x0; x--) {
             boolean room = true;
             for (int z = -half; z <= half; z++) for (int dx = -1; dx <= 1; dx++) room &= m.air(x + dx, y, z) && s.full(x + dx, y - 1, z);
+            // And a way past it on both sides.
+            for (int z = half + 1; z <= half + 2; z++) for (int dx = -1; dx <= 1; dx++) room &= s.pass(x + dx, y, z) && s.pass(x + dx, y, -z);
             if (!room) continue;
             for (int z = -half; z <= half; z++) {
                 if (Math.abs(z) == half) for (int q = 0; q < 2; q++) s.log(x, y + q, z, t.wale(), "y");
@@ -552,7 +637,7 @@ final class ShipRooms {
             s.goals.add(new int[]{x, y, z + 2});
             for (int k = 2; k <= 3; k++) s.keep(x, y, z + k);
             // From the door to the lane.
-            for (int q = z + 2; q < 0; q++) s.keep(x, y, q);
+            for (int q = z + 2; q <= -lane0; q++) s.keep(x, y, q);
         }
     }
 

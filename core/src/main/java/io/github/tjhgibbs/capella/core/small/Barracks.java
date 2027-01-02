@@ -4,22 +4,28 @@ import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
 
 /**
- * A stone garrison block: buttressed walls with string courses at every floor, barred ground-floor
- * lights, crow-stepped gables, a slate roof on open trusses and an external chimney on the east
- * gable. Inside, an armoury by the arched entrance, a mess hall round the fireplace, and bunk
- * dormitories upstairs reached by a switchback stair against the north wall.
+ * A stone garrison block, after the long barracks of Berwick and the lodging ranges of the keeps' own courts: buttresses
+ * set out from the middle, barred lights below and shuttered ones above, crow-stepped gables, dormers in a slate roof and
+ * stacks on the cross walls. The cross walls carry fires with a doorway to either side, so every storey is a string of
+ * rooms with a way round each fire; a stair at both ends climbs them all, and ladders go on into the roof. Yard doors in
+ * the middle of both long sides meet in a cross passage. {@link BarrackRooms} says what each room is for.
  */
 final class Barracks extends Range {
-    /** Switchback stair bay: rows A and B against the north wall, x = S .. S+6, railed along row C. */
-    private static final int S = 1;
-    private final int rowA, rowB, rowC;
+    /** Bay lines that are stone walls right through the building, the same seen from both ends; none in a short one. */
+    final int[] cuts;
+    /** Whether the walls are far enough apart for a fire in a cross wall with a way past on both sides. */
+    final boolean twin;
+    /** Whether there is a floor in the roof, and its standing level. */
+    final boolean attic;
+    final int loft;
     private final Profile pitch = d -> d;
 
     Barracks(BuildingParams clamped) {
         super(clamped);
-        rowA = z0 + 1;
-        rowB = z0 + 2;
-        rowC = z0 + 3;
+        cuts = divisions();
+        twin = w >= 13;
+        attic = w >= 11 && (n > 1 || cuts.length > 0);
+        loft = level(n);
     }
 
     @Override
@@ -28,14 +34,38 @@ final class Barracks extends Range {
         floors(z0 + 1, z1 - 1);
         int peak = roof(h, pitch, false, this::stone);
         peak = Math.max(peak, crowSteps());
-        trusses(pitch, h);
+        if (attic) atticFloor();
+        else trusses(pitch, h);
         dormers();
+        for (int c : cuts) crossWall(c);
+        if (twin && cuts.length > 0) for (boolean far : new boolean[]{false, true}) hearths(far, peak);
         windows();
         entrance();
+        if (cuts.length > 0) yardDoors();
         fireplace(peak);
-        if (n > 1) stair();
-        if (furnish) furnish();
-        lights();
+        if (n > 1) {
+            switchback(false);
+            if (cuts.length > 0) switchback(true);
+            else ladder(posts[posts.length - 2], z1 - 1, 0, level(n - 1), "north");
+        }
+        if (attic) loftLadders();
+        new BarrackRooms(this).build();
+    }
+
+    /** From a standing level up to another, through the floors between. */
+    private void ladder(int x, int z, int from, int to, String facing) {
+        for (int y = from; y < to; y++) m.set(x, y, z, "minecraft:ladder", "facing", facing);
+    }
+
+    /** Where the ladders to the roof floor stand: one against the inner side of each outer cross wall. */
+    int[][] loftLadderFeet() {
+        if (cuts.length == 0) return new int[][]{{1, 0}};
+        int z = twin ? 0 : 2;
+        return new int[][]{{cuts[0] + 1, z}, {cuts[cuts.length - 1] - 1, z}};
+    }
+
+    private void loftLadders() {
+        for (int[] q : loftLadderFeet()) ladder(q[0], q[1], level(n - 1), loft, q[0] * 2 < l ? "east" : "west");
     }
 
     // ---- Shell --------------------------------------------------------------------------------
@@ -66,7 +96,7 @@ final class Barracks extends Range {
                 }
             }
         // String courses mark each floor; the eaves get a corbelled cornice on the long sides.
-        for (int i = 1; i < n; i++) band(level(i) - 1, true);
+        for (int i = 1; i < n; i++) band(level(i) - 1, i == 1);
         for (int x = -1; x <= l; x++) {
             trimStairs(x, h - 1, z0 - 1, "south", true);
             trimStairs(x, h - 1, z1 + 1, "north", true);
@@ -74,7 +104,8 @@ final class Barracks extends Range {
         // Buttresses on the bay lines of the long walls, weathered back under the cornice.
         for (int i = 1; i + 1 < posts.length; i++) {
             int x = posts[i];
-            if (i % 2 == 1 && posts.length > 3) continue;
+            // Every other bay line counted in from both ends.
+            if (Math.min(i, posts.length - 1 - i) % 2 == 1 && posts.length > 4) continue;
             for (int[] side : new int[][]{{z0 - 1, 1}, {z1 + 1, -1}}) {
                 for (int y = 0; y <= h - 3; y++) stone(x, y, side[0]);
                 trim(x, 0, side[0]);
@@ -83,15 +114,13 @@ final class Barracks extends Range {
         }
     }
 
-    private void band(int y, boolean gables) {
-        for (int x = -1; x <= l; x++) {
-            trimStairs(x, y, z0 - 1, "south", true);
-            trimStairs(x, y, z1 + 1, "north", true);
-        }
-        if (gables) for (int z = z0; z <= z1; z++) {
-            trimStairs(-1, y, z, "east", true);
-            trimStairs(l, y, z, "west", true);
-        }
+    /** A dressed course at each floor; only the lowest stands proud, as a thin shelf, so tall walls stay calm. */
+    private void band(int y, boolean proud) {
+        for (int x = 0; x < l; x++) for (int z = z0; z <= z1; z++)
+            if (x == 0 || x == l - 1 || z == z0 || z == z1) trim(x, y, z);
+        if (!proud) return;
+        for (int x = -1; x <= l; x++) for (int z = z0 - 1; z <= z1 + 1; z++)
+            if (x == -1 || x == l || z == z0 - 1 || z == z1 + 1) m.slab(x, y, z, s.trim.slab(seed, x, y, z, 0), true);
     }
 
     /** Crow-stepped parapets on both gables, two-block steps capped with slabs. Returns their top. */
@@ -100,7 +129,8 @@ final class Barracks extends Range {
         for (int x : new int[]{0, l - 1})
             for (int z = z0; z <= z1; z++) {
                 int d = depth(z);
-                int step = Math.min(dm, 2 * ((d + 1) / 2));
+                // The top step is always three or four broad, never a lone spike.
+                int step = d >= dm - 1 ? dm : 2 * ((d + 1) / 2);
                 int gt = h + pitch.rise(step) + 1 + (step == dm ? 1 : 0);
                 for (int y = roofLow(pitch, h, z); y <= gt; y++) stone(x, y, z);
                 for (int y = gt - 1; y <= gt; y++) if (y >= h) trim(x, y, z);
@@ -110,42 +140,141 @@ final class Barracks extends Range {
         return top;
     }
 
-    /**
-     * Gabled stone dormers on alternate bays of both slopes, over the top storey's windows: a
-     * glazed front rising from the wall face, cheeks down to the main roof, a ridged cap.
-     */
+    /** Gabled stone dormers on both slopes, one over the middle and the rest every other bay: a light and a place to stand at it. */
     private void dormers() {
-        if (dMax() < 4 || posts.length < 4) return;
-        for (int b = 1; b + 2 < posts.length; b += 2) {
-            int x = (posts[b] + posts[b + 1]) / 2;
+        int nb = posts.length - 1;
+        if (dMax() < 5) return;
+        for (int b = 1; b < nb - 1; b++) {
+            if (nb == 5 ? b == 2 : (b - nb / 2) % 2 != 0) continue;
+            // Two middle columns leave no place for one over the middle.
+            if (2 * b == nb - 1 && l % 2 == 0) continue;
+            int x = mid(b);
             for (int side : new int[]{-1, 1}) {
-                int wall = side < 0 ? z0 : z1;
-                // k counts inward from the eave overhang (k = 0) to where the cap meets the roof.
-                for (int k = 0; k <= 5; k++) {
-                    int z = wall + side * (1 - k);
+                int face = side < 0 ? z0 : z1;
+                // k counts inward from the eaves (0) to where the little ridge meets the roof.
+                for (int k = 0; k <= 4; k++) {
+                    int z = face + side * (1 - k);
                     for (int dx = -2; dx <= 2; dx++) {
-                        int cap = h + 5 - Math.abs(dx);
-                        if (Math.abs(dx) == 2) {
-                            if (k <= 3) m.stairs(x + dx, cap, z, s.roof.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
+                        int cap = h + 4 - Math.abs(dx);
+                        if (k >= cap - h + (dx == 0 ? 1 : 0)) {
+                            // The valley, where tiles facing two ways leave a slit: solid underneath.
+                            if (k == cap - h && k > 1) {
+                                m.set(x + dx, cap, z, roofing.block(seed, x + dx, cap, z, 0));
+                                m.set(x + dx, cap - 1, z, s.lining);
+                            }
                             continue;
                         }
                         if (dx == 0) {
-                            m.set(x, cap, z, s.roof.block(seed, x, cap, z, 0));
-                            if (k < 5) m.slab(x, cap + 1, z, s.ridge.slab(seed, x, cap + 1, z, 0), false);
-                        } else m.stairs(x + dx, cap, z, s.roof.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
-                        if (k == 0) continue;
-                        for (int y = h; y < cap; y++) {
-                            if (k == 1) {
-                                // Front face: a two-high light under a dressed head.
-                                if (dx == 0 && (y == h + 1 || y == h + 2)) m.set(x, y, z, "minecraft:glass_pane");
-                                else if (dx == 0 && y == h + 3 || dx == 0 && y == h) trim(x, y, z);
-                                else stone(x + dx, y, z);
-                            } else if (dx == 0) m.clear(x, y, z);
-                            else stone(x + dx, y, z);
+                            m.set(x, cap - 1, z, k <= 1 ? s.trim.block(seed, x, cap - 1, z, 0) : s.lining);
+                            if (k == 4) m.set(x, cap, z, roofing.block(seed, x, cap, z, 0));
+                            else m.slab(x, cap, z, roofing.slab(seed, x, cap, z, 0), false);
+                        } else m.stairs(x + dx, cap, z, roofing.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
+                        if (k == 0 || Math.abs(dx) == 2) continue;
+                        for (int y = h; y < (dx == 0 ? cap - 1 : cap); y++) {
+                            if (dx != 0) trim(x + dx, y, z);
+                            else if (k == 1 && y > h) m.set(x, y, z, "minecraft:glass_pane");
+                            else if (k == 1) trim(x, y, z);
+                            else if (y > h || !attic || loft <= h) m.clear(x, y, z);
                         }
                     }
                 }
             }
+        }
+    }
+
+    // ---- Cross walls and roof floor --------------------------------------------------------------
+
+    /** The standing height under the roof at {@code z}, from the roof floor to the sloping ceiling. */
+    int atticClear(int z) {
+        return roofLow(pitch, h, z) - 1 - loft;
+    }
+
+    /** A boarded floor in the roof, with collars overhead instead of beams at shin height. */
+    private void atticFloor() {
+        for (int x = 1; x < l - 1; x++) for (int z = z0 + 1; z < z1; z++) {
+            if (isPost(x)) log(x, loft - 1, z, "z");
+            else m.set(x, loft - 1, z, s.timber);
+        }
+        if (atticClear(Math.floorDiv(z0 + z1, 2)) < 4) return;
+        for (int x : posts) if (x > 0 && x < l - 1)
+            for (int z = z0 + 1; z < z1; z++) if (atticClear(z) > 3) log(x, loft + 3, z, "z");
+    }
+
+    /** One cross wall up to the roof floor, or to the rafters, with arched openings on every storey. */
+    private void crossWall(int c) {
+        boolean fire = twin && (c == cuts[0] || c == cuts[cuts.length - 1]);
+        for (int z = z0 + 1; z < z1; z++)
+            for (int y = 0; y < (attic ? loft : roofLow(pitch, h, z)); y++) stone(c, y, z);
+        for (int i = 0; i < n; i++) {
+            int y = level(i);
+            if (fire) for (int side : new int[]{-1, 1}) arch(c, y, side < 0 ? -3 : 2, side < 0 ? -2 : 3);
+            else arch(c, y, -1, 1);
+        }
+    }
+
+    private void arch(int c, int y, int za, int zb) {
+        for (int z = za; z <= zb; z++) for (int k = 0; k < 3; k++) m.clear(c, y + k, z);
+        trimStairs(c, y + 2, za, "north", true);
+        trimStairs(c, y + 2, zb, "south", true);
+        for (int z = za - 1; z <= zb + 1; z++) trim(c, y + 3, z);
+        for (int k = 0; k < 3; k++) {
+            trim(c, y + k, za - 1);
+            trim(c, y + k, zb + 1);
+        }
+    }
+
+    /** Fires one over another on the outer side of an outer cross wall, and their stack through the ridge. */
+    private void hearths(boolean far, int peak) {
+        int c = far ? cuts[cuts.length - 1] : cuts[0], b = far ? c + 1 : c - 1;
+        String wallward = far ? "west" : "east";
+        for (int y = 0; y <= peak; y++) for (int z = -1; z <= 1; z++) for (int x : new int[]{c, b}) stone(x, y, z);
+        for (int i = 0; i < n; i++) {
+            int y = level(i);
+            for (int z : new int[]{-1, 1}) for (int k = 0; k < 2; k++) trim(b, y + k, z);
+            for (int z = -1; z <= 1; z++) trim(b, y + 2, z);
+            m.clear(b, y + 1, 0);
+            m.set(b, y, 0, "minecraft:campfire", "lit", "true", "signal_fire", "false", "facing", far ? "east" : "west");
+            m.stairs(c, y + 1, 0, s.trim.stairs(seed, c, y + 1, 0, 0), wallward, true);
+        }
+        pots(Math.min(b, c), peak + 1);
+    }
+
+    /** A dressed rim on a stack two by three, and the smoke between its shoulders. */
+    private void pots(int x0, int y) {
+        for (int x = x0; x <= x0 + 1; x++) {
+            for (int z = -1; z <= 1; z++) trim(x, y - 1, z);
+            for (int z : new int[]{-1, 1}) m.slab(x, y, z, s.trim.slab(seed, x, y, z, 0), false);
+            m.set(x, y, 0, "minecraft:campfire", "lit", "true", "signal_fire", "false", "facing", "west");
+        }
+    }
+
+    /** The columns of the middle bay that are its door: one, or a pair where the building is an even number long. */
+    int[] yardDoorX() {
+        int a = (l - 1) / 2;
+        return l % 2 == 0 ? new int[]{a, a + 1} : new int[]{a};
+    }
+
+    /** A plank door in a dressed frame under a little gable, in the middle of both long sides. */
+    private void yardDoors() {
+        int[] xs = yardDoorX();
+        int a = xs[0] - 1, b = xs[xs.length - 1] + 1;
+        for (int z : new int[]{z0, z1}) {
+            int out = z == z0 ? z0 - 1 : z1 + 1;
+            String in = z == z0 ? "south" : "north";
+            for (int x = a; x <= b; x++) {
+                for (int y = 0; y <= 3; y++) {
+                    trim(x, y, z);
+                    m.clear(x, y, out);
+                }
+                trimStairs(x, 3, out, in, true);
+                m.set(x, -1, out, s.floorField.block(seed, x, -1, out, 0));
+            }
+            for (int x : new int[]{a - 1, b + 1}) {
+                for (int y = 0; y <= 2; y++) trim(x, y, out);
+                trimStairs(x, 3, out, in, false);
+            }
+            for (int x : xs) for (int y = 0; y <= 1; y++)
+                m.set(x, y, z, s.door, "facing", in, "half", y == 0 ? "lower" : "upper", "hinge", xs.length > 1 && (x == xs[0]) == (z == z0) ? "right" : "left", "open", "false");
         }
     }
 
@@ -155,27 +284,31 @@ final class Barracks extends Range {
             int lintel = L + 3;
             if (lintel > h - 1) continue;
             for (int b = 0; b + 1 < posts.length; b++) {
-                int x = (posts[b] + posts[b + 1]) / 2;
+                // In a building an even number long the middle light is a pair.
+                int from = mid(b), to = 2 * b == posts.length - 2 && l % 2 == 0 ? from + 1 : from;
                 for (int z : new int[]{z0, z1}) {
-                    for (int y = L + 1; y <= L + 2; y++) {
-                        if (i == 0) m.set(x, y, z, "minecraft:iron_bars");
-                        else m.set(x, y, z, "minecraft:glass_pane");
-                    }
-                    trim(x, L, z);
-                    trim(x, lintel, z);
                     int out = z == z0 ? z0 - 1 : z1 + 1;
                     String face = z == z0 ? "north" : "south", in = z == z0 ? "south" : "north";
-                    // Projecting sill and a pair of shutters folded back against the wall.
-                    if (i > 0) trimStairs(x, L, out, in, true);
-                    for (int dx : new int[]{-1, 1})
-                        if (m.air(x + dx, L + 1, out))
-                            for (int y = L + 1; y <= L + 2; y++)
-                                m.set(x + dx, y, out, s.timberTrapdoor, "facing", face, "open", "true", "half", "bottom");
+                    for (int x = from; x <= to; x++) {
+                        for (int y = L + 1; y <= L + 2; y++) m.set(x, y, z, i == 0 ? "minecraft:iron_bars" : "minecraft:glass_pane");
+                        trim(x, L, z);
+                        trim(x, lintel, z);
+                        // The first floor is the grand one: projecting sills, and shutters folded back against the wall.
+                        if (i == 1) trimStairs(x, L, out, in, true);
+                    }
+                    if (i == 1) for (int x : new int[]{from - 1, to + 1}) if (m.air(x, L + 1, out))
+                        for (int y = L + 1; y <= L + 2; y++)
+                            m.set(x, y, out, s.timberTrapdoor, "facing", face, "open", "true", "half", "bottom");
                 }
             }
             // Gable lights: either side of the door upstairs, clear of the chimney to the east.
-            if (i > 0) for (int z : new int[]{-2, 2}) gableLight(0, L, z);
+            if (i > 0) for (int z : new int[]{-3, 3}) gableLight(0, L, z);
             for (int z : new int[]{-3, 3}) if (i > 0 || z1 - z0 >= 12) gableLight(l - 1, L, z);
+        }
+        // Where the wall goes on above the roof floor, half-lights under the eaves.
+        if (attic && h - loft >= 2) for (int b = 0; b + 1 < posts.length; b++) for (int z : new int[]{z0, z1}) {
+            m.set(mid(b), loft, z, "minecraft:glass_pane");
+            trim(mid(b), loft + 1, z);
         }
         // A small light high in the west gable for the open roof.
         if (dMax() >= 4) for (int y = h + 1; y <= h + 2; y++) m.set(0, y, 0, "minecraft:glass_pane");
@@ -229,9 +362,9 @@ final class Barracks extends Range {
             for (int z = -3; z <= 3; z++) {
                 int y = eave + 3 - Math.abs(z);
                 if (z == 0) {
-                    m.set(x, y, z, s.roof.block(seed, x, y, z, 0));
-                    m.slab(x, y + 1, z, s.ridge.slab(seed, x, y + 1, z, 0), false);
-                } else m.stairs(x, y, z, s.roof.stairs(seed, x, y, z, 0), z < 0 ? "south" : "north", false);
+                    m.set(x, y, z, roofing.block(seed, x, y, z, 0));
+                    m.slab(x, y + 1, z, roofing.slab(seed, x, y + 1, z, 0), false);
+                } else m.stairs(x, y, z, roofing.stairs(seed, x, y, z, 0), z < 0 ? "south" : "north", false);
                 if (x >= -3) for (int gy = eave; gy < y; gy++) {
                     if (gy == eave && x > -3 && Math.abs(z) <= 1) m.set(x, gy, z, s.timber);
                     else stone(x, gy, z);
@@ -252,18 +385,13 @@ final class Barracks extends Range {
                     if (y == -1 || Math.abs(z) == 2 && y % 2 == 0) trim(x, y, z);
                     else stone(x, y, z);
                 }
-            trimStairs(l + 1, h, z, "west", false);
             if (Math.abs(z) == 2) {
-                trimStairs(l, h, z, z < 0 ? "south" : "north", false);
+                for (int x = l; x <= l + 1; x++) trimStairs(x, h, z, z < 0 ? "south" : "north", false);
                 continue;
             }
-            for (int y = h; y < top; y++) stone(l, y, z);
-            trim(l, top, z);
-            trimStairs(l + 1, top, z, "west", true);
+            for (int y = h; y < top; y++) for (int x = l; x <= l + 1; x++) stone(x, y, z);
         }
-        m.set(l, top + 1, -1, s.trim.wall(seed, l, top + 1, -1, 0));
-        m.set(l, top + 1, 1, s.trim.wall(seed, l, top + 1, 1, 0));
-        m.set(l, top + 1, 0, "minecraft:campfire", "lit", "true", "signal_fire", "false", "facing", "west");
+        pots(l, top);
         // Hearth.
         for (int z = -1; z <= 1; z++)
             for (int y = 0; y <= 1; y++) {
@@ -272,171 +400,24 @@ final class Barracks extends Range {
             }
         m.set(l, 0, 0, "minecraft:campfire", "lit", "true", "signal_fire", "false", "facing", "west");
         for (int z = -1; z <= 1; z++) trim(l - 1, 2, z);
-        for (int y = 0; y <= 1; y++) {
+        // In the narrowest the jambs would stand in the foot of the stair.
+        if (w >= 11) for (int y = 0; y <= 1; y++) {
             trim(l - 2, y, -2);
             trim(l - 2, y, 2);
         }
         for (int z = -2; z <= 2; z++) trimStairs(l - 2, 2, z, "east", true);
     }
 
-    // ---- Stair --------------------------------------------------------------------------------
-
-    /**
-     * Even flights climb east in row A, odd flights west in row B, landings at x = S and S+6.
-     * The floor above each flight is cut back for headroom and railed off along row C.
-     */
-    private void stair() {
-        boolean handrails = p.bool(Params.HANDRAILS);
-        for (int i = 0; i + 1 < n; i++) {
-            int L = level(i);
-            boolean east = i % 2 == 0;
-            int row = east ? rowA : rowB;
-            for (int k = 0; k <= 4; k++) {
-                int x = east ? S + 1 + k : S + 5 - k;
-                m.stairs(x, L + k, row, s.timberStairs, east ? "east" : "west", false);
-                for (int y = L; y < L + k; y++) m.set(x, y, row, s.timber);
-            }
-            for (int x = S + 2; x <= S + 4; x++) m.clear(x, L + 4, row);
-            // Guard the cut where the next storey's floor is safe to stand over it.
-            if (handrails) m.set(east ? S + 2 : S + 4, L + 5, row, s.timberTrapdoor, "facing", east ? "west" : "east", "open", "true", "half", "bottom");
-        }
-        if (handrails) for (int i = 1; i < n; i++)
-            for (int x = S + 1; x <= S + 5; x++) m.set(x, level(i), rowC, s.timberTrapdoor, "facing", "south", "open", "true", "half", "bottom");
-    }
-
-    // ---- Interior -----------------------------------------------------------------------------
-
-    private void furnish() {
-        armoury();
-        int east = l - 4;
-        if (n == 1) {
-            beds(0, 1, S + 8, east, h >= 6);
-            beds(0, -1, S + 8, east, h >= 6);
-            return;
-        }
-        mess(S + 8, east);
-        for (int i = 1; i < n; i++) {
-            int L = level(i);
-            if (n >= 3 && i == n - 1) {
-                officers(L);
-                continue;
-            }
-            beds(L, 1, 1, l - 2, true);
-            beds(L, -1, S + 8, l - 2, true);
-            for (int x = S + 7; x < l - 1; x++) m.set(x, L, 0, s.carpet);
-        }
-    }
-
-    /**
-     * The top floor of a tall block is the officers': single beds on the south side, and opposite
-     * them a writing desk, map table, book presses and a strongbox under the company colours.
-     */
-    private void officers(int L) {
-        beds(L, 1, 1, l - 2, false);
-        int zw = z0 + 1;
-        for (int x = S + 8; x < l - 2; x++) {
-            int r = (x - S - 8) % 6;
-            switch (r) {
-                case 0, 5 -> {
-                    m.set(x, L, zw, "minecraft:bookshelf");
-                    m.set(x, L + 1, zw, "minecraft:bookshelf");
-                }
-                case 1 -> m.set(x, L, zw, "minecraft:lectern", "facing", "south");
-                case 2 -> {
-                    m.set(x, L, zw, "minecraft:cartography_table");
-                    m.stairs(x, L, zw + 1, s.timberStairs, "south", false);
-                    m.set(x, L + 2, zw, "minecraft:red_wall_banner", "facing", "south");
-                }
-                case 3 -> m.set(x, L, zw, "minecraft:barrel", "facing", "up");
-                case 4 -> m.set(x, L, zw, "minecraft:chest", "facing", "south");
-                default -> {
-                }
-            }
-        }
-        for (int x = S + 7; x < l - 1; x++) m.set(x, L, 0, s.carpet);
-    }
-
-    /** Arms store along the south wall by the door: racks, a forge corner and banners above. */
-    private void armoury() {
-        int zw = z1 - 1;
-        String[][] kit = {
-                {"minecraft:barrel", "facing", "up"},
-                {"minecraft:smithing_table"},
-                {"minecraft:grindstone", "face", "floor", "facing", "east"},
-                {"minecraft:anvil", "facing", "east"},
-                {"minecraft:chest", "facing", "north"},
-                {"minecraft:fletching_table"},
-                {"minecraft:barrel", "facing", "up"}};
-        for (int i = 0; i < kit.length && 1 + i < l - 4; i++) {
-            String[] k = kit[i];
-            String[] props = java.util.Arrays.copyOfRange(k, 1, k.length);
-            m.set(1 + i, 0, zw, k[0], props);
-        }
-        for (int x : new int[]{2, 6}) m.set(x, 2, zw, "minecraft:red_wall_banner", "facing", "north");
-        // Racks of spears stood against the wall between the banners.
-        for (int x = 3; x <= 5; x++) m.set(x, 1, zw, "minecraft:lightning_rod", "facing", "up");
-        if (n == 1) {
-            int zn = z0 + 1;
-            for (int x = 1; x <= 6; x++) m.set(x, 0, zn, x % 3 == 0 ? "minecraft:chest" : "minecraft:barrel",
-                    x % 3 == 0 ? new String[]{"facing", "south"} : new String[]{"facing", "up"});
-        }
-    }
-
-    /** Trestle tables with benches either side, in runs of five with gaps to pass through. */
-    private void mess(int xa, int xb) {
-        for (int side : new int[]{-1, 1}) {
-            int wall = side > 0 ? z1 - 1 : z0 + 1;
-            for (int start = 2; ; start += 4) {
-                int bench1 = side * start, table = side * (start + 1), bench2 = side * (start + 2);
-                if (Math.abs(table) > Math.abs(wall)) break;
-                boolean second = Math.abs(bench2) < Math.abs(wall);
-                for (int x = xa; x <= xb; x++) {
-                    int r = (x - xa) % 6;
-                    if (r == 5) continue;
-                    m.slab(x, 0, table, s.timberSlab, true);
-                    m.stairs(x, 0, bench1, s.timberStairs, side > 0 ? "north" : "south", false);
-                    if (second) m.stairs(x, 0, bench2, s.timberStairs, side > 0 ? "south" : "north", false);
-                    if (r == 2) m.set(x, 1, table, "minecraft:candle", "candles", "3", "lit", "true");
-                }
-            }
-        }
-        // Company colours on the piers between the windows.
-        for (int x : posts)
-            if (x > xa && x < xb) {
-                m.set(x, 2, z0 + 1, "minecraft:red_wall_banner", "facing", "south");
-                m.set(x, 2, z1 - 1, "minecraft:red_wall_banner", "facing", "north");
-            }
-        // Cooking corner beside the hearth.
-        m.set(l - 3, 0, z1 - 1, "minecraft:smoker", "facing", "north");
-        m.set(l - 2, 0, z1 - 1, "minecraft:barrel", "facing", "up");
-        m.set(l - 3, 0, z0 + 1, "minecraft:crafting_table");
-        m.set(l - 2, 0, z0 + 1, "minecraft:barrel", "facing", "up");
-    }
-
-    private void lights() {
-        for (int i = 0; i < n; i++) {
-            int L = level(i);
-            if (i < n - 1) {
-                for (int b = 0; b + 1 < posts.length; b++) {
-                    int x = (posts[b] + posts[b + 1]) / 2;
-                    lantern(x, L + 3, 0, true);
-                }
-            } else {
-                for (int x : posts) if (x > 0 && x < l - 1) lantern(x, h - 1, 0, true);
-            }
-        }
-    }
-
     // ---- Materials ----------------------------------------------------------------------------
 
     @Override
     void roofStairs(int x, int y, int z, String facing) {
-        m.stairs(x, y, z, s.roof.stairs(seed, x, y, z, 0), facing, false);
+        m.stairs(x, y, z, roofing.stairs(seed, x, y, z, 0), facing, false);
     }
 
     @Override
     void roofBlock(int x, int y, int z) {
-        m.set(x, y, z, s.roof.block(seed, x, y, z, 0));
+        m.set(x, y, z, roofing.block(seed, x, y, z, 0));
     }
 
     @Override

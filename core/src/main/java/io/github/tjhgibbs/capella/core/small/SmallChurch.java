@@ -1,5 +1,6 @@
 package io.github.tjhgibbs.capella.core.small;
 
+import io.github.tjhgibbs.capella.core.blockstate.BlockState;
 import io.github.tjhgibbs.capella.core.blockstate.Blockstates;
 import io.github.tjhgibbs.capella.core.raster.RasterPass;
 import io.github.tjhgibbs.capella.core.detail.Detailer;
@@ -45,19 +46,19 @@ public final class SmallChurch {
         return switch (kind) {
             case CHAPEL -> new int[][]{{13, 45}, {9, 19}, {5, 14}};
             case PARISH -> new int[][]{{28, 80}, {11, 25}, {6, 16}};
-            case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}};
+            case TOWER -> new int[][]{{5, 13}, {5, 13}, {16, 48}};
         };
     }
 
     /** Built, normalised and turned; the volume's (0, 0, 0) is the door threshold. */
     public static Volume build(Spec spec, int turns) {
-        SmallChurch b = new SmallChurch(spec);
-        b.build();
-        Volume v = b.m.toVolume(turns);
+        SmallChurch b = of(spec);
+        Volume plain = b.m.toVolume(turns);
         // The church dresses its own plinth, courses and cornices; the detailer adds the rest.
         // A compact chapel keeps to one moulding course: no drip moulds, shafts or carved panels.
-        v = Detailer.detail(v, turns, Kits.small(spec.stone()), spec.seed(), 0, List.of(),
+        Volume v = Detailer.detail(plain, turns, Kits.small(spec.stone()), spec.seed(), 0, List.of(),
                 new Detailer.Options(false, false, false, !b.compact, !b.compact, !b.compact, false, true));
+        undress(v, plain, Math.floorMod(turns, 4));
         Normalize.normalizeVolume(v);
         // Explicit excavation cells survive sparse exports, which normally skip air.
         // Apply after masonry detail so negative-space cells cannot be mistaken for stone.
@@ -68,6 +69,60 @@ public final class SmallChurch {
                     RasterPass.DECORATION);
         }
         return v;
+    }
+
+    /** Built, but not yet dressed, turned or normalised. */
+    static SmallChurch of(Spec spec) {
+        SmallChurch b = new SmallChurch(spec);
+        b.build();
+        return b;
+    }
+
+    /**
+     * Takes the detailer's work off the walls inside: drip moulds keep off rain, and panels and shafts in a room this size leave
+     * no plain wall for the timber and the furniture to stand against. Nor does it get the west front, which is drawn to match
+     * on both sides of the door: panels cut wherever there is room for one would spoil that.
+     */
+    private static void undress(Volume v, Volume plain, int turns) {
+        // The way west, turned as the church is.
+        int wx = new int[]{-1, 0, 1, 0}[turns], wz = new int[]{0, -1, 0, 1}[turns];
+        int sx = v.sizeX, sy = v.sizeY, sz = v.sizeZ;
+        boolean[] out = new boolean[v.length()];
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        q.add(new int[]{v.minX - 1, v.minY, v.minZ});
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            // Never down: the hatch in a flat roof would let it into the tower.
+            for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                int x = c[0] + d[0], y = c[1] + d[1], z = c[2] + d[2];
+                if (!v.contains(x, y, z) || out[v.index(x, y, z)]) continue;
+                if (plain.contains(x, y, z) && !plain.isAirAt(x, y, z)) continue;
+                out[v.index(x, y, z)] = true;
+                q.add(new int[]{x, y, z});
+            }
+        }
+        for (int y = v.minY; y < v.minY + sy; y++) for (int z = v.minZ; z < v.minZ + sz; z++) for (int x = v.minX; x < v.minX + sx; x++) {
+            if (!plain.contains(x, y, z)) continue;
+            BlockState was = plain.isAirAt(x, y, z) ? null : plain.at(x, y, z), is = v.isAirAt(x, y, z) ? null : v.at(x, y, z);
+            if (was == null ? is == null : is != null && was.key().equals(is.key())) continue;
+            // On a face looking west: cut into it, or standing a block out from it.
+            boolean west = was != null ? !plain.contains(x + wx, y, z + wz) || out[v.index(x + wx, y, z + wz)]
+                    : out[v.index(x, y, z)] && plain.contains(x - wx, y, z - wz) && !plain.isAirAt(x - wx, y, z - wz);
+            if (west) {
+                if (was == null) v.setId(x, y, z, 0, RasterPass.NONE);
+                else v.set(x, y, z, was, RasterPass.DECORATION);
+                continue;
+            }
+            boolean open = false, room = was == null && !out[v.index(x, y, z)];
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                if (!v.contains(x + d[0], y, z + d[1])) open = true;
+                else if (out[v.index(x + d[0], y, z + d[1])]) open = true;
+                else if (!plain.contains(x + d[0], y, z + d[1]) || plain.isAirAt(x + d[0], y, z + d[1])) room = true;
+            }
+            if (out[v.index(x, y, z)] || !room || was != null && open) continue;
+            if (was == null) v.setId(x, y, z, 0, RasterPass.NONE);
+            else v.set(x, y, z, was, RasterPass.DECORATION);
+        }
     }
 
     // ---- frames -------------------------------------------------------------------------------
@@ -144,18 +199,29 @@ public final class SmallChurch {
     // ---- state --------------------------------------------------------------------------------
 
     private final Spec spec;
-    private final Style st;
-    private final Mason m;
-    private final double seed;
+    final Style st;
+    final Mason m;
+    final double seed;
+    /** The walls inside: the same stone with no moss and no odd light or dark block in it. */
+    final Style.Mix calm;
+    /** The outer walls: the palette, less moss and brick, which gather into patches that read as damage on a sound wall. */
+    final Style.Mix outer;
     private final int interiorVariant, sanctuaryRise, porchSide, porchDepth, porchWidth;
     private final long layoutSeed;
-    private final List<int[]> excavation = new ArrayList<>();
+    final List<int[]> excavation = new ArrayList<>();
     /** Ground cells of buttresses: the plinth runs along the walls and lets these rise through it. */
     private final Set<Long> buttressFeet = new HashSet<>();
     /** A building under eleven wide carries less dressing, so some plain wall is left. */
     private boolean compact;
     /** One glass for every nave light, so a wall's windows match. */
-    private String sideGlass;
+    String sideGlass;
+    private final ChurchRooms rooms;
+    /** Somewhere a visitor should be able to get to, for the tests. */
+    final List<ChurchKit.Place> places = new ArrayList<>();
+
+    void place(String name, int x, int y, int z) {
+        places.add(new ChurchKit.Place(name, x, y, z));
+    }
 
     private static long cell(int x, int z) {
         return ((long) x << 32) ^ (z & 0xffffffffL);
@@ -166,6 +232,9 @@ public final class SmallChurch {
         this.st = Style.of(spec.stone());
         this.seed = spec.seed();
         this.m = new Mason(spec.seed());
+        this.outer = st.wall.without("mossy_stone_bricks", "mud_bricks");
+        this.calm = st.wall.without("stone", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
+        this.rooms = new ChurchRooms(this);
         Random layout = new Random(spec.seed() ^ 0x434150454c4c41L);
         interiorVariant = layout.nextInt(6);
         sanctuaryRise = 1 + layout.nextInt(3);
@@ -185,24 +254,38 @@ public final class SmallChurch {
 
     // ---- materials ----------------------------------------------------------------------------
 
-    /** Darker, mossier courses at the foot of a wall. */
+    /** Darker courses at the foot of a wall. */
     private static double grad(int y) {
         return y <= 0 ? 0.22 : y <= 2 ? 0.12 : y <= 4 ? 0.05 : 0;
     }
 
-    private void wall(int x, int y, int z) {
-        m.set(x, y, z, st.wall.block(seed, x, y, z, grad(y)));
+    void wall(int x, int y, int z) {
+        m.set(x, y, z, outer.block(seed, x, y, z, grad(y)));
     }
 
-    private void trim(int x, int y, int z) {
+    void innerWall(int x, int y, int z) {
+        m.set(x, y, z, calm.block(seed, x, y, z, 0));
+    }
+
+    /** Dug out of the ground, and kept as air when pasted into it. */
+    void dig(int x, int y, int z) {
+        m.clear(x, y, z);
+        excavation.add(new int[]{x, y, z});
+    }
+
+    boolean flatTop() {
+        return spec.cap() == TowerCap.FLAT;
+    }
+
+    void trim(int x, int y, int z) {
         m.set(x, y, z, st.trim.block(seed, x, y, z, 0));
     }
 
-    private void trimStairs(int x, int y, int z, String facing, boolean top) {
+    void trimStairs(int x, int y, int z, String facing, boolean top) {
         m.stairs(x, y, z, st.trim.stairs(seed, x, y, z, 0), facing, top);
     }
 
-    private void trimWall(int x, int y, int z) {
+    void trimWall(int x, int y, int z) {
         m.set(x, y, z, st.trim.wall(seed, x, y, z, 0));
     }
 
@@ -217,7 +300,7 @@ public final class SmallChurch {
         if (spec.kind() == Kind.TOWER) {
             int t = odd(clamp(spec.width(), r[1][0], r[1][1]));
             int ht = clamp(spec.height(), r[2][0], r[2][1]);
-            tower(0, t, ht, true, 0);
+            tower(0, t, ht, true, 0, false);
             plinth();
             return;
         }
@@ -243,6 +326,7 @@ public final class SmallChurch {
         for (int i = 1; i < nave.bays.size() - 1; i++) nave.trusses.add(nave.bays.get(i));
 
         Hall chancel = null;
+        boolean vestry = false;
         if (parish) {
             int hvc = hv - 2;
             chancel = new Hall(F.CANON, naveU1 - 1, Math.max(naveU1 + 6, length - 1), hvc, Math.max(5, height - 2), pitch);
@@ -251,9 +335,21 @@ public final class SmallChurch {
             chancel.bays = bays(chancel.u0 + 1, chancel.u1);
             for (int i = 1; i < chancel.bays.size() - 1; i++) chancel.trusses.add(chancel.bays.get(i));
             hall(chancel);
-            dressSides(chancel, Set.of());
+            // In the angle of nave and chancel, across from the porch, wherever there is length and height for it.
+            // Without the porch the sides are asked to be plain, and it goes too.
+            vestry = spec.porch() && chancel.u1 - naveU1 >= 11 && ChurchRooms.vestryEaves(chancel) >= 2;
+            Set<Integer> covered = new HashSet<>();
+            if (vestry) for (int i = 0; i + 1 < chancel.bays.size(); i++)
+                if (chancel.bays.get(i) <= naveU1 + ChurchRooms.VESTRY) covered.add(-porchSide * (i + 1));
+            dressSides(chancel, covered);
             eastEnd(chancel);
             chancelInterior(chancel);
+            if (!vestry && chancel.u1 - chancel.u0 >= 13) {
+                // The plate has to be kept somewhere: behind the altar, out of sight.
+                int x = chancel.u1 - 2, y = 1;
+                while (!m.air(x, y, 0)) y++;
+                m.set(x, y, 0, "minecraft:chest", "facing", "west", "type", "single");
+            }
         }
 
         hall(nave);
@@ -264,18 +360,25 @@ public final class SmallChurch {
         }
         dressSides(nave, porchBay >= 0 ? Set.of(porchSide * (porchBay + 1)) : Set.of());
         if (chancel != null) {
+            if (vestry) rooms.vestry(chancel, naveU1 + 1, -porchSide);
             chancelArch(nave, chancel);
             cross(nave.u1, nave.ridge() + 1);
         } else {
             eastEnd(nave);
         }
         if (!towered) westFront(nave);
-        naveInterior(nave, chancel == null);
+        // A loft at the west end wherever there is height to stand on it, leading on to the ringers' floor if there is a tower.
+        int loft = towered ? ChurchRooms.RINGING : 4;
+        boolean gallery = height >= 8 && hv >= 5 && naveU1 - naveU0 >= loft + 15;
+        // A chapel with no lower end may have one under its altar.
+        boolean crypt = chancel == null && !towered && hv >= 5 && interiorVariant != 1 && interiorVariant != 4
+                && naveU1 - naveU0 - 3 >= ChurchRooms.CRYPT_LENGTH + (gallery ? 9 : 3);
+        naveInterior(nave, chancel == null, gallery ? loft : 0, crypt);
 
         if (porchBay >= 0) porch(nave, porchBay);
         if (towered) {
             int ht = Math.max((int) Math.round(height * 2.4), nave.ridge() + 8);
-            tower(0, towerSide, ht, false, nave.ridge());
+            tower(0, towerSide, ht, false, nave.ridge(), gallery);
         } else if (spec.belfry() == Belfry.BELLCOTE) {
             bellcote(nave);
         }
@@ -302,7 +405,8 @@ public final class SmallChurch {
                 boolean hi = h.wallHi && (u == h.u1 || u == h.u1 - 1);
                 boolean side = Math.abs(v) >= h.hv - 1;
                 if (!(lo || hi || side)) continue;
-                for (int y = 0; y < h.h; y++) wall(x, y, z);
+                boolean outer = Math.abs(v) == h.hv || h.wallLo && u == h.u0 || h.wallHi && u == h.u1;
+                for (int y = 0; y < h.h; y++) if (outer) wall(x, y, z); else innerWall(x, y, z);
             }
         }
         if (h.gableLo) gable(h, h.u0, 1);
@@ -324,7 +428,7 @@ public final class SmallChurch {
                 trimStairs(x, h.top(i) + 1, z, f.dv(v > 0 ? -1 : 1), false);
             }
             int xi = f.x(ue + inward, v), zi = f.z(ue + inward, v);
-            for (int y = h.h; y < h.low(i); y++) wall(xi, y, zi);
+            for (int y = h.h; y < h.low(i); y++) innerWall(xi, y, zi);
         }
         // Kneelers: the coping's foot, a block out over the corner.
         for (int s : new int[]{-1, 1}) trim(f.x(ue, s * h.hv), h.h, f.z(ue, s * h.hv));
@@ -340,6 +444,8 @@ public final class SmallChurch {
                 int x = f.x(u, v), z = f.z(u, v);
                 double eaves = Math.max(0, 0.18 - i * 0.05);
                 int skinTop = v == 0 ? h.ridge() - 1 : h.top(i) - 1;
+                // Boarded up from the wall plate to the rafters, so the wall's head is no ledge.
+                if (i == 2) for (int y = h.h; y < h.low(i); y++) m.set(x, y, z, truss || y == h.h ? st.timber : st.lining);
                 for (int y = h.low(i); y <= skinTop; y++) {
                     boolean underside = y == h.low(i) && Math.abs(v) <= h.hv - 1 && i > 0;
                     if (underside) m.set(x, y, z, truss ? st.timber : st.lining);
@@ -642,7 +748,7 @@ public final class SmallChurch {
         trim(fc.ox(0) + hx, ph + 1, fc.oz(0) + hz);
     }
 
-    private void door(int x, int y, int z, String facing) {
+    void door(int x, int y, int z, String facing) {
         m.set(x, y, z, st.door, "facing", facing, "half", "lower", "hinge", "left", "open", "false");
         m.set(x, y + 1, z, st.door, "facing", facing, "half", "upper", "hinge", "left", "open", "false");
     }
@@ -697,42 +803,42 @@ public final class SmallChurch {
         for (int x = nave.u1 - 1; x <= nave.u1; x++) {
             for (int z = -half; z <= half; z++) {
                 for (int y = 0; y <= ya; y++) m.clear(x, y, z);
-                m.set(x, 0, z, st.sanctuary.block(seed, x, 0, z, 0));
+                if (x < nave.u1) trimStairs(x, 0, z, "east", false);
+                else m.set(x, 0, z, st.sanctuary.block(seed, x, 0, z, 0));
             }
             if (half >= 1) {
                 trimStairs(x, ya, -half, "north", true);
                 trimStairs(x, ya, half, "south", true);
             }
-            for (int y = 1; y <= ya; y++) {
+            for (int y = x < nave.u1 ? 0 : 1; y <= ya; y++) {
                 trim(x, y, -half - 1);
                 trim(x, y, half + 1);
             }
         }
-        // Rood beam across the arch.
-        for (int z = -half; z <= half; z++) m.set(nave.u1 - 2, ya - 1, z, st.timberLog, "axis", "z");
+        rooms.screen(nave.u1, half, ya);
     }
 
+    /** One step up from the nave, and the altar up one or two more. */
     private void chancelInterior(Hall ch) {
-        int iz = ch.hv - 2;
-        int rise = Math.min(sanctuaryRise, Math.max(1, ch.h - 4));
-        int start = ch.u0 + 2;
-        for (int x = start; x <= ch.u1 - 2; x++) {
-            int top = Math.min(rise, x - start + 1) - 1;
-            for (int z = -iz; z <= iz; z++) {
-                for (int y = 0; y <= top; y++) m.set(x, y, z, st.sanctuary.block(seed, x, y, z, 0));
-                if (x - start < rise) trimStairs(x, top, z, "east", false);
-            }
+        int iz = ch.hv - 2, x0 = ch.u0 + 2, x1 = ch.u1 - 2;
+        int rise = 1 + Math.max(1, Math.min(Math.min(2, sanctuaryRise), ch.h - 6));
+        int back = x1 - x0 >= 9 ? 4 : 2;
+        rise = Math.max(2, Math.min(rise, x1 - back - x0));
+        int dais = x1 - back - (rise - 1);
+        for (int x = x0; x <= x1; x++) for (int z = -iz; z <= iz; z++) {
+            int top = Math.max(1, Math.min(rise, x - dais + 2));
+            boolean border = Math.abs(z) == iz || x == x0;
+            for (int y = 0; y < top; y++) m.set(x, y, z, (top == 1 && border ? st.floorBorder : st.sanctuary).block(seed, x, y, z, 0));
+            if (top > 1 && x - dais + 2 <= rise) trimStairs(x, top - 1, z, "east", false);
         }
-        int altarX = Math.min(ch.u1 - 2, Math.max(start + rise, ch.u1 - (interiorVariant % 2 == 0 ? 3 : 4)));
-        altar(altarX, rise, Math.min(1, iz - 1));
-        // Choir stalls face each other; keep the central route to the altar clear.
-        if (iz >= 2 && ch.u1 - start > 7) {
-            for (int x = start + rise + 1; x < altarX - 1; x++) {
-                for (int side : new int[]{-1, 1}) m.stairs(x, rise, side * iz, st.timberStairs,
-                        side > 0 ? "south" : "north", false);
-            }
+        altar(x1 - (x1 - x0 >= 9 ? 1 : 0), rise, Math.min(1, iz - 1));
+        // Choir stalls face each other; the way to the altar between them stays clear, and the way to the vestry door.
+        if (iz >= 2) for (int x = x0 + 2; x < dais - 1; x++) for (int side : new int[]{-1, 1}) {
+            m.stairs(x, 1, side * iz, st.timberStairs, side > 0 ? "south" : "north", false);
         }
         trusses(ch, rise);
+        place("chancel", x0 + 1, 1, 0);
+        if (x1 - x0 >= 4) place("altar step", x1 - (x1 - x0 >= 9 ? 2 : 1), rise, 0);
     }
 
     private void altar(int x, int y, int half) {
@@ -745,12 +851,12 @@ public final class SmallChurch {
 
     // ---- nave interior -------------------------------------------------------------------------
 
-    private void naveInterior(Hall h, boolean sanctuary) {
+    /** @param loft the level of the west loft, or none */
+    private void naveInterior(Hall h, boolean sanctuary, int loft, boolean crypt) {
         int iz = h.hv - 2, ix0 = h.u0 + 2, ix1 = h.u1 - 2;
         int aisle = iz >= 5 ? 1 : 0;
         boolean sunken = (interiorVariant == 1 || interiorVariant == 4) && iz >= 3 && ix1 - ix0 >= 12;
-        boolean gallery = (interiorVariant == 2 || interiorVariant == 4 || interiorVariant == 5)
-                && h.h >= 8 && ix1 - ix0 >= 14 && iz >= 3;
+        boolean gallery = loft > 0;
         int depth = interiorVariant == 4 ? 3 : 2;
         int start = ix0 + (gallery ? 6 : 3), end = ix1 - (sanctuary ? 6 : 3);
         if (end - start < depth * 2 + 1) sunken = false;
@@ -794,49 +900,65 @@ public final class SmallChurch {
                 }
             }
             altar(ix1 - 1, rise, Math.min(1, iz - 1));
+            // With no crypt and no vestry to keep it in, the plate is out of sight behind the altar.
+            if (!crypt && iz >= 2) m.set(ix1, rise, 0, "minecraft:chest", "facing", "west", "type", "single");
         }
-        if (gallery) balcony(ix0, iz);
-        // A font or lectern changes the west-end arrangement as well as the seating.
-        int fx = ix0 + 1, fz = -iz + 1;
-        if (interiorVariant % 2 == 0) {
-            m.set(fx, 0, fz, "minecraft:water_cauldron", "level", "3");
-        } else m.set(fx, 0, fz, "minecraft:lectern", "facing", "east");
+        if (crypt) rooms.crypt(ix1, iz, -porchSide);
+        if (gallery) {
+            rooms.loft(ix0, iz, loft, -porchSide, h.h >= loft + 5 && interiorVariant % 2 == 0);
+            place("loft", ix0 + 2, loft, 0);
+        }
+        // The font by the door, on a stone stem, and across from it a bookstand.
+        int fx = ix0 + 1, fz = porchSide * (iz - 1);
+        if (iz >= 3) {
+            m.set(fx, 0, fz, st.plinth.block(seed, fx, 0, fz, 0));
+            m.set(fx, 1, fz, "minecraft:water_cauldron", "level", "3");
+            m.set(fx, 0, -fz, "minecraft:lectern", "facing", "east");
+        } else m.set(fx, 0, fz, "minecraft:water_cauldron", "level", "3");
+        if (iz >= 4 && !sunken && ix1 - ix0 >= 16) pulpit(ix1 - (sanctuary ? 8 : 4), porchSide * (iz - 1));
         trusses(h, 0);
+        place("nave", ix0 + (gallery ? 9 : 3), sunken && !gallery ? -1 : sunken ? -depth : 0, 1);
     }
 
-    /** A west loft with a stair beside the side walk, supported deck, and attached trapdoor rail. */
-    private void balcony(int x0, int iz) {
-        int deck = 4, end = x0 + 4;
-        for (int x = x0; x <= end; x++) {
-            for (int z = -iz; z <= iz; z++) m.set(x, deck - 1, z, st.timber);
-        }
-        for (int z : new int[]{-iz + 1, iz - 1}) {
-            for (int y = 0; y < deck - 1; y++) m.set(end, y, z, st.timberLog, "axis", "y");
-        }
-        // The loft stair runs along the side opposite the porch so a west-bay side door stays clear.
-        int side = -porchSide;
-        int lane = side * (iz - 1);
-        for (int k = 0; k < deck; k++) {
-            int x = end + deck - k;
-            for (int z : new int[]{lane, side * iz}) {
-                for (int y = 0; y < k; y++) m.set(x, y, z, st.timber);
-                m.stairs(x, k, z, st.timberStairs, "west", false);
-                for (int y = k + 1; y <= k + 3; y++) m.clear(x, y, z);
-            }
-        }
-        for (int z = -iz; z <= iz; z++) {
-            if (z == lane || z == side * iz) continue;
-            m.set(end, deck, z, st.timberTrapdoor, "facing", "west", "open", "true", "half", "bottom");
-        }
-        for (int z = -iz + 1; z <= iz - 1; z++) {
-            m.stairs(x0 + 1, deck, z, st.timberStairs, "west", false);
-        }
+    /** A tub of oak on a stem, with two steps up to it from the east. */
+    private void pulpit(int x, int z) {
+        for (int i = -1; i <= 3; i++) for (int y = 0; y <= 4; y++) m.clear(x + i, y, z);
+        m.set(x, 0, z, st.timberLog, "axis", "y");
+        m.set(x, 1, z, st.timber);
+        m.set(x + 1, 0, z, st.timber);
+        m.stairs(x + 1, 1, z, st.timberStairs, "west", false);
+        m.stairs(x + 2, 0, z, st.timberStairs, "west", false);
+        int in = -Integer.signum(z);
+        m.set(x - 1, 2, z, st.timberTrapdoor, "facing", "west", "open", "true", "half", "bottom");
+        m.stairs(x - 1, 1, z, st.timberStairs, "east", true);
+        m.set(x, 2, z + in, st.timberTrapdoor, "facing", Mason.dir(0, in), "open", "true", "half", "bottom");
+        m.stairs(x, 1, z + in, st.timberStairs, Mason.dir(0, -in), true);
+        place("pulpit", x, 2, z);
     }
 
     /** Tie beam and king post at every truss, with a lantern under the beam where it clears heads. */
     private void trusses(Hall h, int floor) {
         int iz = h.hv - 2;
+        int q = iz >= 7 ? (int) Math.round(iz * 0.55) : 0;
         for (int x : h.trusses) {
+            // On a post against each wall, standing on a corbel between the windows, with a brace up to the beam.
+            int foot = Math.max(floor + 3, h.h - 4);
+            if (foot <= h.h - 3) for (int s : new int[]{-1, 1}) {
+                for (int y = foot; y <= h.h - 2; y++) m.setIfAir(x, y, s * iz, st.timberLog, "axis", "y");
+                if (m.air(x, foot - 1, s * iz)) trimStairs(x, foot - 1, s * iz, Mason.dir(0, s), true);
+                if (iz >= 3 && m.air(x, h.h - 2, s * (iz - 1))) m.stairs(x, h.h - 2, s * (iz - 1), st.timberStairs, Mason.dir(0, s), true);
+            }
+            // A broad one is a timber hall with aisles: no beam crosses twenty blocks without a post under it.
+            if (q > 0) for (int s : new int[]{-1, 1}) {
+                int z = s * q, y = h.h - 2;
+                for (; m.air(x, y, z) || m.is(x, y, z, st.timberStairs); y--) m.set(x, y, z, st.timberLog, "axis", "y");
+                trim(x, y + 1, z);
+                for (int d : new int[]{-1, 1}) {
+                    if (m.air(x, h.h - 2, z + d)) m.stairs(x, h.h - 2, z + d, st.timberStairs, Mason.dir(0, -d), true);
+                    if (m.air(x + d, h.h - 2, z)) m.stairs(x + d, h.h - 2, z, st.timberStairs, Mason.dir(-d, 0), true);
+                }
+                for (y = h.h; m.air(x, y, z); y++) m.set(x, y, z, st.timberLog, "axis", "y");
+            }
             for (int z = -iz; z <= iz; z++) m.set(x, h.h - 1, z, st.timberLog, "axis", "z");
             int ridgeLow = h.low(h.hv + 1);
             for (int y = h.h; y < ridgeLow; y++) m.set(x, y, 0, st.timberLog, "axis", "y");
@@ -864,6 +986,9 @@ public final class SmallChurch {
         body.wallLo = false;
         hall(body);
         dressSidesPorch(body);
+        // The nave's courses run along the wall before the porch is there; none may be left across the way in.
+        for (int u = 1; u <= porchDepth; u++) for (int v = -hvp + 2; v <= hvp - 2; v++) for (int y = 0; y <= 2; y++) m.clear(f.x(u, v), y, f.z(u, v));
+        for (int u = 1; u <= porchDepth + 1; u++) place("porch", f.x(u, 0), 0, f.z(u, 0));
         // Open archway in the gable end.
         Face front = new Face(f.x(porchDepth, 0), f.z(porchDepth, 0), f.vx(), f.vz(), f.ux(), f.uz());
         for (int t = -1; t <= 1; t++) {
@@ -898,16 +1023,20 @@ public final class SmallChurch {
 
     // ---- tower --------------------------------------------------------------------------------
 
+    /** The course a tower's bell floor is laid in. */
+    static int bellFloor(int ht) {
+        return Math.max((int) Math.round(ht * 0.4) + 4, ht - Math.max(6, (int) Math.round(ht * 0.26)));
+    }
+
     /**
      * A west tower (or a free-standing one): two-thick walls in three stages divided by string
      * courses, angle buttresses, a louvred belfry with a bell, and a spire, pyramid or parapet.
      */
-    private void tower(int x0, int t, int ht, boolean free, int naveRidge) {
+    private void tower(int x0, int t, int ht, boolean free, int naveRidge, boolean loft) {
         int th = (t - 1) / 2;
         int x1 = x0 + t - 1;
         int s1 = (int) Math.round(ht * 0.4);
-        int belfry = Math.max(6, (int) Math.round(ht * 0.26));
-        int s2 = Math.max(s1 + 4, ht - belfry);
+        int s2 = bellFloor(ht);
         if (!free) s2 = Math.max(s2, naveRidge + 1);
         for (int x = x0; x <= x1; x++) {
             for (int z = -th; z <= th; z++) {
@@ -917,6 +1046,7 @@ public final class SmallChurch {
                     if (shell) wall(x, y, z);
                     else m.clear(x, y, z);
                 }
+                if (shell && x > x0 && x < x1 && Math.abs(z) < th) for (int y = 0; y < ht; y++) innerWall(x, y, z);
                 if (!shell) {
                     for (int y : new int[]{s1, s2}) m.set(x, y, z, st.timber);
                     // The tower's roof, laid in the roofing stone under the parapet or the spire.
@@ -924,11 +1054,9 @@ public final class SmallChurch {
                 }
             }
         }
-        // Ladder up the north inner wall, through hatches in the floors.
-        int lx = x0 + 2, lz = -(th - 2);
-        for (int y = 0; y < ht - 1; y++) {
-            m.set(lx, y, lz, "minecraft:ladder", "facing", "south");
-        }
+        // A low tower has no height for the storeys a church tower is given, and keeps its ladder from floor to floor.
+        boolean low = s1 < ChurchRooms.RINGING + 4;
+        if (low) ladder(x0, th, ht, s2);
         // Angle buttresses at the corners that stand free.
         for (int sz : new int[]{-1, 1}) {
             towerButtress(x0, sz * th, -1, 0, s1, s2);
@@ -963,16 +1091,21 @@ public final class SmallChurch {
             // Stage two: a single lancet on the faces the nave does not hide.
             int lo = i == 0 ? ph + 4 : s1 + 2;
             int hi = (i == 0 ? s1 : s2) - 2;
+            // A broad west tower tells the time over its door.
+            boolean clock = !low && i == 0 && th >= 4 && s2 - s1 >= 10;
+            if (clock) rooms.dial(fc, s2 - 5);
             if (i == 0 && hi - lo >= 2) window(fc, 0, 1, lo, hi, st.glassPlain, false);
-            if (!east || free) {
-                if (s2 - 2 - (s1 + 2) >= 2) window(fc, 0, 1, s1 + 2, s2 - 2, st.glassPlain, false);
+            // In the smallest tower the ladder goes up the middle of the north wall, so that one stays blind.
+            if ((!east || free) && !(i == 1 && th < 3)) {
+                int top = clock ? s2 - 10 : s2 - 2;
+                if (top - (s1 + 2) >= (clock ? 1 : 2)) window(fc, 0, 1, s1 + 2, top, st.glassPlain, false);
             }
             belfryOpenings(fc, th, s2 + 2, ht - 3);
         }
-        // The bell, hung from a beam.
+        // The bell, hung from a beam; a broad west tower has a frame of its own for two.
         int bx = x0 + th;
-        for (int x = x0 + 2; x <= x1 - 2; x++) m.set(x, s2 + 4, 0, st.timberLog, "axis", "x");
-        m.set(bx, s2 + 3, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
+        if (low || th < 4) for (int x = x0 + 2; x <= x1 - 2; x++) m.set(x, s2 + 4, 0, st.timberLog, "axis", "x");
+        if (low || th < 4) m.set(bx, s2 + 3, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
 
         switch (spec.cap() == null ? TowerCap.SPIRE : spec.cap()) {
             case FLAT -> parapet(x0, x1, th, ht);
@@ -984,6 +1117,27 @@ public final class SmallChurch {
             case SADDLEBACK -> saddleback(x0, x1, th, ht);
             default -> spire(x0 + th, th, ht, th * 2 + 2, false);
         }
+        if (low) {
+            rooms.lowTower(th, ht, s1, s2);
+            return;
+        }
+        rooms.tower(th, ht, s1, s2, loft);
+        place("ringing chamber", th, ChurchRooms.RINGING, th > 3 ? 1 : 0);
+        place("clock chamber", th + 1, s1 + 1, 0);
+        place("belfry", th, s2 + 1, th > 3 ? th - 3 : 0);
+        place("tower top", th, ht, th > 3 ? 2 : 1);
+    }
+
+    /**
+     * The ladder on the north inner wall, through a hatch in every floor and out under the sky or into the roof. It climbs in
+     * the corner as far as the bells; there, in a small tower, the corner is an opening with nothing to fix a ladder to, so the
+     * last one goes up the solid pier between the two lights.
+     */
+    void ladder(int x0, int th, int ht, int bells) {
+        int corner = x0 + 2, pier = th < 5 ? x0 + th : corner, z = -(th - 2);
+        for (int y = 0; y <= bells; y++) m.set(corner, y, z, "minecraft:ladder", "facing", "south");
+        // The smallest tower has room for the ladder or the bell over it, not both.
+        for (int y = bells + 1; y < (th < 3 ? bells + 3 : ht); y++) m.set(pier, y, z, "minecraft:ladder", "facing", "south");
     }
 
     /** A saddleback: a steep little gabled roof on the tower, its gables east and west with a cross on each. */
@@ -1106,6 +1260,8 @@ public final class SmallChurch {
                     if (!inSpire(dx, dz, k, th, height, broach, octagon)) continue;
                     boolean shell = !inSpire(dx + 1, dz, k, th, height, broach, octagon) || !inSpire(dx - 1, dz, k, th, height, broach, octagon)
                             || !inSpire(dx, dz + 1, k, th, height, broach, octagon) || !inSpire(dx, dz - 1, k, th, height, broach, octagon);
+                    // And whatever carries the next, narrower course, so that every ring rests on the one below.
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) shell |= !inSpire(dx + d[0], dz + d[1], k + 1, th, height, broach, octagon);
                     if (!shell) continue;
                     int x = cx + dx, z = dz;
                     if (!inSpire(dx, dz, k + 1, th, height, broach, octagon)) {

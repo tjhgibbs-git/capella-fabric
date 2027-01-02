@@ -240,24 +240,28 @@ final class Ship {
                 from = g;
                 continue;
             }
+            // Along what is kept already as far as may be, so that it runs down the lanes and leaves the rest of the deck for furniture.
             java.util.Map<Long, int[]> back = new java.util.HashMap<>();
+            java.util.Map<Long, Integer> cost = new java.util.HashMap<>();
             ArrayDeque<int[]> q = new ArrayDeque<>();
             q.add(from);
-            back.put(key(from[0], y, from[2]), from);
+            cost.put(key(from[0], y, from[2]), 0);
             while (!q.isEmpty()) {
                 int[] c = q.poll();
-                if (c[0] == g[0] && c[2] == g[2]) {
-                    for (; c != from; c = back.get(key(c[0], y, c[2]))) keep(c[0], y, c[2]);
-                    break;
-                }
-                // Along the ship first, so that the way runs down a lane.
+                int so = cost.get(key(c[0], y, c[2]));
                 for (int[] n : new int[][]{{c[0] + 1, y, c[2]}, {c[0] - 1, y, c[2]}, {c[0], y, c[2] + 1}, {c[0], y, c[2] - 1}}) {
-                    if (!back.containsKey(key(n[0], y, n[2])) && pass(n[0], y, n[2])) {
-                        back.put(key(n[0], y, n[2]), c);
-                        q.add(n);
-                    }
+                    if (!pass(n[0], y, n[2])) continue;
+                    boolean known = kept(n[0], y, n[2]);
+                    int to = so + (known ? 0 : 1);
+                    if (to >= cost.getOrDefault(key(n[0], y, n[2]), Integer.MAX_VALUE)) continue;
+                    cost.put(key(n[0], y, n[2]), to);
+                    back.put(key(n[0], y, n[2]), c);
+                    if (known) q.addFirst(n);
+                    else q.addLast(n);
                 }
             }
+            if (!back.containsKey(key(g[0], y, g[2]))) continue;
+            for (int[] c = g; c[0] != from[0] || c[2] != from[2]; c = back.get(key(c[0], y, c[2]))) keep(c[0], y, c[2]);
         }
     }
 

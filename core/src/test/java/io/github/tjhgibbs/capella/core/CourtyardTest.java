@@ -35,17 +35,20 @@ class CourtyardTest {
                 Walker.World w = world(v);
                 Set<Long> seen = Walker.walk(w, 0, 0, 0, 1_000_000);
                 assertTrue(seen.size() > 40, tag + " way in, " + seen.size());
-                boolean ladder = v.palette().stream().anyMatch(s -> s.contains("ladder"));
-                if (ladder) {
+                // The east side has a stair; only the tightest walks make do with a ladder there too.
+                boolean stair = false;
+                for (int x = v.width / 2; x < v.width; x++) for (int z = -v.originZ; z < v.length - v.originZ; z++) stair |= w.at(x, 1, z).contains("half=bottom") && w.at(x, 1, z).contains("facing=south") && w.at(x, 2, z + 1).contains("facing=south");
+                if (!stair) {
                     assertTrue(Math.min(size[0], size[1]) < 29, tag + " has room for a stair");
                     continue;
                 }
-                int levels = floors + (top == Params.CourtTop.TERRACE ? 1 : 0);
+                // The topmost is the terrace, or the loft under the roof.
+                int levels = floors + 1;
                 for (int f = 0; f < levels; f++) {
                     int y = f * size[2], stand = 0, got = 0;
                     StringBuilder missed = new StringBuilder();
                     for (int x = 1; x < v.width; x++) for (int z = -v.originZ; z < v.length - v.originZ; z++) {
-                        if (Double.isNaN(Walker.stand(w, x, y, z)) || w.at(x, y, z).contains("slab")) continue;
+                        if (Double.isNaN(Walker.stand(w, x, y, z)) || w.at(x, y, z).contains("ladder") || w.at(x, y, z).contains("slab")) continue;
                         String below = w.at(x, y - 1, z);
                         // Standing on a hedge or a stair tread is not standing on the floor.
                         if (below.contains("leaves") || below.contains("stairs") || below.contains("grass")) continue;
@@ -68,6 +71,50 @@ class CourtyardTest {
             boolean covered = false;
             for (int y = 2; y < 30; y++) covered |= !Walker.clear(w.at(x, y, 0));
             assertTrue(covered, "covered at " + x);
+        }
+    }
+
+    /** The slanted roofs of the eight- and six-sided courts once had gaps between their tiles, and the loft none in some walls. */
+    @Test
+    void theLoftIsShutAgainstTheWeather() {
+        for (Params.CourtShape shape : Params.CourtShape.values()) for (int[] size : new int[][]{{17, 17, 5}, {33, 33, 6}, {41, 41, 7}, {61, 45, 8}}) {
+            BlockVolume v = BuildingGenerator.generate(court(shape, size[0], size[1], size[2], 2, Params.CourtTop.ROOF)).volume();
+            Walker.World w = world(v);
+            int y = 2 * size[2], cells = 0;
+            for (int x = 1; x < v.width; x++) for (int z = -v.originZ; z < v.length - v.originZ; z++) {
+                if (Double.isNaN(Walker.stand(w, x, y, z)) || !covered(w, v, x, y, z)) continue;
+                cells++;
+                for (int up = 0; up <= 1; up++) for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    for (int a = x, b = z; w.at(a, y + up, b).isEmpty() || w.at(a, y + up, b).endsWith(":air"); a += d[0], b += d[1])
+                        assertTrue(covered(w, v, a, y + up, b), shape + " " + size[0] + "x" + size[1] + " open at " + a + "," + (y + up) + "," + b);
+                }
+            }
+            assertTrue(cells > 20, shape + " loft " + cells);
+        }
+    }
+
+    private static boolean covered(Walker.World w, BlockVolume v, int x, int y, int z) {
+        for (int up = y + 1; up < v.height; up++) if (!w.at(x, up, z).isEmpty() && !w.at(x, up, z).endsWith(":air")) return true;
+        return false;
+    }
+
+    /** Something to find on every floor, and not the same thing on each. */
+    @Test
+    void everyStoreyIsFurnishedForItsOwnUse() {
+        for (Params.CourtShape shape : Params.CourtShape.values()) {
+            BlockVolume v = BuildingGenerator.generate(court(shape, 41, 41, 7, 3, Params.CourtTop.ROOF).set(Params.FUNCTIONAL_BLOCKS, true)).volume();
+            Set<Set<String>> kinds = new java.util.HashSet<>();
+            for (int f = 0; f <= 3; f++) {
+                int y = f * 7 + v.originY;
+                Set<String> found = new java.util.TreeSet<>();
+                for (int x = 0; x < v.width; x++) for (int z = 0; z < v.length; z++) {
+                    String n = v.get(x, y, z).replaceFirst("\\[.*", "").replace("minecraft:", "");
+                    if (n.matches("chest|barrel|lectern|bookshelf|.*_bed|loom|crafting_table|stonecutter|smithing_table|water_cauldron")) found.add(n);
+                }
+                assertTrue(found.size() >= 2, shape + " floor " + f + " " + found);
+                kinds.add(found);
+            }
+            assertEquals(4, kinds.size(), shape + " " + kinds);
         }
     }
 

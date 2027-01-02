@@ -38,8 +38,26 @@ final class QuayDeck {
         else parapet();
         cranes();
         if (k.sheds) sheds();
+        cresset();
         edgeFurniture();
         goods();
+    }
+
+    /** A fire basket on a stepped pillar near the end of a quay that has no head: the mark a pilot steers for. */
+    private void cresset() {
+        int x = k.l - 4;
+        if (k.head != DockHead.PLAIN || w < 9 || !k.free(x - 1, x + 1, -1, 1)) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            if (dx == 0 && dz == 0) continue;
+            k.trimStairs(x + dx, q, dz, dx != 0 ? Mason.dir(-dx, 0) : Mason.dir(0, -dz), false);
+            if (dx != 0 && dz != 0) continue;
+            k.trimStairs(x + dx, q + 4, dz, Mason.dir(-dx, -dz), true);
+            m.set(x + dx, q + 5, dz, "minecraft:iron_bars");
+        }
+        for (int y = q; y <= q + 3; y++) k.stone(x, y, 0);
+        k.trim(x, q + 4, 0);
+        m.set(x, q + 5, 0, k.p.get(Params.LIGHTING) == Params.Lighting.NONE ? "minecraft:coal_block" : "minecraft:shroomlight");
+        k.take(x - 1, x + 1, -1, 1);
     }
 
     private void beacon() {
@@ -193,7 +211,7 @@ final class QuayDeck {
 
     private void shelter(Wharf.Rect r) {
         new Shed(m, s, r, q, true).open().eave(4).build();
-        for (int x = r.x0() + 1; x + 1 < r.x1(); x += 4) if (k.furnish) HarbourKit.cargo(m, s, seed, x + 1, x + 2, q, r.z0() + 2 + x % 3, r.z0() + 3 + x % 3, 2);
+        for (int x = r.x0() + 1; x + 1 < r.x1(); x += 4) k.wares.put(x == r.x0() + 1 ? Wares.Kind.CASKS : x == r.x0() + 5 ? Wares.Kind.BALES : Wares.Kind.SACKS, x, r.z0() + 2 + x % 2, true, 2, 0);
         k.take(r.x0(), r.x1(), r.z0(), r.z1());
     }
 
@@ -210,8 +228,10 @@ final class QuayDeck {
             for (int a : so || no ? k.xLines : k.zLines) on |= a == (so || no ? x : z);
             if (!on || !corner && (k.taken(x - 1, z) || k.taken(x + 1, z) || k.taken(x, z - 1) || k.taken(x, z + 1))) continue;
             if (!corner && (cornerAt(x - 1, z) || cornerAt(x + 1, z) || cornerAt(x, z - 1) || cornerAt(x, z + 1))) continue;
-            if (corner && (x + z & 1) == 0 || n++ % 5 == 1) HarbourKit.lampPost(m, s, x, q, z, corner || so || no ? 0 : e ? -1 : 1, so ? -1 : no ? 1 : 0);
-            else HarbourKit.bollard(m, s, x, q, z);
+            // The corner piers carry their own light.
+            if (corner && q >= 3) continue;
+            if (corner || (so || no ? bay(x) % 3 == 1 : n++ % 3 == 1)) k.wares.lamp(x, z, so || no ? 0 : e ? -1 : 1, so ? -1 : no ? 1 : 0, true);
+            else k.wares.bollard(x, z);
             k.take(x, x, z, z);
         }
     }
@@ -220,17 +240,20 @@ final class QuayDeck {
         return k.deck(x, z) && (!k.deck(x + 1, z) || !k.deck(x - 1, z)) && (!k.deck(x, z + 1) || !k.deck(x, z - 1));
     }
 
-    /** Stacks of goods every eight blocks or so, turn about on either side of the cart way. */
+    /** Cargo in rows that run with the quay, a lane round every piece, and the rows out of step so that no line of sight is long. */
     private void goods() {
-        for (int x = k.ramp + 4, i = 0; x < k.l - 4; x += 6, i++) {
-            int za = i % 2 == 0 ? k.rampHalf + 2 : -k.rampHalf - 3 - (w >= 25 ? 1 : 0), n = w >= 17 ? 2 : 1;
-            if (w >= 25 && i % 3 == 0) za = z1 - 6;
-            k.cargo(x, x + n, za, za + 1, 2 + i % 2);
+        int turn = (int) (seed % 7);
+        int[] rows = w < RAMPART_WIDTH ? new int[]{k.rampHalf + 2} : w < 21 ? new int[]{z1 - 4, -k.rampHalf - 4} : new int[]{z1 - 5, k.rampHalf + 3, -k.rampHalf - 6};
+        for (int r = 0; r < rows.length; r++) for (int x = k.ramp + 4 + 4 * r; x < k.l - 4; x++) {
+            if (k.wares.any(Wares.TRADE, turn, x, rows[r], true, w < RAMPART_WIDTH ? 1 : 3, w < RAMPART_WIDTH ? 0 : 1) == null) continue;
+            turn++;
+            x += 9;
         }
         if (head == null || k.head == DockHead.BEACON) return;
-        for (int z = head.z0() + 4; z < head.z1() - 4; z += 7) {
-            if (z >= z0 - 2 && z <= z1 + 1) continue;
-            k.cargo(head.x0() + 3, head.x0() + 4, z, z + 1, 3);
+        for (int x = head.x0() + 3; x < head.x1() - 4; x += 8) for (int z = head.z0() + 3; z < head.z1() - 4; z++) {
+            if (k.wares.any(Wares.TRADE, turn, x, z, false, 3, 1) == null) continue;
+            turn++;
+            z += 9;
         }
     }
 }

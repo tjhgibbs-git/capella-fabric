@@ -60,6 +60,8 @@ final class PieceBuilder {
     private final Params.Lighting lighting;
     /** Each column's own ground floor, relative to the building's; for buildings that step up a hill. */
     private final int[] floors;
+    /** Whether what is dug under its floors is out of sight from the yard; cathedrals step down to theirs in the open. */
+    private final boolean cellars;
     private int[] shift;
     private int[] slices = {};
     private int y;
@@ -77,6 +79,7 @@ final class PieceBuilder {
         style = Style.of(params.get(Params.STONE)).withRoof(params.get(Params.ROOFING));
         lighting = params.bool(Params.FURNISHINGS) ? params.get(Params.LIGHTING) : Params.Lighting.NONE;
         seed = params.seed();
+        cellars = !params.get(Params.TYPE).cathedralPlan();
         rank = Piece.rank(params.get(Params.TYPE));
         ox = p.x - v.originX;
         oz = p.z - v.originZ;
@@ -586,7 +589,9 @@ final class PieceBuilder {
                 for (int yy = Math.min(land - 1, floor - 1); yy < floor; yy++) {
                     out.put(x, yy, z, style.plinth.block(seed, x, yy, z, 0), Layer.MASONRY);
                 }
-                finished[i] = floor;
+                // A cellar or a well under a floor is no cut in the land: the yard meets the floor.
+                int paved = y - 1 + shiftAt(x - ox, z - oz);
+                finished[i] = cellars && floor < paved && !StateIds.isAir(v.get(x - ox, v.originY - 1, z - oz)) ? paved : floor;
             } else if (k <= 0) {
                 if (terrace || land > datum) level(i, x, z, land, datum, mass[i]);
                 else clear(x, z, land, ground.top(x, z));

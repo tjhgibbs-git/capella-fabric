@@ -102,12 +102,15 @@ final class Quay extends Wharf {
         if (vaults) new Undercroft(this).build();
         rampUp();
         for (WaterStair t : waterStairs) waterStair(t);
+        new QuayGate(this).build();
         new QuayDeck(this, headRect, seaward).build();
+        for (WaterStair t : waterStairs) for (int x = t.x; x <= t.x + 6; x++) if (wares.moor(x, z1 + 5)) break;
         return m;
     }
 
     private void layout() {
         take(0, ramp, -rampHalf - 1, rampHalf + 1);
+        take(0, 2, z0, z1);
         if (head == DockHead.BEACON) {
             int out = LightTower.outer(towerRoom(), false) + 1, cx = (headRect.x0() + headRect.x1()) / 2, cz = (headRect.z0() + headRect.z1()) / 2;
             take(cx - out, cx + out, cz - out, cz + out);
@@ -202,7 +205,25 @@ final class Quay extends Wharf {
             if (x < 0 || deck(x, z)) continue;
             trim(x, q - 1, z);
             for (int y = 0; y < q - 1; y++) if (q >= 3) stone(x, y, z);
+            if (q >= 3) cornerPier(x, z, x > r.x1() ? 1 : -1, z > r.z1() ? 1 : -1);
         }
+    }
+
+    /** A chamfered pier that clasps a corner from the sea bed up, where ships turn and the sea breaks, with a lantern on its head. */
+    private void cornerPier(int x, int z, int ox, int oz) {
+        if (deck(x - ox, z) || deck(x, z - oz)) return;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            int cx = x + ox * dx, cz = z + oz * dz;
+            if (deck(cx, cz) || cx < 1 || dx == 1 && dz == 1) continue;
+            boolean core = dx == 0 && dz == 0;
+            for (int y = -d; y < q; y++) {
+                if (y == q - 1 || y == 0 && q >= 5) trim(cx, y, cz);
+                else stone(cx, y, cz);
+            }
+            if (core) for (int y = q; y <= q + 1; y++) trim(cx, y, cz);
+            else trimSlab(cx, q, cz, false);
+        }
+        m.set(x, q + 2, z, "minecraft:lantern", "hanging", "false");
     }
 
     private void face(Face a) {
@@ -287,7 +308,7 @@ final class Quay extends Wharf {
             boolean edge = !deck(x + 1, z) || x > 0 && !deck(x - 1, z) || !deck(x, z + 1) || !deck(x, z - 1);
             int a = Math.abs(z);
             boolean way = a <= rampHalf + 1 && z >= z0 && z <= z1;
-            Style.Mix mix = edge ? s.trim : !way ? s.plinth : a == 1 || a > rampHalf ? s.wall : s.floorField;
+            Style.Mix mix = edge ? s.trim : !way ? setts : a == 1 || a > rampHalf ? wall : s.floorField;
             m.set(x, q - 1, z, mix.block(seed, x, q - 1, z, 0));
         }
     }
@@ -301,14 +322,14 @@ final class Quay extends Wharf {
                 continue;
             }
             for (int y = 0; y < q; y++) m.clear(x, y, z);
-            String slab = s.wall.slab(seed, x, 0, z, 0);
+            String slab = wall.slab(seed, x, 0, z, 0);
             int h = gentle ? (x + 1) / 2 : x;
             for (int y = 0; y < h; y++) m.set(x, y, z, s.floorField.block(seed, x, y, z, 0));
             if (!gentle) m.stairs(x, x, z, s.trim.stairs(seed, x, x, z, 0), "east", false);
             else if (x % 2 == 0) m.slab(x, x / 2, z, slab, false);
         }
         for (int z : new int[]{-rampHalf - 1, rampHalf + 1}) {
-            HarbourKit.lampPost(m, s, ramp, q, z, 0, z < 0 ? 1 : -1);
+            wares.lamp(ramp, z, 0, z < 0 ? 1 : -1, true);
         }
     }
 

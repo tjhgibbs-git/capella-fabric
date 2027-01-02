@@ -21,7 +21,7 @@ class CastleRuinTest {
     /** Weathered and breached bridges are walked over; a ruined one takes a running jump of three blocks and cannot be walked; piers are only piers. */
     @ParameterizedTest
     @CsvSource({"gothicbridge,0", "gothicbridge,5", "stoneviaduct,0", "stoneviaduct,9", "timbertrestle,0", "timbertrestle,1", "suspensionbridge,0", "suspensionbridge,5",
-            "townbridge,0", "tudorfootbridge,0"})
+            "townbridge,0", "townbridge,3", "fortifiedbridge,0", "fortifiedbridge,2", "tudorfootbridge,0"})
     void bridgesAreCrossedUntilTheyAreOnlyPiers(String id, int heading) {
         for (long seed = 1; seed <= 3; seed++) for (Ruination r : Ruination.values()) {
             BuildingParams p = RuinSurvey.preset(id, seed, r).set(Params.BRIDGE_HEADING, heading);

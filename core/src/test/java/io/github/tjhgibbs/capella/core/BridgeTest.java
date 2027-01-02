@@ -180,4 +180,102 @@ class BridgeTest {
         assertEquals(4,signatures.size());
         assertFalse(Params.applies(Params.BRIDGE_HEADING,Params.BuildingType.SENTRY_TOWER));
     }
+
+    /** Every floor of every gate tower and of both houses in every pair is walked to from the landing, and the road goes on through. */
+    @Test void buildingsOnTheBridgeAreReachedAtEveryHeadingSizeAndGrade() {
+        int[][] sizes={{57,9,18},{65,13,12},{17,5,5},{33,7,11},{44,8,10},{46,6,24},{129,17,48},{28,11,15},{101,12,20}};
+        List<String> bad=new ArrayList<>();
+        for(String id:List.of("fortifiedbridge","townbridge")) for(int[] size:sizes) for(int slope:new int[]{0,13,-25})
+            for(int heading=0;heading<16;heading+=size[0]>100?5:1) {
+                var p=Presets.get(id).params(3).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2])
+                        .set(Params.BRIDGE_HEADING,heading).set(Params.BRIDGE_SLOPE,slope);
+                Volume v=Bridge.build(p,0);
+                io.github.tjhgibbs.capella.core.detail.Finish.apply(v,p);
+                io.github.tjhgibbs.capella.core.raster.Normalize.normalizeVolume(v);
+                String tag=id+Arrays.toString(size)+" slope "+slope+" heading "+heading;
+                double a=heading*Math.PI/8,c=Math.cos(a),sn=Math.sin(a);
+                Set<Long> seen=Walker.walk((x,y,z)->v.contains(x,y,z)?v.keyAt(x,y,z):"minecraft:air",0,0,0,200000);
+                List<int[]> cells=new ArrayList<>();
+                for(long k:seen) cells.add(new int[]{(int)(k>>40)-4096,(int)((k>>20)&0xFFFFF)-512,(int)(k&0xFFFFF)-4096});
+                int ex=(int)Math.round((size[0]-1)*c),ez=(int)Math.round((size[0]-1)*sn);
+                if(cells.stream().noneMatch(q->Math.abs(q[0]-ex)<=1&&Math.abs(q[2]-ez)<=1)) bad.add(tag+" far landing");
+                var built=Bridge.buildings(p);
+                assertFalse(built.isEmpty(),tag);
+                for(int[] at:built) for(int i=2;i<at.length;i++) for(int side:new int[]{-1,1}) {
+                    int level=at[i]; long n=cells.stream().filter(q->{
+                        double lx=c*q[0]+sn*q[2],lz=c*q[2]-sn*q[0]+(size[1]%2==0?0.5:0);
+                        return q[1]==level && lx>=at[0]&&lx<=at[1] && side*lz>=(id.startsWith("town")?Math.min(2.5,size[1]/2.0-0.5):0);
+                    }).count();
+                    if(n<(id.startsWith("town")?12:3)) bad.add(tag+" at "+at[0]+" floor "+level+" side "+side+": "+n);
+                }
+            }
+        assertTrue(bad.isEmpty(),bad.size()+" e.g. "+bad.subList(0,Math.min(25,bad.size())));
+    }
+
+    /** Both legs of both pylons have an unbroken ladder from a door on the road to the walk over it. */
+    @Test void pylonsAreClimbedByLadder() {
+        for(int[] size:new int[][]{{17,5,5},{65,9,16},{48,8,13},{129,17,32}}) for(int slope:new int[]{-25,0,7}) {
+            var p=Presets.get("suspensionbridge").params(1).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2]).set(Params.BRIDGE_SLOPE,slope);
+            Volume v=Bridge.build(p,0);
+            int a=Math.max(3,size[0]/5),z0=-size[1]/2,z1=z0+size[1]-1;
+            for(int x:new int[]{a,size[0]-1-a}) for(int side:new int[]{-1,1}) {
+                int z=side<0?z0:z1,half=surface(x,0,1,0,size[0],slope),y=Math.floorDiv(half+1,2);
+                String tag=Arrays.toString(size)+" slope "+slope+" pylon "+x+" side "+side;
+                assertTrue(v.isAirAt(x,y,z)&&v.isAirAt(x,y+1,z)||v.keyAt(x,y-1,z).contains("_slab"),tag+" door");
+                int top=y;
+                while(v.keyAt(x,top,z+side).contains("ladder")) { assertFalse(v.isAirAt(x,top,z+2*side),tag+" backing"); top++; }
+                assertTrue(top-y>=8,tag+" climbs "+(top-y));
+                assertTrue(v.isAirAt(x,top,z+side)&&v.isAirAt(x,top+1,z+side)&&v.isAirAt(x,top,z)&&!v.isAirAt(x,top-1,z),tag+" steps off at the walk");
+            }
+        }
+    }
+
+    /** No sky through the roofs of the houses: every cell to stand on upstairs has something over it. */
+    @Test void housesOnTheBridgeKeepTheRainOut() {
+        for(int[] size:new int[][]{{65,13,12},{44,8,10},{17,5,5}}) for(int heading=0;heading<8;heading++) {
+            var p=Presets.get("townbridge").params(2).set(Params.LENGTH,size[0]).set(Params.WIDTH,size[1]).set(Params.HEIGHT,size[2]).set(Params.BRIDGE_HEADING,heading);
+            Volume v=Bridge.build(p,0);
+            for(int[] at:Bridge.buildings(p)) for(long k:Walker.walk((x,y,z)->v.contains(x,y,z)?v.keyAt(x,y,z):"minecraft:air",0,0,0,200000)) {
+                int x=(int)(k>>40)-4096,y=(int)((k>>20)&0xFFFFF)-512,z=(int)(k&0xFFFFF)-4096;
+                if(y!=at[at.length-1]) continue;
+                int up=y+1; while(up<v.minY+v.sizeY && v.isAirAt(x,up,z)) up++;
+                assertTrue(up<v.minY+v.sizeY,Arrays.toString(size)+" heading "+heading+" open over "+x+","+y+","+z);
+            }
+        }
+    }
+
+    /** Each gallery and each stair turret has lamps. */
+    @Test void galleriesAreLit() {
+        for(int heading:new int[]{0,2,5}) {
+            var p=Presets.get("arcadedviaduct").params(1).set(Params.BRIDGE_HEADING,heading);
+            Volume v=Bridge.build(p,0);
+            for(int g:Bridge.galleryLevels(p)) {
+                int n=0;
+                for(int x=v.minX;x<v.minX+v.sizeX;x++) for(int z=v.minZ;z<v.minZ+v.sizeZ;z++) if(v.keyAt(x,g+3,z).contains("lantern")) n++;
+                assertTrue(n>=4,"heading "+heading+" gallery "+g+": "+n+" lamps");
+            }
+        }
+    }
+
+    /** What hangs in the faces of a stacked arcade stands on something: an arch head comes down to a post, never ends in the air. */
+    @Test void upperArcadesStandOnTheirPosts() {
+        for(int[] cs:new int[][]{{81,9,40,3,12},{49,5,20,2,9},{65,17,48,3,16},{129,11,40,3,8}}) {
+            var p=Presets.get("arcadedviaduct").params(1).set(Params.LENGTH,cs[0]).set(Params.WIDTH,cs[1]).set(Params.HEIGHT,cs[2]).set(Params.BRIDGE_TIERS,cs[3]).set(Params.BRIDGE_TIER_HEIGHT,cs[4]);
+            Volume v=Bridge.build(p,0);
+            int z=-cs[1]/2;
+            for(int g:Bridge.galleryLevels(p)) {
+                int posts=0; boolean was=true;
+                for(int x=0;x<cs[0];x++) {
+                    boolean post=true;
+                    for(int y=g+1;y<=g+3;y++) post&=!v.isAirAt(x,y,z)&&!v.keyAt(x,y,z).contains("_slab");
+                    if(post&&!was) posts++;
+                    was=post;
+                    // A stretch of arch that ends over nothing has air on both sides and below.
+                    for(int y=g+3;y<g+7;y++) if(!v.isAirAt(x,y,z)&&v.isAirAt(x,y-1,z)&&x>0&&x<cs[0]-1)
+                        assertFalse(v.isAirAt(x-1,y,z)&&v.isAirAt(x+1,y,z),Arrays.toString(cs)+" hangs at "+x+","+y);
+                }
+                assertTrue(posts>=3,Arrays.toString(cs)+" gallery "+g+": "+posts+" posts");
+            }
+        }
+    }
 }

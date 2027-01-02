@@ -70,7 +70,8 @@ final class Stocks {
     }
 
     private void set(int st, int k, int z, String block, String... props) {
-        m.set(x(st), base + k, zc + z, block, props);
+        // No sawn ends, as on the finished ships: a hull is a shape, not a stack of logs.
+        m.set(x(st), base + k, zc + z, block.endsWith("_log") ? block.replace("_log", "_wood") : block, props);
     }
 
     private void timber(int st, int k, int z, String axis) {
@@ -142,6 +143,63 @@ final class Stocks {
             else sternFrames();
         }
         lamps();
+        if (!afloat && yard.furnish) outfit(planked);
+    }
+
+    /**
+     * What the shipwrights have carried aboard, against the sides and between the frames: ballast, casks and cable in the
+     * hold, and timber, pitch and benches on the decks over it. The middle of every deck stays clear to run along.
+     */
+    private void outfit(boolean planked) {
+        int[] lower = lower();
+        for (int i = -1; i < lower.length; i++) {
+            int k = i < 0 ? holdFloor() : lower[i];
+            for (int st = 4; st < lines.length - 5; st += 5) for (int side : new int[]{-1, 1}) {
+                double draw = yard.chance("aboard", st, k, side);
+                if (draw < 0.3) continue;
+                int run = draw > 0.75 ? 4 : 3;
+                for (int j = 0; j < run; j++) piece(st + j, j, k, side, i < 0, (draw - 0.3) / 0.7);
+            }
+            if (lines.beam >= 11) pillars(k, i + 1 < lower.length ? lower[i + 1] : depth);
+        }
+    }
+
+    /** Pillars down the middle of a broad hull carry the deck above, and now and then planks are stacked against one. */
+    private void pillars(int k, int above) {
+        for (int st = 4; st < lines.length - 4; st += 2 * RIB) {
+            boolean free = half(st, k) >= 5;
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) for (int v = k; v < above - 1; v++) free &= m.air(x(st + a), base + v, zc + b);
+            for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) free &= !m.air(x(st + a), base + k - 1, zc + b);
+            if (!free || m.air(x(st), base + above - 1, zc)) continue;
+            for (int v = k; v < above - 1; v++) spine(st, v, 0, "y");
+            double draw = yard.chance("pillar", st, k, 0);
+            if (draw < 0.45) for (int a = 1; a <= 2; a++) set(st + a, k, 0, draw < 0.2 ? "minecraft:barrel" : wood.planks());
+        }
+    }
+
+    private void piece(int st, int j, int k, int side, boolean hold, double kind) {
+        // As far out as one can stand, which is inside the frames and clear of the turn of the bilge.
+        int o = half(st, k);
+        while (o > 2 && !(clear(st, k, side * o) && !m.air(x(st), base + k - 1, zc + side * o))) o--;
+        int z = side * o;
+        if (o < 4 || !clear(st, k, z) || stepped(st, k - 1, z)) return;
+        for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) {
+            var near = m.get(x(st + a), base + k, zc + z + b);
+            if (near != null && near.name.endsWith("_stairs") && "bottom".equals(near.prop("half")) || m.air(x(st + a), base + k - 1, zc + z + b) && inside(st + a, k - 1, z + b)) return;
+        }
+        if (hold) {
+            if (kind < 0.35) set(st, k, z, "minecraft:cobblestone");
+            else if (kind < 0.7) {
+                set(st, k, z, "minecraft:barrel", "facing", side < 0 ? "south" : "north");
+                if (j == 1 && m.air(x(st), base + k + 1, zc + z)) set(st, k + 1, z, "minecraft:barrel", "facing", side < 0 ? "south" : "north");
+            } else if (j == 1) set(st, k, z, "minecraft:bamboo_mosaic");
+            else m.slab(x(st), base + k, zc + z, "minecraft:bamboo_mosaic_slab", false);
+        } else if (kind < 0.4) m.set(x(st), base + k, zc + z, yard.hullLog, "axis", "x");
+        else if (kind < 0.6) set(st, k, z, j == 1 ? "minecraft:cauldron" : "minecraft:barrel", j == 1 ? new String[0] : new String[]{"facing", "up"});
+        else if (kind < 0.8) {
+            if (j == 0) set(st, k, z, "minecraft:crafting_table");
+            else m.slab(x(st), base + k, zc + z, yard.s.timberSlab, true);
+        } else set(st, k, z, wood.planks());
     }
 
     /** Ribs run up past the deck, cut to no common length yet. */
@@ -452,13 +510,14 @@ final class Stocks {
         }
     }
 
-    /** One lantern or two to a deck, under the beams of the one above; the ends are left dark. */
+    /** A lantern every twenty blocks or so of each deck, under the beams of the one above; the ends are left dark. */
     private void lamps() {
         int[] lower = lower();
         for (int i = 0; i <= lower.length; i++) {
             int top = i < lower.length ? lower[i] : depth;
-            for (double t : lines.length >= 50 ? new double[]{0.28, 0.66} : new double[]{0.28}) for (int j = 0; j < 5; j++) {
-                int st = (int) (lines.length * t) + j, z = i % 2 == 0 ? 0 : 1, k = weather(st) > depth && top == depth ? weather(st) - 2 : top - 2;
+            int lamps = Math.max(1, Math.round(lines.length / 20f));
+            for (int n = 0; n < lamps; n++) for (int j = 0; j < 5; j++) {
+                int st = (int) (lines.length * (lamps == 1 ? 0.28 : 0.2 + 0.56 * n / (lamps - 1))) + j, z = i % 2 == 0 ? 0 : 1, k = weather(st) > depth && top == depth ? weather(st) - 2 : top - 2;
                 if (!m.air(x(st), base + k - 1, zc + z) || !m.air(x(st), base + k, zc + z) || !Yard.carries(m, x(st), base + k + 1, zc + z)) continue;
                 yard.lantern(x(st), base + k, zc + z);
                 break;

@@ -42,7 +42,7 @@ final class Planks implements RuinProfile.Special {
         List<Double> all = new ArrayList<>();
         for (int i = 0; i < n; i++) if (deck[i]) {
             int x = i % g.sx, z = i / g.sx;
-            boolean loaded = RuinGrid.solid(g.before(x, y + 1, z)) && RuinGrid.solid(g.before(x, y + 2, z)), beam = g.state(x, y, z).name.endsWith("_log");
+            boolean loaded = RuinGrid.solid(g.before(x, y + 1, z)) && RuinGrid.solid(g.before(x, y + 2, z)), beam = g.state(x, y, z).name.matches(".*_(log|wood)");
             weak[i] = 0.75 * Hash.noise2(seed, "planks", x, z, 6) + 0.15 * Hash.noise2(seed, "planks-fray", x, z, 2) + 0.11 * Math.min(4, far[i]) - (loaded ? 0.35 : 0) - (beam ? 0.10 : 0);
             all.add(weak[i]);
         }
@@ -113,6 +113,8 @@ final class Planks implements RuinProfile.Special {
                 while (b + 1 < path.size() && gone[path.get(b + 1)]) b++;
                 boolean straight = a > 0 && b + 1 < path.size();
                 for (int k = a; straight && k <= b; k++) straight = path.get(k + 1) - path.get(k) == path.get(k) - path.get(k - 1);
+                // Under a lamp or a beam nobody can jump.
+                for (int k = a - 1; straight && k <= b + 1; k++) straight = !RuinGrid.blocks(g.before(path.get(k) % g.sx, y + 3, path.get(k) / g.sx));
                 // Boards are left at both sides of the gap, made fast to what still holds them.
                 for (int lo = a, hi = b; lo <= hi && (!straight || hi - lo + 1 > gap); ) {
                     gone[path.get(lo++)] = false;
@@ -120,6 +122,8 @@ final class Planks implements RuinProfile.Special {
                 }
                 a = b;
             }
+            // What the way stands on is not swept off afterwards as a stray board.
+            for (int i : path) if (!gone[i]) g.kept[y * n + i] = true;
         }
     }
 

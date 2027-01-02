@@ -564,14 +564,30 @@ final class StaveChurch extends ChurchKit {
         for (int x : rowX) if (x > x0 && x < x1) for (int z = -ni + 1; z < ni; z++) if (m.air(x, h, z)) rail(x, h, z, false);
         for (int x = x0 + 1; x < x1; x++) for (int z = -1; z <= 1; z++) m.set(x, h, z, plank);
         for (int x = x0 + 1; x < x1; x++) for (int z : new int[]{-1, 1}) if (nave(1) - 3 > h + 2) m.set(x, h + 1, z, fence);
-        // The ladder, on a western corner stave.
-        int zs = ni, s = roll("ladder") < 0.5 ? -1 : 1, lx = x0 + 1;
+        // The ladder, on a western stave near the middle: at the corner it would come up under the slope of the roof.
+        int zs = Math.min(2, ni - 2), s = roll("ladder") < 0.5 ? -1 : 1, lx = x0 + 1;
         for (int y = 0; y <= h; y++) log(x0, y, s * zs);
         for (int y = 0; y <= h; y++) m.set(lx, y, s * zs, "minecraft:ladder", "facing", "east");
-        for (int z = 2; z < zs; z++) m.set(lx, h, s * z, plank);
         m.clear(lx, h + 1, s);
+        place("loft walk", lx + 1, h + 1, 0);
+        if (furnished) {
+            // At the far end, what the parish would not want found.
+            m.set(x1 - 1, h + 1, 0, "minecraft:chest", "facing", "west", "type", "single");
+            for (int z : new int[]{-1, 1}) m.set(x1 - 1, h + 1, z, "minecraft:barrel", "facing", "up");
+        }
+        for (int x : new int[]{x0 + 3, x1 - 3}) hang(x, h + 4, 0);
+        // On from the walk a second ladder goes up a post into the turret: a floor to stand on under the bell, with the whole country to see.
+        boolean lookout = ni >= 4;
+        if (lookout) {
+            m.set(cx, h, -2 * s, plank);
+            for (int y = h + 1; y < ridge - 3; y++) log(cx, y, -2 * s);
+            for (int dx = -1; dx <= 1; dx++) for (int z = -1; z <= 1; z++) m.set(cx + dx, ridge - 1, z, plank);
+            for (int y = h + 1; y < ridge; y++) m.set(cx, y, -s, "minecraft:ladder", "facing", s > 0 ? "south" : "north");
+            m.set(cx, ridge + 2, s, "minecraft:lantern", "hanging", "true");
+            place("turret", cx + 1, ridge, 0);
+        }
         // The bell.
-        int by = ridge - 3 + 5;
+        int by = ridge + (lookout ? 3 : 2);
         for (int z = -1; z <= 1; z++) rail(cx, by, z, false);
         m.set(cx, by - 1, 0, "minecraft:bell", "attachment", "ceiling", "facing", "north");
     }

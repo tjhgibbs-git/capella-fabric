@@ -20,6 +20,9 @@ final class SquareStair {
     private final int[] floors;
     private final List<Step> stair = new ArrayList<>();
     private final Set<Long> open = new HashSet<>();
+    /** The level cell at the head of each flight, where the next one starts. */
+    private final List<int[]> landings = new ArrayList<>();
+    private String tread, corner;
 
     /**
      * @param in     half the clear shaft: it is 2 in + 1 wide, and the stair keeps to its outermost ring
@@ -32,7 +35,40 @@ final class SquareStair {
         this.cz = cz;
         this.in = in;
         this.floors = floors;
+        tread = s.timberStairs;
+        corner = s.timber;
         plan();
+    }
+
+    /** Makes it of something other than boards: a full block for the corners, and stairs. */
+    SquareStair of(String corner, String tread) {
+        this.corner = corner;
+        this.tread = tread;
+        return this;
+    }
+
+    /** The cell of the ring one comes out on at a floor. */
+    int[] landing(int floor) {
+        return landings.get(floor);
+    }
+
+    /** Standing level on the lowest tread over this cell at or above {@code y}, or -1. */
+    int treadAt(int x, int z, int y) {
+        for (Step t : stair) if (t.x == x && t.z == z && t.stand >= y) return t.stand;
+        return -1;
+    }
+
+    /** Whether the stair, or the headroom over it, takes up this cell anywhere from {@code y0} to {@code y1}. */
+    boolean crosses(int x, int z, int y0, int y1) {
+        for (Step t : stair) if (t.x == x && t.z == z && t.stand - 2 <= y1 && t.stand + 2 >= y0) return true;
+        return false;
+    }
+
+    /** Every voxel one passes through on the stair, as {@link TowerRoom} counts them. */
+    Set<Long> headroom() {
+        Set<Long> out = new HashSet<>();
+        for (Step t : stair) for (int h = t.stand - 1; h <= t.stand + 2; h++) out.add(TowerRoom.voxel(t.x, h, t.z));
+        return out;
     }
 
     /** Round the walls from the north-west: a rise to a cell, none at the corners, and two level cells at each floor. */
@@ -43,6 +79,7 @@ final class SquareStair {
         for (int i = in; i > -in; i--) ring.add(new int[]{i, in});
         for (int i = in; i > -in; i--) ring.add(new int[]{-in, i});
         int c = 1, stand = floors[0];
+        landings.add(new int[]{cx + ring.get(0)[0], cz + ring.get(0)[1]});
         for (int i = 1; i < floors.length; i++) {
             while (stand < floors[i]) {
                 int[] at = ring.get(c % ring.size()), before = ring.get((c - 1 + ring.size()) % ring.size());
@@ -51,6 +88,8 @@ final class SquareStair {
                 stair.add(new Step(cx + at[0], cz + at[1], stand, corner ? null : Mason.dir(at[0] - before[0], at[1] - before[1])));
                 c++;
             }
+            int[] level = ring.get(c % ring.size());
+            landings.add(new int[]{cx + level[0], cz + level[1]});
             c++;
         }
     }
@@ -65,11 +104,11 @@ final class SquareStair {
         for (Step t : stair) for (int h = t.stand; h <= t.stand + 2; h++) m.clear(t.x, h, t.z);
         for (Step t : stair) {
             if (t.facing == null) {
-                m.set(t.x, t.stand - 1, t.z, s.timber);
+                m.set(t.x, t.stand - 1, t.z, corner);
                 continue;
             }
-            m.stairs(t.x, t.stand - 1, t.z, s.timberStairs, t.facing, false);
-            if (t.stand - 2 >= floors[0] && m.air(t.x, t.stand - 2, t.z)) m.stairs(t.x, t.stand - 2, t.z, s.timberStairs, Houses.opposite(t.facing), true);
+            m.stairs(t.x, t.stand - 1, t.z, tread, t.facing, false);
+            if (t.stand - 2 >= floors[0] && m.air(t.x, t.stand - 2, t.z)) m.stairs(t.x, t.stand - 2, t.z, tread, Houses.opposite(t.facing), true);
         }
         for (Step t : stair) for (int h = t.stand; h <= t.stand + 1; h++) open.add(key(t.x, h, t.z));
         for (int i = 0; i < floors.length; i++) {

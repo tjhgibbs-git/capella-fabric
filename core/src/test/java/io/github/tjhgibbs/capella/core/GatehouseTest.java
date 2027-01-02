@@ -38,7 +38,7 @@ class GatehouseTest {
                         }
                     }
                     if(gate==Params.GateStyle.CLOSED_PORTCULLIS||gate==Params.GateStyle.TIMBER)
-                        assertFalse(v.isAirAt(a.centre(),1,(-size[1]/2+(-size[1]/2+size[1]-1))/2),context+" closed gate");
+                        assertFalse(v.isAirAt(a.centre(),1,CastleGatehouse.gatePlane(p)),context+" closed gate");
                     assertTrue(v.isAirAt(-1,0,0)&&v.isAirAt(size[0],0,0),context+" modular ends");
                     assertEquals(p,BuildingParams.decode(p.encode()));
                 }
@@ -54,7 +54,7 @@ class GatehouseTest {
             for(int y=0;y<3;y++) assertTrue(v.isAirAt(x,y,z));
         }
         Volume off=Fortification.build(p.copy().set(Params.GATEHOUSE,false),0);
-        assertFalse(off.isAirAt(a.centre(),1,0),"Disabling gatehouse restores solid curtain");
+        for(int x:new int[]{a.gate0(),a.centre(),a.gate1()}) assertFalse(off.isAirAt(x,1,-2+1)&&off.isAirAt(x,1,-3),"Disabling gatehouse restores solid curtain");
         for(var type:Params.BuildingType.values()) assertEquals(type.wall(),Params.applies(Params.GATEHOUSE,type));
     }
 

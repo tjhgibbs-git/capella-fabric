@@ -29,7 +29,7 @@ final class ShipTimbers {
     static ShipTimbers of(Params.ShipTimber t) {
         return switch (t) {
             case OAK -> new ShipTimbers("oak", "dark_oak", "birch", "spruce", "oak", "birch", "spruce_planks", "stripped_spruce_log");
-            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "birch", "dark_oak_planks", "stripped_oak_log");
+            case SPRUCE -> new ShipTimbers("spruce", "dark_oak", "oak", "oak", "spruce", "oak", "dark_oak_planks", "stripped_oak_log");
             // Black as pitch needs the relief the other way about: paler rails on dark sides, and painted castles.
             case DARK_OAK -> new ShipTimbers("dark_oak", "spruce", "oak", "spruce", "mangrove", "birch", "dark_oak_log", "stripped_spruce_log");
             case PALE_OAK -> new ShipTimbers("pale_oak", "dark_oak", "birch", "spruce", "pale_oak", "mangrove", "spruce_planks", "stripped_spruce_log");

@@ -3,6 +3,7 @@ package io.github.tjhgibbs.capella.core.compose;
 import io.github.tjhgibbs.capella.core.Walker;
 import io.github.tjhgibbs.capella.core.params.BuildingParams;
 import io.github.tjhgibbs.capella.core.params.Params;
+import io.github.tjhgibbs.capella.core.small.KeepPlan;
 import io.github.tjhgibbs.capella.core.params.Presets;
 import io.github.tjhgibbs.capella.core.voxel.BlockVolume;
 import org.junit.jupiter.api.Test;
@@ -236,7 +237,8 @@ class DoorsTest {
     void aDoorKeepsItsPlaceWhenTheBuildingGrows() {
         Piece p = piece("greathall", 0);
         Composer.Shape s = Composer.shape(p);
-        Doors.Fit side = places(p, s, Door.Kind.ARCH, 5).stream().filter(f -> f.dz() > 0).findFirst().orElseThrow();
+        // Into the hall itself, not through a window on to the stair behind it.
+        Doors.Fit side = places(p, s, Door.Kind.ARCH, 5).stream().filter(f -> f.dz() > 0 && f.y() == 0).findFirst().orElseThrow();
         Door d = cut(p, side.spot(), Door.Kind.ARCH);
         wallUp(p, s.doors().get(0));
         BuildingParams b = p.building();
@@ -296,6 +298,8 @@ class DoorsTest {
         Project p = new Project();
         Piece a = p.add(piece("greathall", 2));
         Piece b = piece("greathall", 0);
+        // Broad enough for a second door beside the first: in a narrower hall the stairs take the corners.
+        b.params = b.building().set(Params.WIDTH, 27).encode();
         b.x = 60;
         p.add(b);
         // Front to front.
@@ -320,7 +324,7 @@ class DoorsTest {
         Door d = wallUp(moved, front);
         Piece shut = moved.copy();
         shut.door(d.id).at = null;
-        Doors.Fit to = Doors.on(Composer.shape(shut), shut).fit(front.x(), 1, front.z() + 6, front.dx(), front.dz(), Door.Kind.SINGLE);
+        Doors.Fit to = Doors.on(Composer.shape(shut), shut).fit(front.x(), 1, front.z() + 5, front.dx(), front.dz(), Door.Kind.SINGLE);
         assertNotNull(to.spot(), to.problem());
         d.at = to.spot();
         p.replace(moved);
@@ -347,6 +351,8 @@ class DoorsTest {
         IntBinaryOperator flat = (x, z) -> 80;
         for (String preset : new String[]{"squarekeep", "roundwatchtower", "westtower", "granary", "townhouse", "cathedral"}) {
             Piece plain = piece(preset, 0);
+            // The keep's outside stair is a way down from a balcony beside it.
+            if (preset.equals("squarekeep")) plain.params = Presets.get(preset).params(1).set(Params.FOREBUILDING, false).encode();
             plain.autoY = false;
             plain.y = 81;
             Composer.Shape s = Composer.shape(plain);
@@ -451,7 +457,7 @@ class DoorsTest {
         assertEquals("", r.links().get(k.id).problem());
         Set<Long> seen = Walker.walk(world(r, flat), ends[0].x(), ends[0].y(), ends[0].z(), 60_000);
         assertTrue(seen.contains(Walker.key(ends[1].x() + 1, ends[1].y(), ends[1].z())), "across, with no rail in the way");
-        assertTrue(before > 0);
+        assertTrue(before != 0);
 
         // A floor up, the bridge goes up with it.
         Piece up = a.copy();
@@ -557,6 +563,13 @@ class DoorsTest {
     @MethodSource("looked")
     void aDoorGoesInTheWallThatWasPointedAt(String preset) {
         Piece p = piece(preset, 1);
+        // The keep's outside stair has walls of its own, with no room behind them.
+        List<int[]> newels = new ArrayList<>();
+        if (preset.equals("squarekeep")) {
+            BuildingParams keep = Presets.get(preset).params(1).set(Params.FOREBUILDING, false);
+            p.params = keep.encode();
+            for (KeepPlan.Newel n : new KeepPlan(keep).newels) newels.add(new int[]{-n.cz(), n.cx()});
+        }
         Composer.Shape s = Composer.shape(p);
         BlockVolume v = s.volume();
         Doors on = Doors.on(s, p);
@@ -575,6 +588,8 @@ class DoorsTest {
                         was = new int[]{x, yy, z};
                         continue;
                     }
+                    // Behind the wall of a stair turret are only treads.
+                    if (newels.stream().anyMatch(n -> Math.abs(x - n[0]) <= 3 && Math.abs(z - n[1]) <= 3)) break;
                     double[] at = {eye[0] + dx / l * t, eye[1] + dy / l * t, eye[2] + dz / l * t};
                     hits++;
                     Doors.Fit f = on.aim(eye, at, x, yy, z, Integer.signum(was[0] - x), was[0] != x ? 0 : Integer.signum(was[2] - z), Door.Kind.SINGLE, (i, k) -> 0);

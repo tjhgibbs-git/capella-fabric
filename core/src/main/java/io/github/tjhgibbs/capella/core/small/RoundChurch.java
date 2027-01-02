@@ -99,6 +99,7 @@ final class RoundChurch extends ChurchKit {
         portal();
         if (northStair) turret(-1);
         if (southStair) turret(1);
+        relicLoft();
         if (furnished) furnish();
         lights();
         doorstep(-5, -2, -3, 2);
@@ -474,6 +475,53 @@ final class RoundChurch extends ChurchKit {
         }
     }
 
+    /**
+     * The space between the chancel's vault and its roof, which nobody down in the church would guess at: boarded level, and got
+     * into from the wall walk by a low door behind the battlements. The order keeps its treasure here.
+     */
+    private void relicLoft() {
+        int x0 = 2 * c, rise = ci - 3, floor = gw + rise;
+        for (int x = x0 + 2 + rise + (rise > 0 ? 1 : 0); x <= xa + ci; x++) for (int z = -ci; z <= ci; z++) {
+            double q = x <= xa ? Math.abs(z) : Math.hypot(x - xa, z);
+            int under = chancelRoof((int) Math.round(q)) - 1;
+            if (r(x, z) <= rr + 1.5 || deep(x, z) != 3 || under < floor + 1) continue;
+            m.set(x, floor - 1, z, st.timber);
+            for (int y = floor; y < under - 1; y++) if (!m.air(x, y, z) && y < floor + 2) m.clear(x, y, z);
+        }
+        // Level as far as just inside the door, so that its head is clear of the steps.
+        for (int i = 0; i <= rise + 2; i++) {
+            int y = gw + Math.max(0, Math.min(i - 1, rise));
+            for (int k = y; k <= y + 2; k++) m.clear(x0 + i, k, 0);
+            if (i > 1 && i <= rise + 1) {
+                trim(x0 + i, gw + i - 3, 0);
+                trimStairs(x0 + i, gw + i - 2, 0, "east", false);
+            }
+            else if (m.air(x0 + i, y - 1, 0)) trim(x0 + i, y - 1, 0);
+        }
+        for (int z : new int[]{-1, 1}) for (int y = gw; y <= gw + 2; y++) trim(x0, y, z);
+        trim(x0, gw + 2, 0);
+        for (int z = -1; z <= 1; z++) trimSlab(x0, gw + 3, z, false);
+        door(x0, gw, 0, "east");
+        // Collars across the rafters, with a lamp on the middle one.
+        for (int x = xa; x > x0 + 3 + rise; x -= 5) {
+            int y = floor + 3;
+            // Only under the slope: at its full length a collar would come out through the tiles.
+            for (int z = -ci; z <= ci; z++) if (chancelRoof(Math.abs(z)) > y && m.air(x, y, z)) beam(x, y, z, false);
+            if (!m.air(x, y, 0)) m.set(x, y - 1, 0, "minecraft:lantern", "hanging", "true");
+        }
+        place("relic loft", xa - 2, floor, 0);
+        if (!furnished) return;
+        int e = xa + 1;
+        for (int z = -1; z <= 1; z++) base(e, floor, z);
+        m.set(e, floor + 1, 0, "minecraft:chest", "facing", "west", "type", "single");
+        for (int z : new int[]{-1, 1}) candles(e, floor + 1, z, 3);
+        for (int x = x0 + 5 + rise; x < e - 1; x += 3) {
+            int s = (x / 3) % 2 == 0 ? 1 : -1;
+            if (m.air(x, floor, 2 * s)) m.set(x, floor, 2 * s, "minecraft:barrel", "facing", "up");
+            if (m.air(x + 1, floor, 2 * s)) m.set(x + 1, floor, 2 * s, "minecraft:chest", "facing", Mason.dir(0, -s), "type", "single");
+        }
+    }
+
     /** The steps, the raised floor under a barrel vault, and the crypt beneath. */
     private void chancelInside() {
         int x1 = xs + 3, crown = gf - 2, lane = ci - 1;
@@ -650,6 +698,11 @@ final class RoundChurch extends ChurchKit {
         }
         for (int y : new int[]{gf - 1, gw - 1, top - 1}) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++)
             if ((Math.abs(dx) == 2) != (Math.abs(dz) == 2) && !(y == gw - 1 && dx == -2 && dz == 0)) dressed(cx + dx, y, cz + dz);
+        // The slit left where the turret's corner stands against the chancel is built up solid.
+        for (int x = cx - 3; x <= cx + 3; x++) for (int y = -1; y < gw && shut(x, y, s * (co + 1)); y++) {
+            if (y < 0) base(x, y, s * (co + 1));
+            else wall(x, y, s * (co + 1));
+        }
         // A cone of its own.
         for (int k = 0; k < 7; k++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             double r = Math.hypot(dx, dz), at = 3.3 - k * 0.5;
@@ -666,6 +719,13 @@ final class RoundChurch extends ChurchKit {
         roof(cx, top + 7, cz);
         trimWall(cx, top + 8, cz);
         trimWall(cx, top + 9, cz);
+    }
+
+    /** An empty block with masonry on all four sides. */
+    private boolean shut(int x, int y, int z) {
+        if (!m.air(x, y, z)) return false;
+        for (int[] d : SIDES) if (m.air(x + d[0], y, z + d[1])) return false;
+        return true;
     }
 
     // ---- fittings -----------------------------------------------------------------------------

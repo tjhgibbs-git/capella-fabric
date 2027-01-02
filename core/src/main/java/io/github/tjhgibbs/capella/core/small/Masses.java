@@ -25,10 +25,14 @@ public final class Masses {
     private static final int NONE = Integer.MIN_VALUE;
 
     private final BuildingParams p;
-    private final Mason m;
-    private final Style s;
-    private final double seed;
-    private final boolean furnish;
+    final Mason m;
+    final Style s;
+    final double seed;
+    final boolean furnish;
+    /** Whether walls leave out the weathered blocks outside too. */
+    private boolean plain;
+    /** The stone without its weathered blocks, for walls seen from inside. */
+    final Style.Mix calm;
     /** Whether caps and collars are lit. */
     private final boolean accents;
 
@@ -37,6 +41,8 @@ public final class Masses {
         seed = p.seed();
         m = new Mason(seed);
         s = Style.of(p.get(Params.STONE)).withRoof(p.get(Params.ROOFING));
+        calm = s.wall.without("mossy_stone_bricks", "cracked_stone_bricks", "andesite", "cracked_deepslate_bricks", "cobbled_deepslate", "chiseled_sandstone", "mud_bricks",
+                "cracked_polished_blackstone_bricks", "diorite", "packed_ice_bricks");
         furnish = p.bool(Params.FURNISHINGS);
         accents = p.get(Params.FLOODLIGHTS) == Params.Floodlights.ACCENTS;
     }
@@ -82,6 +88,8 @@ public final class Masses {
         boolean shafts = true, floors, corners = true;
         /** Whether floors are joined by a stair of their own. */
         boolean stair = true;
+        /** Whether lamps hang at regular places; not where whoever fits out the rooms hangs them. */
+        boolean lamps = true;
         Turrets turrets = Turrets.NONE;
         Window[] windows = {Window.TRACERY};
         /** What fills the gables. */
@@ -96,6 +104,8 @@ public final class Masses {
         boolean rich;
         /** How far down solid masonry goes under the floor. */
         int foot = 1;
+        /** Only the walls and roof are built here: {@link GabledKeepRooms} lays it out inside. */
+        boolean shell;
 
         Mass(int x0, int z0, int x1, int z1, int y0, int top) {
             this.x0 = x0;
@@ -168,7 +178,8 @@ public final class Masses {
                 // A corner between a wall and an open side is still a pier.
                 if (!wall && edge < thick && Math.min(x - x0, x1 - x) < thick && Math.min(z - z0, z1 - z) < thick) wall = true;
                 for (int y = y0; y < top; y++) {
-                    if (wall) wall(x, y, z);
+                    if (wall && shell && edge == thick - 1) set(calm, x, y, z);
+                    else if (wall) wall(x, y, z);
                     else m.clear(x, y, z);
                 }
                 if (!wall) floorTile(x, y0 - 1, z, y0 - 1 == lines[0] - 1);
@@ -341,7 +352,7 @@ public final class Masses {
 
         // ---- Windows -----------------------------------------------------------------------------
 
-        private void window(int side, int a, int b, int from, int to, Window kind) {
+        void window(int side, int a, int b, int from, int to, Window kind) {
             int wide = b - a + 1, high = to - from + 1, mid = (a + b) / 2;
             if (wide < 3 || high < 3 || kind == Window.NONE) return;
             boolean even = wide % 2 == 0;
@@ -522,7 +533,7 @@ public final class Masses {
 
         // ---- Roof --------------------------------------------------------------------------------
 
-        private int height(int x, int z) {
+        int height(int x, int z) {
             int dx = Math.min(x - x0, x1 - x) + 1, dz = Math.min(z - z0, z1 - z) + 1;
             if (dx < 0 || dz < 0) return NONE;
             return switch (roof) {
@@ -589,6 +600,12 @@ public final class Masses {
                         rise = o - h[i][j];
                         up = d;
                     }
+                }
+                // So steep that its courses would only meet at their edges.
+                if (roof == PartRoof.SPIRE && shell) {
+                    low--;
+                    // The point of the roof below may reach up into this one.
+                    for (int y = top; y < low; y++) if (Math.min(Math.min(x - x0, x1 - x), Math.min(z - z0, z1 - z)) >= thick) m.clear(x, y, z);
                 }
                 boolean front = gableFront(x, z);
                 for (int y = Math.max(top, front ? top : low); y <= h[i][j]; y++) {
@@ -684,17 +701,23 @@ public final class Masses {
 
         // ---- Turrets -----------------------------------------------------------------------------
 
-        private void turrets() {
+        /** {radius, foot, top of the wall} of the corner turrets. */
+        int[] turret() {
             int r = Math.clamp(Math.min(x1 - x0, z1 - z0) / 9 + 1, 2, 4);
+            return new int[]{r, turrets == Turrets.FULL ? y0 : Math.max(y0 + 4, top - 4 * r - 2), top + 2 * r + 1};
+        }
+
+        private void turrets() {
+            int[] t = turret();
             for (int[] c : new int[][]{{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}}) {
-                int from = turrets == Turrets.FULL ? y0 : Math.max(y0 + 4, top - 4 * r - 2);
-                turret(c[0], c[1], r, from, top + 2 * r + 1, turrets == Turrets.FULL);
+                Masses.this.turret(c[0], c[1], t[0], t[1], t[2], turrets == Turrets.FULL);
             }
         }
 
         // ---- Inside ------------------------------------------------------------------------------
 
         private void inside() {
+            if (shell) return;
             int ix0 = x0 + (walls[3] ? thick : 0), ix1 = x1 - (walls[1] ? thick : 0), iz0 = z0 + (walls[0] ? thick : 0), iz1 = z1 - (walls[2] ? thick : 0);
             int w = ix1 - ix0 + 1, l = iz1 - iz0 + 1;
             if (w < 3 || l < 3) return;
@@ -705,7 +728,7 @@ public final class Masses {
                 if (w >= 25 && l >= 25) hall(ix0, iz0, ix1, iz1);
                 if (stair && w >= 5 && l >= 5) climb(ix0, iz0, ix1, iz1, y0, lines[lines.length - 2]);
             }
-            for (int i = 0; i < lines.length - 1; i++) {
+            for (int i = 0; i < lines.length - 1 && lamps; i++) {
                 if (!floors && i > 0) break;
                 int ceil = floors ? lines[i + 1] - 2 : top - 1, floor = lines[i];
                 lamps(ix0, iz0, ix1, iz1, floor, ceil, floors && i < lines.length - 2);
@@ -829,7 +852,7 @@ public final class Masses {
     // ---- Shared details --------------------------------------------------------------------------
 
     /** How far a pointed arch rises over its springing, for a half width. */
-    private static int arch(int half) {
+    static int arch(int half) {
         return (int) Math.round((half + 0.5) * 1.5);
     }
 
@@ -842,7 +865,19 @@ public final class Masses {
         return x * x + y * y <= r * r + 0.2;
     }
 
+    void set(Style.Mix mix, int x, int y, int z) {
+        m.set(x, y, z, mix.block(seed, x, y, z, 0));
+    }
+
+    static long key(int x, int y, int z) {
+        return ((long) (x + 4096) << 40) | ((long) (y + 4096) << 20) | (z + 4096);
+    }
+
     void wall(int x, int y, int z) {
+        if (plain) {
+            set(calm, x, y, z);
+            return;
+        }
         m.set(x, y, z, s.wall.block(seed, x, y, z, 0.02));
     }
 
@@ -1018,10 +1053,11 @@ public final class Masses {
         a.turrets = p.get(Params.TURRETS);
         a.gable = p.bool(Params.ROSE) ? Window.ROSE : Window.LANCETS;
         a.doors[3] = true;
+        a.lamps = false;
+        a.stair = !HallRooms.corners(a);
         a.build();
         flyers(a, a.top);
-        if (!a.floors) trusses(a);
-        if (furnish) hallFurniture(a);
+        new HallRooms(this, a).build(furnish);
     }
 
     /** The chosen window in the tall stages; slits below them in a tall building, for weight at the foot. */
@@ -1041,132 +1077,15 @@ public final class Masses {
         return out;
     }
 
-    /** Tie beams and braces across a hall open to its roof. */
-    private void trusses(Mass a) {
-        int half = (a.z1 - a.z0) / 2 - a.thick;
-        for (int u : a.posts(0)) {
-            int x = a.x0 + u;
-            if (x < a.x0 + a.thick || x > a.x1 - a.thick) continue;
-            int y = a.top - 1;
-            for (int z = -half; z <= half; z++) {
-                int cz = (a.z0 + a.z1) / 2 + z;
-                m.setIfAir(x, y, cz, s.timberLog, "axis", "z");
-                int in = half - Math.abs(z);
-                if (in < 4) for (int k = 1; k <= 4 - in; k++) m.setIfAir(x, y - k, cz, s.timberLog, "axis", in == 0 ? "y" : "z");
-            }
-        }
-    }
-
-    private void hallFurniture(Mass a) {
-        int ax = a.x0 + a.thick, bx = a.x1 - a.thick, half = (a.z1 - a.z0) / 2 - a.thick;
-        if (bx - ax < 12 || half < 3) return;
-        // A dais and high table at the far end, long tables down the sides, a runner between.
-        for (int z = -half; z <= half; z++) for (int x = bx - 4; x <= bx; x++) {
-            m.set(x, 0, z, x == bx - 4 ? s.trim.block(seed, x, 0, z, 0) : s.timber);
-        }
-        for (int z = -half; z <= half; z++) stairs(s.trim, bx - 4, 0, z, "east", false);
-        for (int z = -Math.min(half - 1, 4); z <= Math.min(half - 1, 4); z++) {
-            m.set(bx - 2, 1, z, s.timberSlab, "type", "top");
-            if (z % 2 == 0) m.stairs(bx, 1, z, s.timberStairs, "east", false);
-        }
-        for (int x = ax; x < bx - 5; x++) m.setIfAir(x, 0, 0, s.carpet);
-        if (half < 5) return;
-        for (int side = -1; side <= 1; side += 2) for (int x = ax + 4; x < bx - 8; x++) {
-            if ((x - ax) % 8 == 3) continue;
-            m.setIfAir(x, 0, side * (half - 2), s.timberSlab, "type", "top");
-            if (x % 3 == 0) m.setIfAir(x, 1, side * (half - 2), "minecraft:candle", "candles", "3", "lit", "true");
-            m.setIfAir(x, 0, side * (half - 1), s.timberStairs, "facing", Mason.dir(0, side), "half", "bottom");
-        }
-    }
-
-    /** A front on its own: a tall gabled screen with a rose, to finish off anything. */
+    /** A front on its own, with a rose, to finish off anything. */
     private void roseFront() {
-        int w = odd(p.integer(Params.WIDTH)), half = w / 2, h = p.integer(Params.HEIGHT);
-        Mass a = mass(0, -half, 4, half, 0, h);
-        a.thick = 2;
-        a.bay = Math.max(8, w / 3);
-        a.roof = PartRoof.GABLE;
-        a.pitch = 1.8;
-        a.gable = Window.LANCETS;
-        a.stages(1);
-        a.windows = one();
-        a.doors[3] = a.doors[1] = true;
-        a.corners = false;
-        a.build();
-        int r = Math.clamp(Math.min(half - 3, h / 4), 3, 9);
-        for (int side = 1; side <= 3; side += 2) {
-            int mid = half;
-            clearFace(a, side, mid - r - 2, mid + r + 2, h - 2 * r - 5, h - 1);
-            a.rose(side, mid, h - r - 3, r);
-        }
-        int tr = Math.clamp(w / 10 + 1, 2, 4);
-        for (int z = -half; z <= half; z += 2 * half) turret(2, z, tr, 0, h + 3, true);
-    }
-
-    private void clearFace(Mass a, int side, int u0, int u1, int y0, int y1) {
-        for (int u = Math.max(1, u0); u <= Math.min(a.length(side) - 2, u1); u++) for (int y = y0; y <= y1; y++) {
-            m.clear(a.x(side, u, -1), y, a.z(side, u, -1));
-            m.clear(a.x(side, u, -2), y, a.z(side, u, -2));
-            wall(a.x(side, u, 0), y, a.z(side, u, 0));
-            wall(a.x(side, u, 1), y, a.z(side, u, 1));
-        }
+        new RoseFront(this, odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT), one()[0]).build(furnish);
     }
 
     /** Two square towers with lit eyes and a rose between them, over a passage that runs right through. */
     private void gateFront() {
-        int w = odd(p.integer(Params.WIDTH)), l = p.integer(Params.LENGTH), h = p.integer(Params.HEIGHT);
-        int t = odd(Math.clamp(Math.round(w * 0.32f), 9, 17)), half = w / 2;
-        Mass mid = mass(2, -half + t - 2, l - 3, half - t + 2, 0, Math.round(h * 0.86f));
-        mid.thick = 3;
-        mid.bay = 200;
-        mid.shafts = false;
-        mid.stages(2);
-        // The room over the passage is level with a floor of the towers, so they open into it.
-        Mass plan = mass(0, 0, 1, 1, 0, h).stages(Math.max(3, p.integer(Params.PART_STAGES)));
-        int want = Math.min(mid.top - 9, Math.max(13, mid.top / 2)), over = plan.lines[1];
-        for (int i = 1; i < plan.lines.length - 1; i++) if (plan.lines[i] <= mid.top - 9 && Math.abs(plan.lines[i] - want) < Math.abs(over - want)) over = plan.lines[i];
-        mid.lines[1] = over;
-        mid.windows = new Window[]{Window.NONE, Window.ROSE};
-        mid.roof = PartRoof.GABLE;
-        mid.ridgeX = false;
-        mid.pitch = 1.5;
-        mid.walls[0] = mid.walls[2] = false;
-        mid.gable = Window.NONE;
-        mid.floors = true;
-        mid.stair = false;
-        mid.build();
-        // The passage, wide enough to ride through.
-        int hw = Math.clamp((half - t) - 1, 2, 4), high = mid.lines[1] - 4;
-        for (int side = 1; side <= 3; side += 2) mid.door(side, half - t + 2, hw, high);
-        for (int x = mid.x0 + 3; x <= mid.x1 - 3; x++) for (int c = -hw; c <= hw; c++) floorTile(x, -1, c, true);
-        // Murder holes over it, and a grating drawn up in the head of each arch.
-        for (int x = mid.x0 + 5; x <= mid.x1 - 5; x += 3) for (int c = -1; c <= 1; c++) m.set(x, over - 1, 2 * c, s.timberTrapdoor, "half", "top", "open", "false", "facing", "east");
-        for (int x : new int[]{mid.x0 + 1, mid.x1 - 1}) for (int c = -hw; c <= hw; c++) for (int y = 6; y < high; y++) if (m.air(x, y, c)) m.set(x, y, c, "minecraft:iron_bars");
-        for (int side = -1; side <= 1; side += 2) {
-            int a = side < 0 ? -half : half - t + 1;
-            Mass tower = mass(0, a, l - 1, a + t - 1, 0, h);
-            tower.thick = 3;
-            tower.bay = Math.max(l, t);
-            tower.stages(Math.max(3, p.integer(Params.PART_STAGES)));
-            tower.floors = true;
-            tower.windows = new Window[tower.lines.length - 1];
-            Arrays.fill(tower.windows, Window.SLIT);
-            for (int i = 0; i < Math.max(1, tower.windows.length / 2); i++) tower.windows[i] = Window.PAIR;
-            tower.windows[tower.windows.length - 1] = Window.OCULUS;
-            tower.rich = true;
-            tower.roof = PartRoof.HIP;
-            tower.pitch = 2;
-            tower.build();
-            // Doors from the tower into the room over the passage, at both ends in case the stair is passing one of them.
-            for (int x : new int[]{4, l - 5}) for (int z = -1; z <= 3; z++) {
-                int at = side < 0 ? a + t - 1 - z + 1 : a + z - 1;
-                for (int y = 0; y < 3; y++) m.clear(x, over + y, at);
-                floorTile(x, over - 1, at, false);
-            }
-            // A door from the passage into each tower.
-            int face = side < 0 ? a + t - 1 : a;
-            for (int d = -1; d < 3; d++) for (int y = 0; y < 3; y++) m.clear(l / 2, y, face - side * -d);
-        }
+        plain = true;
+        new GateFront(this, p.integer(Params.LENGTH), odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT), p.integer(Params.PART_STAGES)).build(furnish);
     }
 
     /** A tall block with a gable on every bay, and a narrower one rising through its roof. */
@@ -1182,12 +1101,15 @@ public final class Masses {
         boolean slender = window() == Window.LANCETS;
         a.litMiddle = slender;
         if (slender) a.roseMax = 4;
-        a.roof = p.get(Params.PART_ROOF);
+        // A spire goes on the top of it all; cut short round the upper block it would leave no way out on to the roof.
+        boolean spire = p.get(Params.PART_ROOF) == PartRoof.SPIRE;
+        a.roof = spire && tiers > 1 ? PartRoof.HIP : p.get(Params.PART_ROOF);
         a.pitch = 1.7;
         a.turrets = p.get(Params.TURRETS);
-        a.doors[3] = true;
+        a.shell = true;
         a.build();
         flyers(a, a.lines[Math.max(1, a.lines.length * 2 / 3)]);
+        List<Mass> all = new ArrayList<>(List.of(a));
         Mass below = a;
         for (int k = 1; k < tiers; k++) {
             int inset = Math.max(4, Math.min(below.x1 - below.x0, below.z1 - below.z0) / 5);
@@ -1200,14 +1122,18 @@ public final class Masses {
             b.floors = true;
             b.windows = one();
             b.litMiddle = slender;
-            b.roof = k == tiers - 1 ? PartRoof.GABLE : PartRoof.GABLES;
-            b.pitch = 2;
+            b.roof = k < tiers - 1 ? PartRoof.GABLES : spire ? PartRoof.SPIRE : PartRoof.GABLE;
+            b.pitch = spire && k == tiers - 1 ? 3 : 2;
             b.gable = Window.ROSE;
             b.foot = 0;
+            b.shell = true;
             b.build();
-            below.climbInto(b);
+            all.add(b);
             below = b;
         }
+        GabledKeepFront front = new GabledKeepFront(this);
+        new GabledKeepRooms(this, front).fit(all, GabledKeepRooms.KEEP, GabledKeepRooms.LORD);
+        front.portal(a);
     }
 
     private Window[] keepWindows(int stages) {
@@ -1231,16 +1157,8 @@ public final class Masses {
         }
     }
 
-    /** The part on its own: piers to the west, their arches meeting whatever stands at the east edge. */
     private void buttressRow() {
-        int l = Math.clamp(p.integer(Params.LENGTH), 8, 25), half = odd(p.integer(Params.WIDTH)) / 2, h = Math.max(12, p.integer(Params.HEIGHT));
-        // A low wall cannot take an arch from far off: its pier stands closer in.
-        int reach = Math.min(l - 4, 2 + (h - 5) * 3 / 4);
-        int bays = Math.max(half >= 4 ? 1 : 0, (int) Math.round((2 * half - 2) / 9.0));
-        for (int i = 0; i <= bays; i++) {
-            int z = bays == 0 ? 0 : i * 2 <= bays ? 1 - half + (int) Math.round(i * (2 * half - 2) / (double) bays) : half - 1 - (int) Math.round((bays - i) * (2 * half - 2) / (double) bays);
-            flyer(l - 1, z, -1, 0, reach, 0, h, 1);
-        }
+        new ButtressRow(this, p.integer(Params.LENGTH), odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT)).build();
     }
 
     /**
@@ -1332,7 +1250,7 @@ public final class Masses {
         Mass a = mass(2, 2 - half, w - 3, half - 2, 0, h);
         a.thick = 3;
         a.stages(Math.max(4, p.integer(Params.PART_STAGES)));
-        a.floors = true;
+        a.shell = true;
         a.boxes();
         int n = a.length(0), mid = n / 2, stages = a.lines.length - 1, low = Math.max(2, stages / 2), pier = n >= 15 ? 3 : 2;
         int ledge = a.lines[low], crown = a.lines[stages - 1];
@@ -1444,7 +1362,7 @@ public final class Masses {
             frieze(a, side, h - 4, 1, 2, pier);
         }
         flaredRoof(a, 4, h);
-        a.inside();
+        new GabledKeepRooms(this, new GabledKeepFront(this)).slender(ledge).fit(List.of(a), GabledKeepRooms.TOWER, GabledKeepRooms.LORD);
         // The door, through the full depth of the foot.
         int dh = Math.min(2, mid - pier - 2), high = Math.min(8, a.lines[1] - 7);
         a.door(3, mid, dh, high);
@@ -1453,7 +1371,7 @@ public final class Masses {
             plinth(a.x(3, mid + c, -d), -1, a.z(3, mid + c, -d));
         }
         for (int c = -dh - 2; c <= dh + 2; c += 2 * dh + 4) {
-            m.clear(a.x(3, mid + c, -1), 3, a.z(3, mid + c, -1));
+            for (int y = 3; y < 5; y++) m.clear(a.x(3, mid + c, -1), y, a.z(3, mid + c, -1));
             m.set(a.x(3, mid + c, -2), 3, a.z(3, mid + c, -2), "minecraft:lantern", "hanging", "false");
             trim(a.x(3, mid + c, -2), 2, a.z(3, mid + c, -2));
         }
@@ -1554,6 +1472,12 @@ public final class Masses {
         finial(cx + ridge, peak + 1, cz);
     }
 
+    /** Whether the great roof is over a place already, so that it is part of the room inside. */
+    private boolean covered(int x, int y, int z) {
+        for (int k = y + 1; k < y + 30; k++) if (!m.air(x, k, z)) return true;
+        return false;
+    }
+
     /** A little gabled window standing out of a roof. */
     private void dormer(Mass a, int side, int y0, int over) {
         int mid = a.length(side) / 2, sill = y0 + 3;
@@ -1561,9 +1485,9 @@ public final class Masses {
             int x = a.x(side, mid + c, d), z = a.z(side, mid + c, d), k = Math.abs(c), gable = sill + 5 + (3 - k) * 2 - 1;
             if (k <= 2) for (int y = sill - 2; y < gable - 1; y++) {
                 if (d == -1) wall(x, y, z);
-                else if (m.air(x, y, z) && k == 2) wall(x, y, z);
+                else if (m.air(x, y, z) && k == 2 && !covered(x, y, z)) wall(x, y, z);
             }
-            if (!m.air(x, gable, z) && d > 0) continue;
+            if (d > 0 && (!m.air(x, gable, z) || covered(x, gable, z))) continue;
             if (k == 0) m.set(x, gable, z, s.ridge.block(seed, x, gable, z, 0));
             else {
                 stairs(s.roof, x, gable, z, a.along(side, -c), false);
@@ -1584,7 +1508,7 @@ public final class Masses {
         double share = 0;
         for (int k = 0; k < tiers; k++) share += Math.pow(0.62, k);
         int x0 = 0, x1 = w - 1, half = w / 2, y = 0;
-        Mass below = null;
+        List<Mass> all = new ArrayList<>();
         for (int k = 0; k < tiers; k++) {
             int side = x1 - x0 + 1;
             boolean last = k == tiers - 1 || side <= 11;
@@ -1602,11 +1526,10 @@ public final class Masses {
             a.gable = Window.LANCETS;
             a.turrets = side >= 9 && ringed ? p.get(Params.TURRETS) == Turrets.NONE ? Turrets.NONE : k == 0 && p.get(Params.TURRETS) == Turrets.FULL ? Turrets.FULL : Turrets.CORNERS : Turrets.NONE;
             a.shafts = side >= 11;
-            a.doors[3] = k == 0;
+            a.shell = true;
             a.foot = k == 0 ? 1 : 0;
             a.build();
-            if (below != null) below.climbInto(a);
-            below = a;
+            all.add(a);
             if (last) break;
             int inset = Math.max(2, side / 6);
             x0 += inset;
@@ -1614,5 +1537,8 @@ public final class Masses {
             half -= inset;
             y = top;
         }
+        GabledKeepFront front = new GabledKeepFront(this);
+        new GabledKeepRooms(this, front).fit(all, GabledKeepRooms.KEEP, GabledKeepRooms.LORD);
+        front.portal(all.get(0));
     }
 }

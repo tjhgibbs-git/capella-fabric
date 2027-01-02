@@ -35,6 +35,8 @@ final class BoatHallFittings {
                 galleries(i);
             }
             if (b.crane) tackle(i);
+            // Galleys were hauled out by capstans at the head of the berth.
+            if (b.use(i) != BoatHall.Use.STORES && b.c >= 3) YardGear.capstan(m, s, b.head - 3, q, b.centre(i));
             lights(i);
         }
         front();
@@ -175,20 +177,8 @@ final class BoatHallFittings {
         for (int k = 0; k < (b.b - b.head) / 12; k++) {
             int x = b.head + 3 + k * 12, z = zc + (k % 2 == 0 ? -1 : 1) * Math.max(0, b.c - 2);
             if (b.chance("skiff", k, i, 0) < 0.25) continue;
-            skiff(x, z);
+            YardGear.skiff(m, x, z, b.hull.replace("_planks", ""));
         }
-    }
-
-    /** A pulling boat, seven blocks by three. */
-    private void skiff(int x, int z) {
-        for (int dx = 0; dx <= 6; dx++) for (int dz = -1; dz <= 1; dz++) {
-            boolean end = dx == 0 || dx == 6;
-            if (end && dz != 0) continue;
-            m.set(x + dx, -1, z + dz, b.hull);
-            if (end) m.slab(x + dx, 0, z, b.hullSlab, false);
-            else if (dz != 0) m.set(x + dx, 0, z + dz, b.hullSlab.replace("_slab", "_trapdoor"), "facing", dz < 0 ? "south" : "north", "open", "true", "half", "bottom");
-        }
-        for (int dx : new int[]{2, 4}) m.slab(x + dx, 0, z, b.hullSlab, false);
     }
 
     /** Benches, racks and coils against the outer walls and round the head of the berth. */

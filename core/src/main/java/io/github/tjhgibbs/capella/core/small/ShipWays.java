@@ -111,6 +111,7 @@ final class ShipWays {
                 if (open) m.clear(at, hi - 1, z);
                 if (beam(at, hi - 2, z, hi)) m.clear(at, hi - 2, z);
                 if (i >= 0 && i < n) m.stairs(at, lo + i, z, t.deckStairs(), up > 0 ? "east" : "west", false);
+                if (i > 0 && i < n && m.air(at, lo + i - 1, z)) m.stairs(at, lo + i - 1, z, t.frameStairs(), up > 0 ? "west" : "east", true);
             }
             // A rail along the well.
             for (int z : new int[]{side * (z0 + 1), side * (z0 - wide)}) if (rails && open && m.air(at, hi, z) && s.full(at, hi - 1, z)) {
@@ -118,8 +119,8 @@ final class ShipWays {
                 s.keep(at, hi, z);
             }
         }
-        // Clear ground from both landings in to the middle of the ship.
-        for (int z = z0 - wide; z >= 0; z--) for (int i = 1; i <= 2; i++) {
+        // Clear ground from both landings in to the nearest lane: see ShipRooms.
+        for (int z = z0 - wide; z >= (s.b >= 9 ? 3 : 0); z--) for (int i = 1; i <= 2; i++) {
             s.keep(x - up * i, lo, side * z);
             s.keep(x + up * (n + i - 1), hi, side * z);
         }

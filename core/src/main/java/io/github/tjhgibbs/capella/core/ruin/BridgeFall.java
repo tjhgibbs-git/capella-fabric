@@ -33,6 +33,10 @@ final class BridgeFall implements RuinProfile.Fall {
     /** Deck height over each arcade's foot, lowest first. */
     private final int[] tiers;
 
+    /** Gate towers or houses on the deck: {first, last, floors...}, along the bridge. */
+    private final List<int[]> built;
+    private final boolean houses;
+
     private record Bay(int from, int to) {
         double middle() {
             return (from + to) / 2.0;
@@ -56,6 +60,8 @@ final class BridgeFall implements RuinProfile.Fall {
         height = p.integer(Params.HEIGHT);
         tiers = Bridge.tierTops(p);
         hung = p.get(Params.TYPE) == BuildingType.SUSPENSION_BRIDGE;
+        built = Bridge.buildings(p);
+        houses = p.get(Params.BRIDGE_BUILDINGS) == Params.BridgeBuildings.HOUSES;
         galleries = Bridge.galleryLevels(p).length > 0;
     }
 
@@ -116,7 +122,34 @@ final class BridgeFall implements RuinProfile.Fall {
                 if (under >= 0) line[i] = under;
             }
         }
+        if (state != Ruination.WEATHERED) for (int i = 0; i < line.length; i++) {
+            if (s.mass[i] >= 0) line[i] = Math.min(line[i], broken(g, i % g.sx + g.atX, i / g.sx + g.atZ));
+        }
         return line;
+    }
+
+    /** What stands on the deck is broken off on a slant, each thing its own way: at the head, then across its rooms, then down to the road. */
+    private int broken(RuinGrid g, int x, int z) {
+        double u = along(x, z), w = across(x, z);
+        int n = over(u);
+        if (n < 0) return g.sy;
+        int[] b = built.get(n);
+        int side = houses && w < 0 ? 1 : 0, top = b[b.length - 1], deck = Bridge.lift(p, (b[0] + b[1]) / 2);
+        double luck = Hash.hash(seed, "built", n, side), lean = Hash.hash(seed, "built-lean", n, side) * Math.PI * 2;
+        double slant = Math.cos(lean) * (u - (b[0] + b[1]) / 2.0) + Math.sin(lean) * (w - (houses ? (side == 0 ? 1 : -1) * width / 2.0 : 0));
+        double fine = 2 * Hash.noise2(seed, "built-fray", u, w, 2.5);
+        double at = switch (state) {
+            case BREACHED -> luck < 0.4 ? 99 : top + 3.5 + 0.5 * slant;
+            case RUINED -> (houses ? top + 1 : deck + 5 + (0.3 + 0.5 * luck) * (top - deck)) + 0.7 * slant;
+            default -> deck + 2.5 + 0.4 * slant;
+        };
+        return Math.max(deck - 2, (int) Math.round(at + fine)) - g.v.minY;
+    }
+
+    /** Which building stands over this place along the bridge, its eaves and battlements counted in; -1 for none. */
+    private int over(double u) {
+        for (int n = 0; n < built.size(); n++) if (u > built.get(n)[0] - 2.6 && u < built.get(n)[1] + 2.6) return n;
+        return -1;
     }
 
     /** The parapets, cables and rails, which break off without taking the deck along. */
@@ -141,7 +174,7 @@ final class BridgeFall implements RuinProfile.Fall {
         for (int gz = 0; gz < g.sz; gz++) for (int gx = 0; gx < g.sx; gx++) {
             int x = gx + g.atX, z = gz + g.atZ;
             double u = along(x, z), w = across(x, z);
-            if (Math.abs(w) < width / 2.0 - 1.3 || Math.abs(w) > width / 2.0 + 1.2 || u < 1 || u > length - 2) continue;
+            if (Math.abs(w) < width / 2.0 - 1.3 || Math.abs(w) > width / 2.0 + 1.2 || u < 1 || u > length - 2 || over(u) >= 0) continue;
             int deck = Bridge.lift(p, (int) Math.round(u)) - g.v.minY, side = w < 0 ? 0 : 1;
             boolean pylon = hung && (Math.abs(u - a) < 2.6 || Math.abs(u - b) < 2.6);
             double run = Hash.noise2(seed, "parapet" + side, u, 0, 6);

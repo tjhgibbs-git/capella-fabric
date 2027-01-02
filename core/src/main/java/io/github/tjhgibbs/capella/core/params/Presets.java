@@ -99,7 +99,7 @@ public final class Presets {
         add("statelytower", "Stately tower", "A buttressed foot with deep windows, a gallery to walk round, a slim panelled shaft and a lit room under a steep flared roof.",
                 p -> size(p, BuildingType.STATELY_TOWER, 19, 19, 66).set(Params.PART_STAGES, 5));
         add("flyingbuttresses", "Flying buttresses", "A row of pinnacled piers with arches leaning in from them. Set it against any wall that looks as if it needs holding up.",
-                p -> size(p, BuildingType.BUTTRESS_ROW, 12, 25, 32));
+                p -> size(p, BuildingType.BUTTRESS_ROW, 16, 25, 32));
         add("fourcross", "Four-cross minster", "Two naves and two transepts round one court, with a tower at every crossing.",
                 p -> size(p, BuildingType.CROSSING_GRID, 1, 15, 18).set(Params.GRID_NAVES_ALONG, 2).set(Params.GRID_NAVES_ACROSS, 2)
                         .set(Params.PART_ROOF, Params.PartRoof.SPIRE).set(Params.GRID_TOWERS, Params.GridTowers.EQUAL));
@@ -169,8 +169,8 @@ public final class Presets {
                 p -> size(p, BuildingType.GREAT_TOWER, 23, 23, 76).set(Params.TOWER_CAP, Cap.SPIRE));
         add("belfry", "Belfry", "A broad saddleback belfry tower in dark stone.",
                 p -> size(p, BuildingType.GREAT_TOWER, 19, 19, 64).set(Params.TOWER_CAP, Cap.SADDLEBACK).set(Params.STONE, Stone.DEEPSLATE));
-        add("squarekeep", "Square keep", "A broad medieval keep with four octagonal corner turrets, framed arrow loops and timber floors.",
-                p -> size(p, BuildingType.SQUARE_KEEP, 27, 27, 28).set(Params.FLOOR_HEIGHT, 6));
+        add("squarekeep", "Square keep", "A great tower with octagonal turrets: a vaulted undercroft, a galleried hall, chapel and chambers above, and a forebuilding with a drawbridge.",
+                p -> size(p, BuildingType.SQUARE_KEEP, 27, 27, 34).set(Params.FLOOR_HEIGHT, 7).set(Params.FOREBUILDING, true));
         add("roundwatchtower", "Round watchtower", "A round watchtower with a battered base, projecting stage strings and a corbelled fighting crown.",
                 p -> size(p, BuildingType.ROUND_WATCHTOWER, 21, 21, 34).set(Params.FLOOR_HEIGHT, 8));
         add("gothicturret", "Gothic turret", "A Gothic turret with stepped buttresses, leaded lancets, pinnacles, dormers and a steep copper roof.",
@@ -179,17 +179,17 @@ public final class Presets {
                 p -> size(p, BuildingType.SUSPENSION_BRIDGE, 65, 9, 16));
         add("gothicbridge", "Gothic bridge", "Ribbed pointed arches on cutwater piers, with refuges in the parapet; sixteen headings.",
                 p -> size(p, BuildingType.GOTHIC_BRIDGE, 49, 9, 14).set(Params.STONE, Stone.DEEPSLATE));
-        add("fortifiedbridge", "Fortified bridge", "Lancet arches, pinnacled cutwaters and a battlemented parapet.",
+        add("fortifiedbridge", "Fortified bridge", "Lancet arches, a battlemented parapet and gate towers astride the road: a guardroom under it, two floors over it and a fighting top.",
                 p -> size(p, BuildingType.GOTHIC_BRIDGE, 57, 9, 18).set(Params.BRIDGE_ARCH, Params.BridgeArch.LANCET)
                         .set(Params.BRIDGE_SPAN, 9).set(Params.BRIDGE_PARAPET, Params.BridgeParapet.BATTLEMENTED)
-                        .set(Params.CUTWATERS, Params.Cutwaters.PINNACLES));
+                        .set(Params.CUTWATERS, Params.Cutwaters.PINNACLES).set(Params.BRIDGE_BUILDINGS, Params.BridgeBuildings.GATE_TOWERS));
         add("arcadedviaduct", "Arcaded viaduct", "Three stacked Gothic arcades with gallery walks through the piers and stair turrets at both ends.",
                 p -> size(p, BuildingType.GOTHIC_BRIDGE, 81, 9, 40).set(Params.BRIDGE_TIERS, 3).set(Params.BRIDGE_SPAN, 13)
                         .set(Params.BRIDGE_WALKWAYS, Params.BridgeWalkways.GALLERIES).set(Params.STONE, Stone.SANDSTONE));
-        add("townbridge", "Town bridge", "A broad, low bridge of drop arches with kerbed footways and pierced parapets.",
+        add("townbridge", "Town bridge", "A broad, low bridge of drop arches with a street of timber-framed shops on it, joined over the road.",
                 p -> size(p, BuildingType.GOTHIC_BRIDGE, 65, 13, 12).set(Params.BRIDGE_ARCH, Params.BridgeArch.DROP)
                         .set(Params.BRIDGE_SPAN, 15).set(Params.BRIDGE_WALKWAYS, Params.BridgeWalkways.FOOTWAYS)
-                        .set(Params.BRIDGE_PARAPET, Params.BridgeParapet.PIERCED));
+                        .set(Params.BRIDGE_PARAPET, Params.BridgeParapet.PIERCED).set(Params.BRIDGE_BUILDINGS, Params.BridgeBuildings.HOUSES));
         add("tudorfootbridge", "Tudor footbridge", "A narrow footbridge on flat four-centred arches.",
                 p -> size(p, BuildingType.GOTHIC_BRIDGE, 29, 5, 8).set(Params.BRIDGE_ARCH, Params.BridgeArch.FOUR_CENTRED)
                         .set(Params.BRIDGE_SPAN, 9).set(Params.CUTWATERS, Params.Cutwaters.CAPPED));
@@ -200,16 +200,16 @@ public final class Presets {
         add("sentrytower", "Sentry tower", "A compact stone tower with chamfered corners, arrow loops, a guarded fighting deck and ladder access.",
                 p -> size(p, BuildingType.SENTRY_TOWER, 9, 9, 16).set(Params.ACCESS, Params.Access.LADDER));
         add("timberwatchtower", "Timber watchtower", "A compact timber-framed lookout on a stone base, with an open roofed watch gallery and ladder access.",
-                p -> size(p, BuildingType.TIMBER_WATCHTOWER, 9, 9, 12).set(Params.ACCESS, Params.Access.LADDER));
+                p -> size(p, BuildingType.TIMBER_WATCHTOWER, 9, 9, 18).set(Params.ACCESS, Params.Access.LADDER));
         add("lighthouse", "Lighthouse", "A tapering sea light in red and white bands to climb, past a room on every floor to the watch room and the lamp, with the keeper's house at its foot.",
                 p -> size(p, BuildingType.LIGHTHOUSE, 17, 17, 42).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("timberlighthouse", "Timber lighthouse", "An eight-sided light of pale boards and dark posts on a fieldstone storey, under a copper cap, with the keeper's house at its foot.",
                 p -> size(p, BuildingType.TIMBER_LIGHTHOUSE, 15, 15, 28).set(Params.LIGHTING, Params.Lighting.BRIGHT));
         add("pharos", "Pharos", "A lighthouse after the ancients: a square stage with a battlemented terrace, an eight-sided stage and a round one, in sandstone, and an open fire between columns at the top.",
                 p -> size(p, BuildingType.PHAROS, 21, 21, 60).set(Params.LIGHTING, Params.Lighting.BRIGHT));
-        add("barracks", "Barracks", "A buttressed stone garrison block with crow-stepped gables and a gable chimney: armoury and mess hall below, bunk dormitories up a switchback stair. Height adds storeys.",
+        add("barracks", "Barracks", "A buttressed stone garrison block with crow-stepped gables, dormers and chimneys: guardroom, mess and kitchen below, bunks above, stores in the roof, and a stair at both ends. Height adds storeys.",
                 p -> size(p, BuildingType.BARRACKS, 29, 13, 10));
-        add("stables", "Stables", "A timber stable range under a gambrel roof and cupola: loose boxes with their own yard doors, tack room, feed store and a hayloft with a hoist door. Height adds lofts.",
+        add("stables", "Stables", "A stone and timber-framed stable range under a gambrel roof: loose boxes with their own yard doors, tack room, feed store, a hayloft and a walk on the beams over it. Height adds lofts.",
                 p -> size(p, BuildingType.STABLES, 29, 13, 9));
         // Harbour. Everything here is set out from the water's surface: aim at the water to place it.
         add("fishingjetty", "Fishing jetty", "A narrow plank jetty on driven piles, with net racks and steps down to the boats.",
@@ -298,13 +298,19 @@ public final class Presets {
                         .set(Params.GATE_STYLE, Params.GateStyle.TIMBER));
         add("plainwall", "Low enclosure wall", "A low, solid castle boundary with stone coping; enable Wall walk to add a guarded deck.",
                 p -> size(p, BuildingType.PLAIN_WALL, 24, 5, 6).set(Params.WALKABLE, false));
-        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lantern on top.",
+        add("marketfountain", "Market fountain", "An eight-sided basin with lamps at its corners, round a column with four spouts and a lamp in an open tabernacle over them.",
                 p -> Params.changeType(p, BuildingType.FOUNTAIN));
         add("grandfountain", "Grand fountain", "Two pale bowls under a jet, each brimming over into the next, in a lobed basin up a step from the square.",
                 p -> size(p, BuildingType.FOUNTAIN, 27, 27, 14).set(Params.FOUNTAIN, Params.Fountain.TIERED).set(Params.STONE, Stone.CHALK));
-        add("villagewell", "Village well", "A stone curb over a deep shaft, with a jar on a windlass under a little shingled roof.",
+        add("palacefountain", "Palace fountain", "Terraces of falling water round a jet as tall as a house, among gilded sea horses and swans: the showpiece before a palace.",
+                p -> size(p, BuildingType.FOUNTAIN, 45, 45, 26).set(Params.FOUNTAIN, Params.Fountain.PALACE).set(Params.STONE, Stone.CHALK).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("wallfountain", "Wall fountain", "A spout in a carved niche over a stone trough, to set against a wall in a street or a yard.",
+                p -> size(p, BuildingType.FOUNTAIN, 9, 9, 9).set(Params.FOUNTAIN, Params.Fountain.WALL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("washhouse", "Wash house", "A long pool with sloping stones to scrub on, under a tiled roof on oak posts, open on every side.",
+                p -> size(p, BuildingType.FOUNTAIN, 21, 21, 13).set(Params.FOUNTAIN, Params.Fountain.WASH_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
+        add("villagewell", "Village well", "A stone curb and a jar on a windlass under a little shingled roof. A ladder goes down the shaft to a cool store round the water.",
                 p -> size(p, BuildingType.FOUNTAIN, 9, 9, 10).set(Params.FOUNTAIN, Params.Fountain.WELL).set(Params.LIGHTING, Params.Lighting.BRIGHT));
-        add("wellhouse", "Well house", "A well under a pointed stone roof, open on all four sides through arches.",
+        add("wellhouse", "Well house", "A well under a stone roof with four gables, open through an arch on each side, over a cistern with a shrine.",
                 p -> size(p, BuildingType.FOUNTAIN, 13, 13, 13).set(Params.FOUNTAIN, Params.Fountain.WELL_HOUSE).set(Params.LIGHTING, Params.Lighting.BRIGHT));
     }
 

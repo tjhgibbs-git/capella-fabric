@@ -317,6 +317,15 @@ final class Workshops extends Yard {
             m.set(len - 2, f, 2 - dep, "minecraft:cartography_table");
             m.set(len - 5, f + 1, 2 - dep, "minecraft:candle", "candles", "3", "lit", "true");
             g.casks(len - 5, len - 3, 2 - dep, 3 - dep, 0, 2, false);
+            // Under the arches: spars out of the rain along the back wall, a mast half shaped on trestles before them.
+            int x0 = f + 4, x1 = len - 8;
+            if (x1 - x0 >= 3) {
+                g.timber(x0, x1, 2 - dep, 2 - dep, 0, 2, hullLog, "x");
+                if (dep >= 7) {
+                    for (int x : new int[]{x0 + 1, x1 - 1}) log(x, 0, -3, "z");
+                    for (int x = x0; x <= x1; x++) m.set(x, 1, -3, s.timberLog, "axis", "x");
+                }
+            }
             for (int x = 4; x < len - 2; x += 8) lampUnder(x, eaves, -dep / 2);
             for (int x = 6; x < len - 2; x += 8) lantern(x, f - 2, -2);
         }

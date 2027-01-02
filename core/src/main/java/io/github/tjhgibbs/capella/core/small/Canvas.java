@@ -41,16 +41,17 @@ final class Canvas {
                 boolean cross = emblem && (b <= thick + Math.max(0, a - arm * 0.3) * flare && a <= arm || a <= thick + Math.max(0, b - arm * 0.3) * flare && b <= arm);
                 yield wool(cross ? "red" : edge ? "light_gray" : "white");
             }
-            case TANNED -> edge ? "minecraft:brown_wool" : "minecraft:terracotta";
+            // Barked with oak and ochre, one brown all over.
+            case TANNED -> wool("brown");
         };
     }
 
     private String shaped(String block) {
-        return block.equals("minecraft:terracotta") ? "minecraft:granite_stairs" : block + "_stairs";
+        return block + "_stairs";
     }
 
     private String slab(String block) {
-        return block.equals("minecraft:terracotta") ? "minecraft:granite_slab" : block + "_slab";
+        return block + "_slab";
     }
 
     // ---- Square sails -------------------------------------------------------------------------
@@ -116,7 +117,7 @@ final class Canvas {
     private void furl(int x, int yard, int head, int high) {
         for (int z = -head; z <= head; z++) {
             boolean gasket = Math.floorMod(z, 5) == 2;
-            String c = gasket ? wool("brown") : colour(z / (double) head, 0.5, head, high, false, false);
+            String c = gasket ? wool(cloth == Sailcloth.TANNED ? "light_gray" : "brown") : colour(z / (double) head, 0.5, head, high, false, false);
             m.set(x, yard - 1, z, c);
             if (high > 9) m.stairs(x + 1, yard - 1, z, shaped(c), "west", false);
             // The bunt hangs heavier than the yardarms.
@@ -147,7 +148,7 @@ final class Canvas {
                 int x = mast + ahead - i, y = yard(mast, cross, slope, x) - 1;
                 while (!m.air(x, y, side)) y--;
                 boolean gasket = i % 4 == 2;
-                m.set(x, y, side, gasket || cloth == Sailcloth.TANNED && i % 4 == 0 ? "minecraft:brown_wool" : cloth == Sailcloth.TANNED ? "minecraft:terracotta" : wool("white"));
+                m.set(x, y, side, cloth == Sailcloth.TANNED ? wool(gasket ? "light_gray" : "brown") : wool(gasket ? "brown" : "white"));
             }
             return;
         }
@@ -173,7 +174,7 @@ final class Canvas {
             boolean edge = at[i][y - 1] < 0 || at[i + 1][y] < 0;
             double stripe = Math.max(2, n / 8.0);
             boolean red = cloth == Sailcloth.STRIPED && Math.floorMod((int) (i / stripe), 2) == 0 || cloth == Sailcloth.CROSS && cross(i / (double) n, y, low, peak, clew, n);
-            String c = cloth == Sailcloth.TANNED ? edge ? "minecraft:brown_wool" : "minecraft:terracotta" : wool(red ? "red" : edge && cloth != Sailcloth.STRIPED ? "light_gray" : "white");
+            String c = cloth == Sailcloth.TANNED ? wool("brown") : wool(red ? "red" : edge && cloth != Sailcloth.STRIPED ? "light_gray" : "white");
             if (m.air(x, y, side * (1 + f)) || f > 0) m.set(x, y, side * (1 + f), c);
             int up = at[i][y + 1], down = at[i][y - 1];
             int from = Math.min(up < 0 ? 0 : up, down < 0 ? f : down) + 1;

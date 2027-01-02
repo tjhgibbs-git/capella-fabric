@@ -149,6 +149,8 @@ public final class Params {
     public static final Param.Choice<BridgeWalkways> BRIDGE_WALKWAYS = reg(new Param.Choice<>("bridge_walkways", "Walkways", Category.PLAN, BridgeWalkways.class, BridgeWalkways.DECK));
     public static final Param.Choice<BridgeParapet> BRIDGE_PARAPET = reg(new Param.Choice<>("bridge_parapet", "Parapet", Category.STYLE, BridgeParapet.class, BridgeParapet.SOLID));
     public static final Param.Choice<Cutwaters> CUTWATERS = reg(new Param.Choice<>("cutwaters", "Cutwaters", Category.STYLE, Cutwaters.class, Cutwaters.REFUGES));
+    /** Gothic bridge: what stands on the deck, over piers made broad enough to carry it. */
+    public static final Param.Choice<BridgeBuildings> BRIDGE_BUILDINGS = reg(new Param.Choice<>("bridge_buildings", "On the bridge", Category.TOWERS, BridgeBuildings.class, BridgeBuildings.NONE));
 
     public static final Param.Int FLOOR_HEIGHT = reg(new Param.Int("floor_height", "Floor spacing", Category.INTERIOR, 5, 12, 7));
     public static final Param.Bool VARY_FLOORS = reg(new Param.Bool("vary_floor_heights", "Vary floor heights", Category.INTERIOR, true));
@@ -157,6 +159,11 @@ public final class Params {
     public static final Param.Choice<Access> ACCESS = reg(new Param.Choice<>("access", "Access", Category.INTERIOR, Access.class, Access.STAIRS));
     /** The timber rail beside tower stair flights and round a barracks stairwell. */
     public static final Param.Bool HANDRAILS = reg(new Param.Bool("handrails", "Stair handrails", Category.INTERIOR, false));
+
+    /** Square keep: the guarded outside stair to the hall, the tops of the corner turrets, and timber galleries hung outside the parapet. */
+    public static final Param.Bool FOREBUILDING = reg(new Param.Bool("forebuilding", "Forebuilding", Category.PLAN, false));
+    public static final Param.Choice<TurretTops> TURRET_TOPS = reg(new Param.Choice<>("turret_tops", "Turret tops", Category.TOWERS, TurretTops.class, TurretTops.BATTLEMENTS));
+    public static final Param.Bool HOARDING = reg(new Param.Bool("hoarding", "Timber hoarding", Category.TOWERS, false));
 
     public static final Param.Bool GATEHOUSE = reg(new Param.Bool("gatehouse", "Gatehouse", Category.PLAN, false));
     public static final Param.Num GATE_POSITION = reg(new Param.Num("gate_position", "Gatehouse position", Category.PLAN, 0.0, 1.0, 0.01, 0.5));
@@ -232,7 +239,11 @@ public final class Params {
     public enum Fountain {
         MARKET, TIERED,
         /** Wells: a curb over a shaft, under a shingled roof on two posts or an arcaded stone house. */
-        WELL, WELL_HOUSE;
+        WELL, WELL_HOUSE,
+        /** The showpiece before a palace: see small.PalaceFountain. */
+        PALACE,
+        /** For streets and yards: a spout in a wall over a trough, and a roofed pool to do the washing in. */
+        WALL, WASH_HOUSE;
 
         public boolean well() {
             return this == WELL || this == WELL_HOUSE;
@@ -282,7 +293,7 @@ public final class Params {
             case BOATHOUSE -> new int[][]{{15, 31}, {11, 17}, {9, 9}}[i];
             case TOWNHOUSE, COTTAGE, FARMHOUSE, CABIN, FISHER_COTTAGE, MANOR_HOUSE, COACHING_INN -> new int[]{defaultSize(type)[i], defaultSize(type)[i]};
             case LIGHTHOUSE -> new int[][]{{11, 25}, {11, 25}, {18, 80}}[i];
-            case FOUNTAIN -> new int[][]{{9, 33}, {9, 33}, {9, 24}}[i];
+            case FOUNTAIN -> new int[][]{{7, 49}, {7, 49}, {7, 30}}[i];
             case TIMBER_LIGHTHOUSE -> new int[][]{{11, 21}, {11, 21}, {18, 48}}[i];
             case PHAROS -> new int[][]{{11, 33}, {11, 33}, {24, 96}}[i];
             case GOTHIC_BRIDGE -> new int[][]{{17, 129}, {5, 17}, {5, 48}}[i];
@@ -292,7 +303,7 @@ public final class Params {
             case TOWN_CHURCH -> new int[][]{{48, 90}, {23, 37}, {14, 22}}[i];
             case ROUND_CHURCH -> new int[][]{{34, 60}, {21, 35}, {20, 30}}[i];
             case STAVE_CHURCH -> new int[][]{{27, 45}, {17, 27}, {15, 23}}[i];
-            case TOWER -> new int[][]{{5, 13}, {5, 13}, {12, 48}}[i];
+            case TOWER -> new int[][]{{5, 13}, {5, 13}, {16, 48}}[i];
             case ABBEY -> new int[][]{{44, 110}, {34, 48}, {30, 60}}[i];
             case COURTYARD -> new int[][]{{17, 81}, {17, 81}, {5, 12}}[i];
             case GREAT_HALL -> new int[][]{{15, 121}, {11, 41}, {8, 80}}[i];
@@ -356,7 +367,7 @@ public final class Params {
             case CATHEDRAL -> new int[]{104, 52, 63};
             case GREAT_TOWER -> new int[]{21, 21, 84};
             case SENTRY_TOWER -> new int[]{9, 9, 16};
-            case TIMBER_WATCHTOWER -> new int[]{9, 9, 12};
+            case TIMBER_WATCHTOWER -> new int[]{9, 9, 18};
             case BARRACKS -> new int[]{29, 13, 10};
             case STABLES -> new int[]{29, 13, 9};
             case SQUARE_KEEP -> new int[]{23, 23, 32};
@@ -381,7 +392,8 @@ public final class Params {
             if (p == TYPE || p == HEIGHT || p == WIDTH || p == STONE || p == LIGHTING || p == PART_WINDOWS) return p != PART_WINDOWS && p != LIGHTING || type != BuildingType.STATELY_TOWER && type != BuildingType.BUTTRESS_ROW || p == LIGHTING && type == BuildingType.STATELY_TOWER;
             boolean grid = type == BuildingType.CROSSING_GRID;
             if (p == LENGTH) return !grid && type != BuildingType.TIERED_SPIRE && type != BuildingType.STATELY_TOWER && type != BuildingType.ROSE_FRONT;
-            if (p == FURNISHINGS || p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
+            if (p == FURNISHINGS) return type == BuildingType.GREAT_HALL || roomy(type);
+            if (p == PART_FLOORS) return type == BuildingType.GREAT_HALL;
             if (p == PART_STAGES) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || type == BuildingType.GATE_FRONT || type == BuildingType.STATELY_TOWER;
             if (p == PART_TIERS) return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE;
             if (p == PART_ROOF) return type == BuildingType.GREAT_HALL || type == BuildingType.GABLED_KEEP || grid;
@@ -402,15 +414,16 @@ public final class Params {
         boolean small = !type.cathedralPlan();
         if (p == TYPE || p == WIDTH || p == HEIGHT || p == STONE || p == LIGHTING) return true;
         if (gothicBridgeOnly(p)) return type == BuildingType.GOTHIC_BRIDGE;
-        if (type.bridge()) return p == LENGTH || p == BRIDGE_HEADING || p == BRIDGE_SLOPE;
+        if (type.bridge()) return p == LENGTH || p == BRIDGE_HEADING || p == BRIDGE_SLOPE || p == FURNISHINGS && type == BuildingType.GOTHIC_BRIDGE;
         if (p == BRIDGE_HEADING || p == BRIDGE_SLOPE) return false;
         if (p == WINDOWS) return glazed(type);
+        if (p == FOREBUILDING || p == TURRET_TOPS || p == HOARDING) return type == BuildingType.SQUARE_KEEP;
         if (type.outbuilding()) return p == LENGTH || p == FURNISHINGS || p == HANDRAILS && type == BuildingType.BARRACKS;
         if (type.compactTower()) return p == ACCESS || p == FURNISHINGS;
-        if (type.fortification()) return type.wall() ? p == LENGTH || p == WALKABLE || p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE : p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS || p == FURNISHINGS;
+        if (type.fortification()) return type.wall() ? p == LENGTH || p == FURNISHINGS || p == WALKABLE || p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE : p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS || p == FURNISHINGS;
         if (p == GATEHOUSE || p == GATE_POSITION || p == GATE_TOWERS || p == GATE_ARCH || p == GATE_STYLE) return false;
         if (p == WALKABLE || p == ACCESS || p == HANDRAILS || p == FLOOR_HEIGHT || p == VARY_FLOORS) return false;
-        if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP;
+        if (type == BuildingType.GREAT_TOWER) return p == TOWER_CAP || p == FURNISHINGS;
         if (p == LENGTH) return type != BuildingType.TOWER;
         if (p == BELFRY) return type == BuildingType.CHAPEL || type == BuildingType.PARISH;
         if (type.detailedChurch()) return p == FURNISHINGS || type == BuildingType.TOWN_CHURCH && (p == PORCH || p == TOWER_CAP || p == TRACERY);
@@ -449,22 +462,27 @@ public final class Params {
 
     /** Whether a type is furnished with anything {@link #FUNCTIONAL_BLOCKS} would change. */
     private static boolean usable(BuildingType type) {
-        return !type.bridge() && !type.wall() && type != BuildingType.SAILBOAT && type != BuildingType.GREAT_TOWER && type != BuildingType.COURTYARD
-                && type.group != Group.PARTS && type != BuildingType.FOUNTAIN;
+        return (!type.bridge() || type == BuildingType.GOTHIC_BRIDGE) && type != BuildingType.SAILBOAT
+                && (type.group != Group.PARTS || roomy(type)) && type != BuildingType.FOUNTAIN;
+    }
+
+    /** The parts that are laid out as somewhere to live. */
+    private static boolean roomy(BuildingType type) {
+        return type == BuildingType.GABLED_KEEP || type == BuildingType.TIERED_SPIRE || type == BuildingType.STATELY_TOWER;
     }
 
     private static boolean gothicBridgeOnly(Param<?> p) {
-        return p == BRIDGE_TIERS || p == BRIDGE_TIER_HEIGHT || p == BRIDGE_SPAN || p == BRIDGE_ARCH || p == BRIDGE_WALKWAYS || p == BRIDGE_PARAPET || p == CUTWATERS;
+        return p == BRIDGE_TIERS || p == BRIDGE_TIER_HEIGHT || p == BRIDGE_SPAN || p == BRIDGE_ARCH || p == BRIDGE_WALKWAYS || p == BRIDGE_PARAPET || p == CUTWATERS || p == BRIDGE_BUILDINGS;
     }
 
     /**
      * The towers and garrison buildings that have glass for {@link #WINDOWS} to change. Churches
-     * keep their own glass; walls, keeps, round watchtowers and the compact towers have none
+     * keep their own glass; walls, round watchtowers and the compact towers have none
      * (their loops are open).
      */
     public static boolean glazed(BuildingType type) {
         return switch (type) {
-            case TOWER, GREAT_TOWER, GOTHIC_TURRET, BARRACKS, STABLES -> true;
+            case TOWER, GREAT_TOWER, SQUARE_KEEP, GOTHIC_TURRET, BARRACKS, STABLES -> true;
             case COG, CARAVEL, CARRACK, SLIPWAY, BOATHALL, WAREHOUSE -> true;
             default -> false;
         };
@@ -509,7 +527,7 @@ public final class Params {
             case LIGHTHOUSE -> List.of(TYPE, WIDTH, HEIGHT, LIGHTHOUSE_PAINT, KEEPERS_HOUSE, LIGHTING, FURNISHINGS);
             case FOUNTAIN -> List.of(TYPE, FOUNTAIN, WIDTH, HEIGHT, STONE, LIGHTING);
             case FARMHOUSE -> List.of(TYPE, HOUSE_STOREYS, HOUSE_LAYOUT, HOUSE_ROOF, HOUSE_CLADDING, FURNISHINGS, FUNCTIONAL_BLOCKS);
-            case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
+            case GOTHIC_BRIDGE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_TIERS, BRIDGE_TIER_HEIGHT, BRIDGE_ARCH, BRIDGE_WALKWAYS, BRIDGE_BUILDINGS, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case SUSPENSION_BRIDGE, STONE_VIADUCT, TIMBER_TRESTLE -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BRIDGE_HEADING, BRIDGE_SLOPE, STONE);
             case CHAPEL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, PORCH, TRACERY, STONE);
             case PARISH -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, BELFRY, TOWER_CAP, PORCH, STONE);
@@ -521,18 +539,19 @@ public final class Params {
             case GREAT_HALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_FLOORS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
             case ROSE_FRONT -> List.of(TYPE, WIDTH, HEIGHT, PART_WINDOWS, STONE);
             case GATE_FRONT -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, STONE);
-            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, STONE);
+            case GABLED_KEEP -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, PART_STAGES, PART_TIERS, PART_ROOF, PART_WINDOWS, ROSE, BUTTRESSES, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case BUTTRESS_ROW -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, STONE);
-            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, STONE);
-            case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, STONE);
+            case STATELY_TOWER -> List.of(TYPE, WIDTH, HEIGHT, PART_STAGES, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
+            case TIERED_SPIRE -> List.of(TYPE, WIDTH, HEIGHT, PART_TIERS, PART_WINDOWS, TURRETS, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case CROSSING_GRID -> List.of(TYPE, GRID_NAVES_ACROSS, GRID_NAVES_ALONG, GRID_SPAN, WIDTH, HEIGHT, GRID_TOWERS, GRID_TOWER, PART_ROOF, PART_WINDOWS, ROSE, TURRETS, STONE);
-            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, STONE);
+            case COURTYARD -> List.of(TYPE, COURT_SHAPE, LENGTH, WIDTH, HEIGHT, COURT_FLOORS, COURT_TOP, GARTH, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case CATHEDRAL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, AISLES, TRANSEPTS, WEST_TOWERS, FLOOR_TIERS, STONE);
-            case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, STONE);
+            case GREAT_TOWER -> List.of(TYPE, WIDTH, HEIGHT, TOWER_CAP, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
             case SENTRY_TOWER, TIMBER_WATCHTOWER -> List.of(TYPE, WIDTH, HEIGHT, ACCESS, STONE);
             case BARRACKS, STABLES -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, FURNISHINGS, FUNCTIONAL_BLOCKS, STONE);
-            case SQUARE_KEEP, ROUND_WATCHTOWER, GOTHIC_TURRET -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, STONE);
-            case CURTAIN_WALL, ARCADED_WALL, PLAIN_WALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, WALKABLE, GATEHOUSE, GATE_POSITION, GATE_TOWERS, GATE_ARCH, GATE_STYLE, STONE);
+            case SQUARE_KEEP -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, FOREBUILDING, TURRET_TOPS, HOARDING, STONE);
+            case ROUND_WATCHTOWER, GOTHIC_TURRET -> List.of(TYPE, WIDTH, HEIGHT, FLOOR_HEIGHT, VARY_FLOORS, ACCESS, STONE);
+            case CURTAIN_WALL, ARCADED_WALL, PLAIN_WALL -> List.of(TYPE, LENGTH, WIDTH, HEIGHT, WALKABLE, GATEHOUSE, GATE_POSITION, GATE_TOWERS, GATE_ARCH, GATE_STYLE, FURNISHINGS, STONE);
         };
     }
 
@@ -543,7 +562,7 @@ public final class Params {
         int[] d = defaultSize(type);
         bp.set(TYPE, type).set(LENGTH, d[0]).set(WIDTH, d[1]).set(HEIGHT, d[2]);
         if (type.fortification() && !type.wall()) bp.set(FLOOR_HEIGHT, switch (type) {
-            case SQUARE_KEEP -> 6;
+            case SQUARE_KEEP -> 7;
             case ROUND_WATCHTOWER -> 8;
             default -> 9;
         });
@@ -580,12 +599,15 @@ public final class Params {
         if (bp.get(TYPE) != BuildingType.FOUNTAIN || p != WIDTH && p != HEIGHT) return r;
         boolean wide = p == WIDTH;
         return switch (bp.get(FOUNTAIN)) {
-            case MARKET -> r;
+            case MARKET -> wide ? new int[]{9, 33} : new int[]{9, 24};
             // Bowls that brim over need a basin wide enough to catch them.
-            case TIERED -> wide ? new int[]{15, r[1]} : r;
+            case TIERED -> wide ? new int[]{15, 33} : new int[]{9, 24};
             // A well is no wider than its roof can span, and as high as that roof needs.
             case WELL -> wide ? new int[]{9, 15} : new int[]{9, 14};
             case WELL_HOUSE -> wide ? new int[]{11, 15} : new int[]{13, 18};
+            case WALL -> wide ? new int[]{7, 13} : new int[]{7, 12};
+            case WASH_HOUSE -> wide ? new int[]{15, 33} : new int[]{12, 16};
+            case PALACE -> wide ? new int[]{37, 49} : new int[]{16, 30};
         };
     }
 
@@ -739,6 +761,7 @@ public final class Params {
     }
 
     /** The preset list's collections, in order. */
+    public enum TurretTops { BATTLEMENTS, POINTED }
     public enum GateTower { SQUARE, ROUND, ROOFED }
     public enum GateArch { FLAT, ROUND, POINTED }
     /** Static generated gates: OPEN/RAISED leave the passage clear; CLOSED/TIMBER obstruct it. */
@@ -754,6 +777,8 @@ public final class Params {
     public enum BridgeParapet { SOLID, PIERCED, BATTLEMENTED }
     /** What the pier cutwaters become at the walk above them. */
     public enum Cutwaters { CAPPED, REFUGES, PINNACLES }
+    /** GATE_TOWERS: towers astride the road, as at Cahors. HOUSES: shops in facing pairs, joined over the street, as on old London Bridge. */
+    public enum BridgeBuildings { NONE, GATE_TOWERS, HOUSES }
 
     public enum Group {
         CHURCHES, ABBEYS, CATHEDRALS,

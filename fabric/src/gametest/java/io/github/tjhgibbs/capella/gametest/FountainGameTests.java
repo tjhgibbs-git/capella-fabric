@@ -47,6 +47,26 @@ public class FountainGameTests {
     }
 
     @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void palaceFountainRunsWithinItsBasin(GameTestHelper h) {
+        run(h, "palacefountain", 45, 26);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void leastPalaceFountainRunsWithinItsBasin(GameTestHelper h) {
+        run(h, "palacefountain", 37, 16);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void wallFountainRunsWithinItsTrough(GameTestHelper h) {
+        run(h, "wallfountain", 13, 10);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void washHouseRunsWithinItsPool(GameTestHelper h) {
+        run(h, "washhouse", 21, 13);
+    }
+
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
     public void villageWellStandsStill(GameTestHelper h) {
         run(h, "villagewell", 9, 10);
     }
@@ -56,12 +76,35 @@ public class FountainGameTests {
         run(h, "wellhouse", 13, 13);
     }
 
+    /** Set four blocks above the bottom of the world, as on a superflat one, a well leaves no way out below. */
+    @GameTest(structure = EMPTY_64, maxTicks = 600)
+    public void wellLeavesTheFloorOfTheWorldWhole(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockVolume v = BuildingGenerator.generate(Presets.get("villagewell").params(7)).volume();
+        BlockPos at = h.absolutePos(new BlockPos(20, 1, 31));
+        BlockPos base = new BlockPos(at.getX(), level.getMinY() + 4, at.getZ());
+        for (int y = -4; y < 0; y++) for (int z = -12; z <= 12; z++) for (int x = -3; x <= 20; x++) level.setBlock(base.offset(x, y, z), (y == -4 ? Blocks.BEDROCK : Blocks.STONE).defaultBlockState(), Block.UPDATE_CLIENTS);
+        BuildingPlacer.enqueue(level, v, base, UUID.randomUUID(), placed -> {
+            boolean dug = false;
+            for (int z = -12; z <= 12; z++) for (int x = -3; x <= 20; x++) {
+                BlockPos p = base.offset(x, -4, z);
+                if (!level.getBlockState(p).isCollisionShapeFullBlock(level, p)) {
+                    h.fail("a hole in the floor of the world: " + level.getBlockState(p) + " at " + p.subtract(base));
+                    return;
+                }
+                dug |= level.getBlockState(p.above()).getBlock() == Blocks.LADDER;
+            }
+            if (dug) h.succeed();
+            else h.fail("the well was not dug at all");
+        });
+    }
+
     /** Places it on a stone floor, wakes every drop and block of it, waits, and looks for anything that is not as it was placed. */
     private static void run(GameTestHelper h, String preset, int width, int height) {
         ServerLevel level = h.getLevel();
         BlockVolume v = BuildingGenerator.generate(Presets.get(preset).params(7).set(Params.WIDTH, width).set(Params.HEIGHT, height)).volume();
-        BlockPos corner = h.absolutePos(new BlockPos(0, 1, 0)), base = corner.offset(10, 4, 31);
-        for (int y = 0; y < 4; y++) for (int z = 0; z < 63; z++) for (int x = 0; x < 63; x++) level.setBlock(corner.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        BlockPos corner = h.absolutePos(new BlockPos(0, 1, 0)), base = corner.offset(10, 12, 31);
+        for (int y = 0; y < 12; y++) for (int z = 0; z < 63; z++) for (int x = 0; x < 63; x++) level.setBlock(corner.offset(x, y, z), Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
         BuildingPlacer.enqueue(level, v, base, UUID.randomUUID(), placed -> {
             Map<BlockPos, BlockState> before = new HashMap<>();
             for (int y = -v.originY - 1; y <= v.height; y++) for (int z = -v.originZ - 2; z < v.length - v.originZ + 2; z++) for (int x = -2; x < v.width + 2; x++) {

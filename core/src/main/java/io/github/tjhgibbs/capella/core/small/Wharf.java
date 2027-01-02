@@ -21,6 +21,9 @@ abstract class Wharf {
     final boolean furnish, sheds, crane;
     final Params.DockHead head;
     final String bark;
+    /** The wall stone and the setts without their odd blocks, which read as patches on faces and decks as broad as these. */
+    final Style.Mix wall, setts;
+    final Wares wares;
     private final Set<Long> deck = new HashSet<>(), taken = new HashSet<>();
 
     Wharf(BuildingParams clamped) {
@@ -38,6 +41,9 @@ abstract class Wharf {
         crane = p.bool(Params.CRANE);
         head = p.get(Params.DOCK_HEAD);
         bark = HarbourKit.bark(s);
+        wall = s.wall.without("stone", "andesite", "mossy_stone_bricks", "mud_bricks", "chiseled_sandstone", "diorite", "packed_ice_bricks", "cobbled_deepslate");
+        setts = s.plinth.without("cobblestone");
+        wares = new Wares(this);
     }
 
     record Rect(int x0, int x1, int z0, int z1) {
@@ -77,7 +83,13 @@ abstract class Wharf {
     }
 
     final void log(int x, int y, int z, String axis) {
-        m.set(x, y, z, s.timberLog, "axis", axis);
+        // Squared on all sides: a stripped log would show sawn ends at every corner.
+        m.set(x, y, z, s.timberLog.replace("_log", "_wood"), "axis", axis);
+    }
+
+    /** A timber with the bark on, dark against the planks: edge beams and rails. */
+    final void dark(int x, int y, int z, String axis) {
+        m.set(x, y, z, bark.replace("_log", "_wood"), "axis", axis);
     }
 
     final void pile(int x, int from, int to, int z) {
@@ -86,7 +98,7 @@ abstract class Wharf {
 
     /** Masonry, darker towards the water that wets it. */
     final void stone(int x, int y, int z) {
-        m.set(x, y, z, y < 0 ? s.plinth.block(seed, x, y, z, 0) : s.wall.block(seed, x, y, z, y < 2 ? .22 : 0));
+        m.set(x, y, z, (y < 1 ? setts : wall).block(seed, x, y, z, 0));
     }
 
     final void trim(int x, int y, int z) {
@@ -99,12 +111,5 @@ abstract class Wharf {
 
     final void trimSlab(int x, int y, int z, boolean top) {
         m.slab(x, y, z, s.trim.slab(seed, x, y, z, 0), top);
-    }
-
-    /** Goods on the deck where there is room for them. */
-    final void cargo(int xa, int xb, int za, int zb, int tall) {
-        if (!furnish || !free(xa, xb, za, zb)) return;
-        HarbourKit.cargo(m, s, seed, xa, xb, q, za, zb, tall);
-        take(xa, xb, za, zb);
     }
 }

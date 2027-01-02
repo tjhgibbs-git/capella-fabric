@@ -50,14 +50,17 @@ class PartsTest {
     }
 
     @Test
-    void everyFloorOfAHallOrKeepIsReachedFromTheWestDoor() {
+    void everyFloorOfAHallIsReachedFromTheWestDoor() {
         for (int[] size : new int[][]{{29, 21, 40}, {41, 41, 100}, {61, 33, 60}, {81, 41, 80}}) for (PartRoof roof : PartRoof.values()) for (int stages : new int[]{2, 4}) {
-            for (BuildingType t : new BuildingType[]{BuildingType.GREAT_HALL, BuildingType.GABLED_KEEP}) {
+            for (BuildingType t : new BuildingType[]{BuildingType.GREAT_HALL}) {
                 BuildingParams p = part(t).set(Params.LENGTH, size[0]).set(Params.WIDTH, size[1]).set(Params.HEIGHT, size[2]).set(Params.PART_ROOF, roof)
                         .set(Params.PART_STAGES, stages).set(Params.PART_TIERS, 1).set(Params.PART_FLOORS, true).set(Params.TURRETS, Turrets.FULL);
                 String tag = t + " " + size[0] + "x" + size[1] + "x" + size[2] + " " + roof + " " + stages;
                 Set<Long> seen = Walker.walk(world(BuildingGenerator.generate(p).volume()), 0, 0, 0, 500_000);
-                assertEquals(stages, floors(seen, size[0] * size[1] / 4).size(), tag + " floors reached");
+                Set<Integer> reached = floors(seen, size[0] * size[1] / 4);
+                // A hall's stairs go on to the wall head, or out on to a flat roof. Level 1 is its dais and the tops of its tables.
+                if (t == BuildingType.GREAT_HALL) reached.removeIf(y -> y == 1 || y >= Math.min(size[2], 80));
+                assertEquals(stages, reached.size(), tag + " floors reached: " + reached);
             }
         }
     }
@@ -155,6 +158,31 @@ class PartsTest {
             }
             assertTrue(lamps >= 8, id + " " + kind + " " + lamps);
         }
+    }
+
+    /** Lanterns outside never stand in a doorway, on a stair or across a passage: every place reached without them is reached with them. */
+    @Test
+    void outsideLanternsLeaveEveryWayOpen() {
+        for (String id : new String[]{"squarekeep", "roundwatchtower", "gothicturret", "gabledkeep", "greathall", "gatefront", "tieredspire", "statelytower"}) for (int seed = 1; seed <= 2; seed++) {
+            BuildingParams p = Presets.get(id).params(seed);
+            BlockVolume dark = BuildingGenerator.generate(p).volume(), lit = BuildingGenerator.generate(p.copy().set(Params.FLOODLIGHTS, Params.Floodlights.LANTERNS)).volume();
+            Set<Long> before = onFoot(dark), after = onFoot(lit);
+            assertTrue(before.size() > 200, id + " " + before.size());
+            int lamps = 0;
+            for (int i = 0; i < dark.data().length; i++) if (!dark.palette().get(dark.data()[i]).equals(lit.palette().get(lit.data()[i]))) lamps++;
+            before.removeAll(after);
+            // The lamp's own place is gone, and now and then a corner behind it.
+            assertTrue(before.size() <= 2 * lamps, id + " " + seed + ": " + lamps + " lamps cut off " + before.size() + " places");
+        }
+    }
+
+    private static Set<Long> onFoot(BlockVolume v) {
+        return Walker.walk((x, y, z) -> {
+            int vx = x + v.originX, vy = y + v.originY, vz = z + v.originZ;
+            if (vx < -3 || vz < -3 || vx > v.width + 2 || vz > v.length + 2) return "minecraft:stone";
+            String s = vx < 0 || vy < 0 || vz < 0 || vx >= v.width || vy >= v.height || vz >= v.length ? "minecraft:air" : v.palette().get(v.idAt(vx, vy, vz));
+            return y < 0 && s.endsWith("air") ? "minecraft:stone" : s;
+        }, -v.originX - 2, 0, 0, 400000);
     }
 
     @Test

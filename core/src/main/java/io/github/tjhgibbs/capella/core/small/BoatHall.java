@@ -389,9 +389,9 @@ final class BoatHall extends Yard {
                 }
                 if (cap < surface) continue;
                 if (dx == 0) {
-                    m.set(x, cap, z, s.roof.block(seed, x, cap, z, 0));
+                    m.set(x, cap, z, roofing.block(seed, x, cap, z, 0));
                     m.slab(x, cap + 1, z, s.ridge.slab(seed, x, cap + 1, z, 0), false);
-                } else m.stairs(x + dx, cap, z, s.roof.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
+                } else m.stairs(x + dx, cap, z, roofing.stairs(seed, x + dx, cap, z, 0), dx < 0 ? "east" : "west", false);
             }
         }
         for (int o = -hw + 1; o < hw; o++) for (int dx = -1; dx <= 1; dx++) plank(x + dx, base - 1, zc + o);

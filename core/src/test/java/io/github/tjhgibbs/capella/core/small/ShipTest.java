@@ -361,4 +361,59 @@ class ShipTest {
         }
         return n;
     }
+
+    /** No stair in a ship is a row of loose steps: every tread rests on a string, a deck or a block. */
+    @Test
+    void stairsAreCarried() {
+        for (BuildingParams p : fleet()) {
+            Ship s = new Ship(p);
+            Mason m = Harbour.blocks(p);
+            int[] b = m.bounds();
+            for (int x = b[0]; x <= b[3]; x++) for (int y = b[1]; y <= b[4]; y++) for (int z = b[2]; z <= b[5]; z++) {
+                BlockState c = m.get(x, y, z);
+                if (c == null || !c.name.equals(s.t.deckStairs()) || !"bottom".equals(c.prop("half"))) continue;
+                assertFalse(m.air(x, y - 1, z) || m.is(x, y - 1, z, Tide.DRY), "loose step at " + x + " " + y + " " + z + " in " + p.encode());
+            }
+        }
+    }
+
+    /** A broad ship has something standing down the middle of every deck and cabin: cover, and a reason to go there. */
+    @Test
+    void noDeckOfABigShipIsABareHall() {
+        List<String> wrong = new ArrayList<>();
+        for (String id : new String[]{"carrack", "greatship"}) for (int seed = 1; seed <= 4; seed++) {
+            BuildingParams p = Presets.get(id).params(seed);
+            Ship s = new Ship(p);
+            Mason m = Harbour.blocks(p), bare = Harbour.blocks(p.copy().set(Params.FURNISHINGS, false));
+            List<int[]> halls = new ArrayList<>();
+            for (int i = 0; i + 1 < s.decks.length; i++) halls.add(new int[]{s.decks[i], 0, s.l});
+            for (int i = 0; i < s.aft.length; i++) halls.add(new int[]{s.weather + i * s.storey, -3, s.aft[i]});
+            for (int i = 0; i < s.fore.length; i++) halls.add(new int[]{s.weather + i * s.storey, s.fore[i], s.l + 5});
+            for (int[] h : halls) {
+                int n = 0;
+                for (int x = h[1]; x < h[2]; x++) for (int z = -2; z <= 2; z++) {
+                    BlockState c = m.get(x, h[0], z), d = bare.get(x, h[0], z);
+                    if (c != null && !c.name.endsWith("air") && !c.name.endsWith("_carpet") && (d == null || d.name.endsWith("air"))) n++;
+                }
+                if (n < 6) wrong.add(id + " " + seed + ": " + n + " at level " + h[0] + " from " + h[1]);
+            }
+        }
+        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
+    }
+
+    /** Those who live on the berth deck of a big ship see out on both sides. */
+    @Test
+    void berthDecksHaveLights() {
+        for (String id : new String[]{"carrack", "greatship"}) {
+            BuildingParams p = Presets.get(id).params(2);
+            Ship s = new Ship(p);
+            Mason m = Harbour.blocks(p);
+            int y = s.decks[s.decks.length - 2] + 1, port = 0, starboard = 0;
+            for (int x = 0; x < s.l; x++) for (int z = 3; z <= s.b; z++) {
+                if (m.is(x, y, -z, "minecraft:glass_pane")) port++;
+                if (m.is(x, y, z, "minecraft:glass_pane")) starboard++;
+            }
+            assertTrue(port >= 4 && starboard >= 4, id + ": " + port + " and " + starboard);
+        }
+    }
 }

@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Three domestic plans, and the carpentry every house is put together with: {@link SmallHouses} and
- * {@link GreatHouses} draw their own plans with it. The west threshold is the origin, with the floor immediately below.
+ * The carpentry every house is put together with; {@link FamilyHouses}, {@link SmallHouses} and
+ * {@link GreatHouses} draw their plans with it. The west threshold is the origin, with the floor immediately below.
  *
  * <p>Every roof (main range, wing, porch, dormer, bay) is registered first and raised together
  * from one combined height field, so where two roofs meet the lower one stops at the higher
@@ -34,6 +34,8 @@ public class Houses {
     final Map<Long, Integer> roofCells = new HashMap<>();
     String trapdoor = "spruce_trapdoor", doorWood = "spruce";
     boolean shutters;
+    /** Timber of the barge boards on the gables; without it the roof covering runs to the edge. */
+    String verge;
 
     Houses(BuildingParams params) {
         mainRoof = params.get(Params.HOUSE_ROOF);
@@ -49,19 +51,14 @@ public class Houses {
         Houses house = switch (type) {
             case CABIN, FISHER_COTTAGE -> new SmallHouses(params);
             case MANOR_HOUSE, COACHING_INN -> new GreatHouses(params);
-            default -> new Houses(params);
+            default -> new FamilyHouses(params);
         };
         house.raise(type);
         return house.m.toVolume(turns);
     }
 
     void raise(Params.BuildingType type) {
-        switch (type) {
-            case TOWNHOUSE -> townhouse();
-            case COTTAGE -> cottage();
-            case FARMHOUSE -> farmhouse();
-            default -> throw new IllegalArgumentException("Expected a house");
-        }
+        throw new IllegalArgumentException("Expected a house");
     }
 
     // ------------------------------------------------------------------ roofs
@@ -164,11 +161,11 @@ public class Houses {
         return false;
     }
 
-    /** Inside another walled roof's attic or rooms. */
+    /** Inside another walled roof's attic or rooms. Over a wall the two share, neither closes the other. */
     boolean enclosed(int i, int x, int y, int z) {
         for (int j = 0; j < roofs.size(); j++) {
             Roof s = roofs.get(j);
-            if (j != i && !s.open() && s.walls(x, z) && y <= s.top(x, z)) return true;
+            if (j != i && !s.open() && x > s.x0() && x < s.x1() && z > s.z0() && z < s.z1() && y <= s.top(x, z)) return true;
         }
         return false;
     }
@@ -217,12 +214,13 @@ public class Houses {
                         int n = r.covers(x + c[0], z + c[1]) ? r.top(x + c[0], z + c[1]) : top - 1;
                         below = Math.min(below, n);
                     }
-                    for (int y = below + 1; y < top; y++) putRoof(i, x, y, z, r.backing());
+                    boolean board = verge != null && r.profile() != Params.HouseRoof.HIP && (r.run(x, z) < r.start() || r.run(x, z) > r.end());
+                    for (int y = below + 1; y < top; y++) putRoof(i, x, y, z, board ? verge + "_planks" : r.backing());
                     if (r.peak(x, z)) {
-                        putRoof(i, x, top, z, r.slab(), "type", "bottom");
+                        putRoof(i, x, top, z, board ? verge + "_slab" : r.slab(), "type", "bottom");
                         continue;
                     }
-                    putRoof(i, x, top, z, r.stairs(), "facing", uphill(r, x, z), "half", "bottom");
+                    putRoof(i, x, top, z, board ? verge + "_stairs" : r.stairs(), "facing", uphill(r, x, z), "half", "bottom");
                 }
         }
         for (int i = 0; i < roofs.size(); i++) {
@@ -339,16 +337,6 @@ public class Houses {
         m.set(x, y + 1, z, doorWood + "_door", "facing", facing, "half", "upper");
     }
 
-    /** A brick stack from the footing to two blocks over the roof it rises through, with a smoker at the hearth. */
-    void stack(int x, int z, String facing) {
-        int top = 0;
-        for (Roof r : roofs) if (r.covers(x, z)) top = Math.max(top, r.top(x, z));
-        top += 2;
-        box(x, x, -1, top, z, z, "bricks");
-        m.set(x, 0, z, "smoker", "facing", facing);
-        m.set(x, top + 1, z, "brick_wall");
-    }
-
     /** What carries an open roof running back to the front wall: two posts, a tie beam and side plates, a boarded pediment, a flagged floor. */
     void porch(Roof r, String post, String boards, String flags) {
         int x0 = r.x0(), p = r.plate();
@@ -382,11 +370,12 @@ public class Houses {
         window(front, plate + 1, z - 1, "west", 3, 2);
     }
 
-    /** Weathered rubble walling, laid in drifts. */
-    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("andesite", "andesite"), 2, suite("stone", "stone"), 2,
-            suite("cobblestone", "cobblestone"), 5, suite("mossy_cobblestone", "mossy_cobblestone"), 1);
+    /** Rubble walling, all of one stone: mixed with smoother ones it came out in patches. */
+    static final Style.Mix FIELDSTONE = new Style.Mix("fieldstone", suite("cobblestone", "cobblestone"), 1);
     /** Soft red brick with a few burnt headers. */
     static final Style.Mix BRICK = new Style.Mix("brick", suite("bricks", "brick"), 1);
+
+    private static final Style.Mix DRESSED = new Style.Mix("dressed", suite("stone_bricks", "stone_brick"), 1);
 
     private static Style.Suite suite(String block, String form) {
         return new Style.Suite("minecraft:" + block, "minecraft:" + form + "_stairs", "minecraft:" + form + "_slab",
@@ -408,28 +397,61 @@ public class Houses {
 
     /**
      * A chimney breast against the outside of a wall, with an open hearth on the inside: three wide to the shoulder, then
-     * its stack up to {@code top}, under a coping and two pots. (x, z) is its middle, just outside the wall, and
-     * {@code out} the way it faces; {@code twin} flues part above the eaves and meet again under the coping. Goes up before the roofs do, so that the eaves are laid round it.
+     * its stack up to {@code top}, with two pots on it. (x, z) is its middle, just outside the wall, and
+     * {@code out} the way it faces; {@code deep} is how far it stands out. {@code twin} flues are parted by a groove under a corbelled head. Goes up before the roofs do, so that the eaves are laid round it.
      */
-    void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, boolean twin) {
+    void breast(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
+        stack(mix, x, z, out, shoulder, top, deep, twin);
+        hearth(mix, x - dx(out), 0, z - dz(out), out);
+    }
+
+    /** A breast and its stack alone, without a hearth. */
+    void stack(Style.Mix mix, int x, int z, String out, int shoulder, int top, int deep, boolean twin) {
         int ox = dx(out), oz = dz(out), ax = oz != 0 ? 1 : 0, az = ox != 0 ? 1 : 0;
-        String inward = opposite(out);
-        for (int a = -2; a <= 2; a++) {
-            int px = x + ax * a, pz = z + az * a;
+        for (int a = -2; a <= 2; a++) for (int d = 0; d < deep; d++) {
+            int px = x + ax * a + ox * d, pz = z + az * a + oz * d;
             if (Math.abs(a) == 2) {
                 for (int y = -1; y < shoulder; y++) lay(mix, px, y, pz);
                 m.stairs(px, shoulder, pz, mix.stairs(m.seed, px, shoulder, pz, 0), Mason.dir(-ax * a, -az * a), false);
                 continue;
             }
-            for (int y = -1; y <= top; y++) if (!twin || a != 0 || y < shoulder + 6 || y == top) lay(mix, px, y, pz);
-            m.slab(px, top + 1, pz, mix.slab(m.seed, px, top + 1, pz, 0), false);
-            if (a != 0) m.set(px, top + 1, pz, mix.wall(m.seed, px, top + 1, pz, 0));
+            boolean groove = twin && a == 0 && d == deep - 1;
+            for (int y = -1; y <= top; y++) if (!groove || y < shoulder || y == top) lay(mix, px, y, pz);
+            // A deep stack of rubble is finished in dressed stone.
+            Style.Mix coping = deep > 1 && mix == FIELDSTONE ? DRESSED : mix;
+            if (coping != mix) lay(coping, px, top, pz);
+            if (a == 0) m.slab(px, top + 1, pz, coping.slab(m.seed, px, top + 1, pz, 0), false);
+            else m.set(px, top + 1, pz, coping.wall(m.seed, px, top + 1, pz, 0));
         }
-        int wx = x - ox, wz = z - oz;
-        for (int a = -1; a <= 1; a++) for (int y = 0; y <= 2; y++) lay(mix, wx + ax * a, y, wz + az * a);
-        m.clear(wx, 1, wz);
-        m.set(wx, 0, wz, "campfire", "facing", inward, "lit", "true");
-        for (int a = -1; a <= 1; a++) m.stairs(wx - ox + ax * a, 2, wz - oz + az * a, mix.stairs(m.seed, wx, 2, wz, 0), out, true);
+        int far = deep - 1;
+        if (twin) head(mix, Math.min(x, x + ox * far) - ax, Math.max(x, x + ox * far) + ax, Math.min(z, z + oz * far) - az, Math.max(z, z + oz * far) + az, top - 1);
+    }
+
+    /** A course standing out all round a stack, one below its top. */
+    private void head(Style.Mix mix, int x0, int x1, int z0, int z1, int y) {
+        for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+            boolean end = x < x0 || x > x1, side = z < z0 || z > z1;
+            if ((end || side) && m.air(x, y, z)) m.stairs(x, y, z, mix.stairs(m.seed, x, y, z, 0), end ? x < x0 ? "east" : "west" : z < z0 ? "south" : "north", true);
+        }
+    }
+
+    /** An open fire in the thickness of a wall, its flue towards {@code out}, under a shelf of stone. (x, z) is its middle. */
+    void hearth(Style.Mix mix, int x, int y, int z, String out) {
+        int ox = dx(out), oz = dz(out), ax = oz != 0 ? 1 : 0, az = ox != 0 ? 1 : 0;
+        for (int a = -1; a <= 1; a++) for (int k = -1; k <= 2; k++) lay(mix, x + ax * a, y + k, z + az * a);
+        m.clear(x, y + 1, z);
+        m.set(x, y, z, "campfire", "facing", opposite(out), "lit", "true");
+        for (int a = -1; a <= 1; a++) m.stairs(x - ox + ax * a, y + 2, z - oz + az * a, mix.stairs(m.seed, x, y + 2, z, 0), out, true);
+    }
+
+    /** A stack rising inside the house, through every floor and out at the ridge, under a coping and pots. Goes up before the roofs do. */
+    void flue(Style.Mix mix, int x0, int x1, int z0, int z1, int top) {
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            for (int y = -1; y <= top; y++) lay(mix, x, y, z);
+            boolean pot = (x == x0 || x == x1) && (z == z0 || z == z1);
+            if (pot) m.set(x, top + 1, z, mix.wall(m.seed, x, top + 1, z, 0));
+            else m.slab(x, top + 1, z, mix.slab(m.seed, x, top + 1, z, 0), false);
+        }
     }
 
     void bed(int x, int y, int z, String dye) {
@@ -450,11 +472,6 @@ public class Houses {
         m.set(x, y, z, "lantern", "hanging", "true");
     }
 
-    /** Straight flight east along z, with a trapdoor rail along the open side of the stairwell. */
-    void flight(int x, int z, int floor) {
-        flight(x, z, 0, floor, 1);
-    }
-
     /** From standing level {@code base}, {@code rise} steps up; the rail stands on the {@code side} (+1 south, -1 north). */
     void flight(int x, int z, int base, int rise, int side) {
         for (int i = 0; i <= rise; i++) {
@@ -468,273 +485,70 @@ public class Houses {
         }
     }
 
-    // ------------------------------------------------------------------ garden wing
-
-    private int wingLeft, wingRight, wingEnd;
-
-    /** An offset garden wing, or a broad reception room with twin glazed bays, off the south wall. */
-    private void wingFrame(int wallZ, int centre, int mainCentreZ, int plate, String wall, String roofWood, String gable) {
-        if (layout == Params.HouseLayout.ORIGINAL) return;
-        boolean manor = layout == Params.HouseLayout.MANOR;
-        int radius = manor ? 4 : 3;
-        wingLeft = centre - radius;
-        wingRight = centre + radius;
-        wingEnd = wallZ + (manor ? 6 : 10);
-        room(wingLeft, wingRight, wallZ, wingEnd, -1, plate, wall);
-        roof(wingLeft, wingRight, mainCentreZ, wingEnd, plate, false,
-                manor ? Params.HouseRoof.HIP : Params.HouseRoof.GABLE, roofWood, gable, false);
-        if (manor) for (int bay : new int[]{centre - 2, centre + 2}) {
-            rooms.add(new int[]{bay - 1, bay + 1, wingEnd, wingEnd + 2, -1, plate});
-            roof(bay - 1, bay + 1, wingEnd + 1, wingEnd + 2, plate, false, Params.HouseRoof.HIP, roofWood, gable, false);
-        }
+    void bed(int x, int y, int z, String facing, String dye) {
+        m.set(x, y, z, dye + "_bed", "part", "foot", "facing", facing);
+        m.set(x + dx(facing), y, z + dz(facing), dye + "_bed", "part", "head", "facing", facing);
     }
 
-    private void wingDetails(int wallZ, int centre, int plate, String wall) {
-        if (layout == Params.HouseLayout.ORIGINAL) return;
-        boolean manor = layout == Params.HouseLayout.MANOR;
-        for (int x = centre - 1; x <= centre + 1; x++)
-            for (int y = 0; y < plate; y++) m.clear(x, y, wallZ);
-        if (manor) {
-            window(wingLeft, 1, wallZ + 2, "west", 3, 2);
-            window(wingRight, 1, wallZ + 2, "east", 3, 2);
-            for (int bay : new int[]{centre - 2, centre + 2}) {
-                for (int x = bay - 1; x <= bay + 1; x++) {
-                    for (int y = 0; y < plate; y++) m.clear(x, y, wingEnd);
-                    for (int z = wingEnd + 1; z <= wingEnd + 2; z++) {
-                        m.set(x, -1, z, FLOOR);
-                        boolean rim = x != bay || z == wingEnd + 2;
-                        if (!rim) continue;
-                        boolean corner = x != bay && z == wingEnd + 2;
-                        m.set(x, 0, z, corner ? POST : wall);
-                        box(x, x, 1, plate - 1, z, z, corner ? POST : "glass_pane");
-                        m.set(x, plate, z, POST, "axis", z == wingEnd + 2 ? "x" : "z");
-                    }
-                }
-            }
-            door(centre, wingEnd, "south");
-        } else {
-            box(wingLeft, wingLeft, 0, plate - 1, wallZ + 5, wallZ + 5, POST);
-            box(wingRight, wingRight, 0, plate - 1, wallZ + 5, wallZ + 5, POST);
-            for (int z : new int[]{wallZ + 2, wallZ + 7}) {
-                window(wingLeft, 1, z, "west", 2, 2);
-                window(wingRight, 1, z, "east", 2, 2);
-            }
-            door(centre, wingEnd, "south");
-            window(centre - 2, 1, wingEnd, "south", 1, 2);
-            window(centre + 2, 1, wingEnd, "south", 1, 2);
-            light(centre, plate + 2, wingEnd, "south", 1, 1);
-        }
-        if (furnished) {
-            // Off the aisle that runs from the house to the garden door.
-            int z = manor ? wallZ + 3 : wallZ + 6, x = manor ? centre - 3 : centre + 1;
-            table(x, 0, z, 2);
-            m.set(x, 1, z, "lantern");
-            m.set(wingRight - 1, 0, wallZ + 1, "bookshelf");
-            m.set(wingLeft + 1, 0, wallZ + 1, "bookshelf");
-        }
-    }
-
-    // ------------------------------------------------------------------ houses
-
-    /**
-     * Stone shop storey; a timber-framed chamber floor jettied over the street on carved brackets;
-     * a slate roof with the gable to the street. Posts stand on a four-block grid so every window
-     * sits centred in its bay, above the shop window below it.
-     */
-    private void townhouse() {
-        String plaster = "calcite";
-        room(0, 14, -2, 6, -1, 3, "stone_bricks");
-        room(-1, 14, -2, 6, 4, 9, plaster);
-        roof(-1, 14, -2, 6, 9, true, mainRoof, "deepslate_tile", plaster, true);
-        wingFrame(6, 7, 2, 3, "stone_bricks", "deepslate_tile", "stone_bricks");
-        for (int x : new int[]{4, 9})
-            for (int z : new int[]{-2, 6}) box(x, x, 5, 8, z, z, POST);
-        for (int x : new int[]{-1, 14})
-            for (int z : new int[]{1, 3}) box(x, x, 5, 8, z, z, POST);
-        flight(3, -1, 4);
-        // Rear chamber partition on the post line, open beside the stair head.
-        box(9, 9, 5, 9, 1, 5, plaster);
-        box(9, 9, 5, 9, 1, 1, POST);
-        raiseRoofs();
-
-        for (int z : new int[]{-2, 1, 3, 6}) m.stairs(-1, 3, z, "dark_oak_stairs", "east", true);
-        for (int x : new int[]{1, 6, 11}) {
-            window(x, 6, 6, "south", 2, 2);
-            window(x, 6, -2, "north", 2, 2);
-            window(x, 1, 6, "south", 2, 2);
-        }
-        window(1, 1, -2, "north", 2, 2);
-        window(11, 1, -2, "north", 2, 2);
-        for (int z : new int[]{-1, 4}) {
-            window(-1, 6, z, "west", 2, 2);
-            window(14, 6, z, "east", 2, 2);
-            window(14, 1, z, "east", 2, 2);
-        }
-        if (mainRoof != Params.HouseRoof.HIP)
-            for (int z : new int[]{1, 3}) {
-                light(-1, 11, z, "west", 1, 2);
-                light(14, 11, z, "east", 1, 2);
-            }
-        window(0, 1, 2, "west", 4, 2);
-        door(0, 0, "west");
-        hangingLantern(-1, 3, -1);
-        hangingLantern(7, 3, 3);
-        hangingLantern(11, 3, 3);
-        stack(13, 2, "west");
-        wingDetails(6, 7, 3, "stone_bricks");
-        if (furnished) {
-            for (int z = 3; z <= 5; z++) m.slab(3, 0, z, "spruce_slab", true);
-            m.set(4, 0, 5, "barrel", "facing", "up");
-            m.set(5, 0, 5, "barrel", "facing", "up");
-            m.set(1, 0, 5, "crafting_table");
-            table(10, 0, 4, 2);
-            m.set(12, 0, 5, "barrel", "facing", "up");
-            table(3, 5, 3, 3);
-            m.set(4, 6, 3, "lantern");
-            bed(11, 5, 5, "red");
-            m.set(13, 5, 5, "barrel", "facing", "up");
-            m.set(13, 6, 5, "lantern");
-            m.set(13, 5, -1, "bookshelf");
-            m.set(12, 5, -1, "bookshelf");
+    /** Casks stood in a heap from {@code x0, z0} to {@code x1, z1}, every other one with another on top. */
+    void casks(int x0, int x1, int y, int z0, int z1) {
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            m.set(x, y, z, "barrel", "facing", "up");
+            if (((x + z) & 1) == 0) m.set(x, y + 1, z, "barrel", "facing", "up");
         }
     }
 
     /**
-     * A single-storey limewashed cottage with shuttered windows, a central stack through the
-     * ridge and a gabled porch over the west door.
+     * A flight up from standing level {@code base}, {@code rise} risers to the floor above, whose boards are level with the
+     * top tread. Solid, with a cupboard's worth of boarding under it, or open with a second stair turned over under each tread.
+     * The floor is opened over it and railed on the sides that are walked on.
      */
-    private void cottage() {
-        shutters = true;
-        String wall = "calcite", thatch = "bamboo_mosaic";
-        room(0, 10, -4, 4, -1, 3, wall);
-        roof(0, 10, -4, 4, 3, true, mainRoof, thatch, wall, true);
-        Roof porch = new Roof(-3, 0, -2, 2, 2, true, Params.HouseRoof.GABLE, thatch, FLOOR, true, false);
-        roofs.add(porch);
-        wingFrame(4, 5, 0, 3, wall, thatch, wall);
-        // Sleeping alcove behind a plank screen on the stack's line.
-        box(6, 6, 0, 3, 1, 3, FLOOR);
-        raiseRoofs();
-
-        porch(porch, "stripped_spruce_log", FLOOR, "cobblestone");
-        door(0, 0, "west");
-        for (int x : new int[]{2, 7}) {
-            window(x, 1, 4, "south", 2, 2);
-            window(x, 1, -4, "north", 2, 2);
-        }
-        window(0, 1, -2, "west", 1, 2);
-        window(0, 1, 2, "west", 1, 2);
-        window(10, 1, -1, "east", 3, 2);
-        if (mainRoof != Params.HouseRoof.HIP) {
-            light(10, 5, -1, "east", 1, 1);
-            light(10, 5, 1, "east", 1, 1);
-        }
-        stack(6, 0, "west");
-        wingDetails(4, 5, 3, wall);
-        if (furnished) {
-            table(2, 0, 2, 2);
-            m.set(2, 1, 2, "lantern");
-            box(3, 5, 0, 0, -2, -1, "green_carpet");
-            m.set(1, 0, -3, "crafting_table");
-            m.set(2, 0, -3, "barrel", "facing", "up");
-            bed(8, 0, 2, "green");
-            m.set(9, 0, 3, "barrel", "facing", "up");
-            m.set(9, 1, 3, "lantern");
-            m.set(9, 0, -3, "bookshelf");
+    void steps(int x, int z, String up, int base, int rise, boolean solid) {
+        int ox = dx(up), oz = dz(up);
+        for (int i = 0; i <= rise; i++) {
+            int sx = x + ox * i, sz = z + oz * i;
+            if (solid) for (int y = base; y < base + i; y++) m.set(sx, y, sz, FLOOR);
+            else if (i > 0) m.stairs(sx, base + i - 1, sz, "spruce_stairs", opposite(up), true);
+            m.stairs(sx, base + i, sz, "spruce_stairs", up, false);
+            // Three clear over every tread, so a low storey is opened from the first.
+            int first = rise - 3;
+            if (i == first) rail(sx - ox, base + rise + 1, sz - oz, opposite(up));
+            if (i < first || i == rise) continue;
+            m.clear(sx, base + rise, sz);
+            rail(sx + oz, base + rise + 1, sz + ox, Mason.dir(oz, ox));
+            rail(sx - oz, base + rise + 1, sz - ox, Mason.dir(-oz, -ox));
         }
     }
 
-    /**
-     * A boarded farmhouse of two to four storeys: a long veranda on the street face, a gabled
-     * dormer in the roof over the door, and a lower stone kitchen wing behind with its own stack
-     * and yard door. Storeys are five blocks apart; flights alternate between the end walls.
-     */
-    private void farmhouse() {
-        String wall = switch (cladding) {
-            case PALE_OAK -> "pale_oak_planks";
-            case BRICK -> "bricks";
-            case SPRUCE -> "spruce_planks";
-            case BIRCH -> "birch_planks";
-        };
-        trapdoor = "dark_oak_trapdoor";
-        int plate = 5 * storeys - 2;
-        for (int k = 0; k < storeys; k++) room(0, 10, -8, 8, 5 * k - 1, 5 * k + 3, wall);
-        Roof main = roof(0, 10, -8, 8, plate, false, mainRoof, "dark_oak", wall, false);
-        dormerRoof(main, 0, 5, 0);
-        room(10, 17, 0, 6, -1, 3, "cobblestone");
-        roof(5, 17, 0, 6, 3, true, Params.HouseRoof.GABLE, "dark_oak", wall, false);
-        wingFrame(8, 5, 0, 3, wall, "dark_oak", wall);
-        for (int k = 0; k < storeys; k++) {
-            int y = 5 * k;
-            for (int z : new int[]{-4, 4})
-                for (int x : new int[]{0, 10}) box(x, x, y, y + 2, z, z, POST);
-            if (k < storeys - 1) flight(2, k % 2 == 0 ? -7 : 7, y, 4, k % 2 == 0 ? 1 : -1);
-            if (k > 0) {
-                // Bedrooms either side of a boarded partition, the door beside the stair heads.
-                // Full height to the floor above (or the plate under the roof), with no slot under the ceiling.
-                box(1, 7, y, y + 3, 0, 0, wall);
-                box(7, 7, y, y + 3, 0, 0, POST);
-            }
-        }
-        raiseRoofs();
+    /** A board rail on the edge of the floor at (x, z), the drop lying the other way from {@code facing}. */
+    void rail(int x, int y, int z, String facing) {
+        if (m.air(x, y, z) && !m.air(x, y - 1, z)) m.set(x, y, z, trapdoor, "facing", facing, "half", "bottom", "open", "true");
+    }
 
-        dormer(main, 0, 5, 0, wall);
+    /** Boards on the joists, level with the wall plate, over the rooms between these walls. */
+    void loftFloor(int x0, int x1, int y, int z0, int z1) {
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) m.setIfAir(x, y, z, FLOOR);
+    }
 
-        // Veranda along the street face.
-        box(-3, -1, -1, -1, -7, 7, FLOOR);
-        for (int z = -7; z <= 7; z++) {
-            m.stairs(-1, 4, z, "dark_oak_stairs", "east", false);
-            m.stairs(-2, 3, z, "dark_oak_stairs", "east", false);
-            m.slab(-3, 3, z, "dark_oak_slab", false);
-        }
-        for (int z : new int[]{-7, -2, 2, 7}) box(-3, -3, 0, 2, z, z, POST);
-        hangingLantern(-2, 2, -1);
-        hangingLantern(-2, 2, 1);
+    /** A lantern hung from whatever is overhead, on a chain where that is high. */
+    void lamp(int x, int y, int z) {
+        int top = y;
+        while (m.air(x, top, z) && top < y + 24) top++;
+        if (top == y + 24 || top < y + 2) return;
+        int at = Math.min(top - 1, y + 3);
+        for (int k = top - 1; k > at; k--) m.set(x, k, z, "iron_chain", "axis", "y");
+        hangingLantern(x, at, z);
+    }
 
-        for (int k = 0; k < storeys; k++) {
-            int y = 5 * k + 1;
-            for (int z : new int[]{-6, -3, 2, 5}) {
-                window(0, y, z, "west", 2, 2);
-                if (k > 0) window(10, y, z, "east", 2, 2);
-            }
-            // End windows, except where this storey's flight climbs against that wall.
-            boolean climbing = k < storeys - 1;
-            if (k > 0 && !(climbing && k % 2 == 0)) window(4, y, -8, "north", 3, 2);
-            if (k > 0 && !(climbing && k % 2 == 1)) window(4, y, 8, "south", 3, 2);
-            if (k < storeys - 1) {
-                hangingLantern(5, y + 2, -3);
-                hangingLantern(5, y + 2, 4);
-            }
-        }
-        window(10, 1, -6, "east", 2, 2);
-        window(10, 1, -3, "east", 2, 2);
-        window(8, 1, -8, "north", 2, 2);
-        window(4, 1, 8, "south", 3, 2);
-        window(12, 1, 6, "south", 2, 2);
-        window(13, 1, 0, "north", 2, 2);
-        door(0, 0, "west");
-        door(10, 3, "east");
-        door(17, 3, "east");
-        stack(16, 5, "north");
-        wingDetails(8, 5, 3, wall);
-        if (furnished) {
-            box(2, 7, 0, 0, -1, 0, "cyan_carpet");
-            table(5, 0, 4, 2);
-            m.stairs(3, 0, -4, "oak_stairs", "north", false);
-            m.set(4, 0, -4, "bookshelf");
-            m.set(4, 1, -4, "lantern");
-            m.set(14, 0, 5, "crafting_table");
-            m.set(14, 1, 5, "lantern");
-            m.set(13, 0, 5, "barrel", "facing", "up");
-            String[] dyes = {"yellow", "blue", "white", "orange", "light_blue", "lime"};
-            for (int k = 1; k < storeys; k++) {
-                int y = 5 * k;
-                bed(8, y, -4, dyes[2 * k - 2]);
-                bed(8, y, 4, dyes[2 * k - 1]);
-                m.set(1, y, k % 2 == 0 ? -6 : 6, "barrel", "facing", "up");
-                m.set(1, y + 1, k % 2 == 0 ? -6 : 6, "lantern");
-                m.set(9, y, k % 2 == 0 ? 7 : -7, "barrel", "facing", "up");
-                m.set(9, y + 1, k % 2 == 0 ? 7 : -7, "lantern");
-            }
-        }
+    /** A partition one block thick, left open where something stands already. */
+    void screen(int x0, int x1, int y0, int y1, int z0, int z1, String block) {
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) m.setIfAir(x, y, z, block);
+    }
+
+    /** A doorway with its door through a partition. */
+    void way(int x, int y, int z, String facing) {
+        m.clear(x, y, z);
+        m.clear(x, y + 1, z);
+        door(x, y, z, facing);
     }
 }
