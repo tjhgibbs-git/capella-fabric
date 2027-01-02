@@ -1157,16 +1157,8 @@ public final class Masses {
         }
     }
 
-    /** The part on its own: piers to the west, their arches meeting whatever stands at the east edge. */
     private void buttressRow() {
-        int l = Math.clamp(p.integer(Params.LENGTH), 8, 25), half = odd(p.integer(Params.WIDTH)) / 2, h = Math.max(12, p.integer(Params.HEIGHT));
-        // A low wall cannot take an arch from far off: its pier stands closer in.
-        int reach = Math.min(l - 4, 2 + (h - 5) * 3 / 4);
-        int bays = Math.max(half >= 4 ? 1 : 0, (int) Math.round((2 * half - 2) / 9.0));
-        for (int i = 0; i <= bays; i++) {
-            int z = bays == 0 ? 0 : i * 2 <= bays ? 1 - half + (int) Math.round(i * (2 * half - 2) / (double) bays) : half - 1 - (int) Math.round((bays - i) * (2 * half - 2) / (double) bays);
-            flyer(l - 1, z, -1, 0, reach, 0, h, 1);
-        }
+        new ButtressRow(this, p.integer(Params.LENGTH), odd(p.integer(Params.WIDTH)), p.integer(Params.HEIGHT)).build();
     }
 
     /**

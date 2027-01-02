@@ -99,7 +99,7 @@ public final class Presets {
         add("statelytower", "Stately tower", "A buttressed foot with deep windows, a gallery to walk round, a slim panelled shaft and a lit room under a steep flared roof.",
                 p -> size(p, BuildingType.STATELY_TOWER, 19, 19, 66).set(Params.PART_STAGES, 5));
         add("flyingbuttresses", "Flying buttresses", "A row of pinnacled piers with arches leaning in from them. Set it against any wall that looks as if it needs holding up.",
-                p -> size(p, BuildingType.BUTTRESS_ROW, 12, 25, 32));
+                p -> size(p, BuildingType.BUTTRESS_ROW, 16, 25, 32));
         add("fourcross", "Four-cross minster", "Two naves and two transepts round one court, with a tower at every crossing.",
                 p -> size(p, BuildingType.CROSSING_GRID, 1, 15, 18).set(Params.GRID_NAVES_ALONG, 2).set(Params.GRID_NAVES_ACROSS, 2)
                         .set(Params.PART_ROOF, Params.PartRoof.SPIRE).set(Params.GRID_TOWERS, Params.GridTowers.EQUAL));
