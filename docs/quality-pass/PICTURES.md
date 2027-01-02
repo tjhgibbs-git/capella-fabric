@@ -243,3 +243,22 @@ In-game pictures of each finished section, taken with block-scraper. Notes are o
 | Large market fountain | Under the village well | Under the well house |
 |---|---|---|
 | ![marketfountain-large](../images/pr-quality/fountains/marketfountain-large.jpg) | ![villagewell-cistern](../images/pr-quality/fountains/villagewell-cistern.jpg) | ![wellhouse-cistern](../images/pr-quality/fountains/wellhouse-cistern.jpg) |
+
+## Exterior pass
+
+| Before | After |
+|---|---|
+| ![Manor house before](../images/pr-quality/exteriors/manorhouse-before.jpg) | ![Manor house after](../images/pr-quality/exteriors/manorhouse-after.jpg) |
+| ![Back of the manor before](../images/pr-quality/exteriors/manorhouse-back-before.jpg) | ![Back of the manor after](../images/pr-quality/exteriors/manorhouse-back-after.jpg) |
+| ![Coaching inn before](../images/pr-quality/exteriors/coachinginn-before.jpg) | ![Coaching inn after](../images/pr-quality/exteriors/coachinginn-after.jpg) |
+| ![Inn yard before](../images/pr-quality/exteriors/coachinginn-yard-before.jpg) | ![Inn yard after](../images/pr-quality/exteriors/coachinginn-yard-after.jpg) |
+| ![Cabin before](../images/pr-quality/exteriors/cabin-before.jpg) | ![Cabin after](../images/pr-quality/exteriors/cabin-after.jpg) |
+| ![Fisherman's cottage before](../images/pr-quality/exteriors/fishercottage-before.jpg) | ![Fisherman's cottage after](../images/pr-quality/exteriors/fishercottage-after.jpg) |
+| ![Warehouse before](../images/pr-quality/exteriors/warehouse-before.jpg) | ![Warehouse after](../images/pr-quality/exteriors/warehouse-after.jpg) |
+| ![Granary before](../images/pr-quality/exteriors/granary-before.jpg) | ![Granary after](../images/pr-quality/exteriors/granary-after.jpg) |
+| ![Boathouse before](../images/pr-quality/exteriors/boathouse-before.jpg) | ![Boathouse after](../images/pr-quality/exteriors/boathouse-after.jpg) |
+| ![Tall stables before](../images/pr-quality/exteriors/stables-tall-before.jpg) | ![Tall stables after](../images/pr-quality/exteriors/stables-tall-after.jpg) |
+
+| Manor at night | Warehouse door | Boathouse from the water | Tall stables from below |
+|---|---|---|---|
+| ![manorhouse-night](../images/pr-quality/exteriors/manorhouse-night.jpg) | ![warehouse-front](../images/pr-quality/exteriors/warehouse-front.jpg) | ![boathouse-sea](../images/pr-quality/exteriors/boathouse-sea.jpg) | ![stables-tall-front](../images/pr-quality/exteriors/stables-tall-front.jpg) |
