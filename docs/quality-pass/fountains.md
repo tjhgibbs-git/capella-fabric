@@ -9,7 +9,7 @@ Seven buildings: four that were there, and three new presets (`palacefountain`, 
 | Village well | Three blocks deep with nothing in it; at 15 broad two thin posts under a large roof | The shaft opens into a cistern with a walk round the pool: casks, jars and a chest. Jars beside the step; four posts and rails from 13 broad. The outside at the usual size was good and is nearly as it was |
 | Well house | The same shaft; a plain box under a plain roof | A cistern with a shrine: altar, candles, benches, a chest. Outside, a gable over each arch and spreading feet to the piers |
 | Palace fountain | New | 37 to 49 broad. A basin with a bay on each side and drawn-in corners; three terraces of falling water; a stepped jet up to 30 high; gilded sea horses and winged figures, swans, nozzles, eight arcs from the rim; lamps in the walls behind the water |
-| Wall fountain | New | 7 to 13 broad, six deep. A niche between pilasters with one spout or three, over a trough, under a cornice and a small gable. Plain back, to stand against a wall |
+| Wall fountain | New | 7 to 13 broad, eight deep with the paving in front. A niche between pilasters with one spout or three, over a trough, under a cornice and a small gable. Plain back, to stand against a wall |
 | Wash house | New | 15 to 33 long. A sunk pool with sloping stones, fed from a pillar with two spouts, under a hipped roof on oak posts with a gable over the way in; benches, a copper, casks, washing hung up |
 
 ## Learnings

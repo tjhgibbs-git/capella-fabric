@@ -5,8 +5,8 @@ package io.github.tjhgibbs.capella.core.small;
  * its back, under a cornice and a small gable. A broad one has three spouts. The front is to the west, the plain back to the east.
  */
 final class WallFountain {
-    /** Along x: the paving, the front of the trough, the niche, the wall the spouts are in, and its back. */
-    private static final int FRONT = 1, NICHE = 3, FACE = 4, BACK = 5;
+    /** Along x, after three blocks of paving to stand on: the front of the trough, the niche, the wall the spouts are in, and its back. */
+    private static final int FRONT = 3, NICHE = 5, FACE = 6, BACK = 7;
 
     private final Fountains f;
     private final Style s;
