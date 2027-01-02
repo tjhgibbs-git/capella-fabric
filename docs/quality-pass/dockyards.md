@@ -1,6 +1,6 @@
 # Dockyards
 
-Slipway, great slip, boat hall, arsenal, boathouse, warehouse and granary. Pictures: `docs/images/pr-quality/dockyards/`.
+Slipway, great slip, boat hall, arsenal, boathouse, warehouse and granary. Pictures are in PR #19.
 
 | Building | What was wrong | What changed |
 |---|---|---|

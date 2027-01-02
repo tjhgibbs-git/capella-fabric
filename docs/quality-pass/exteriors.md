@@ -1,6 +1,6 @@
 # Exteriors
 
-The outsides of buildings whose first pass was mostly indoors. Pictures: `docs/images/pr-quality/exteriors/`.
+The outsides of buildings whose first pass was mostly indoors. Pictures are in PR #19.
 
 | Building | What was wrong outside | What changed |
 |---|---|---|

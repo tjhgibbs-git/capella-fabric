@@ -1,6 +1,6 @@
 # Docks
 
-Fishing jetty, jetty, berthed jetty, stone quay, harbour mole and grand quay. Pictures: `docs/images/pr-quality/docks/`.
+Fishing jetty, jetty, berthed jetty, stone quay, harbour mole and grand quay. Pictures are in PR #19.
 
 | Building | What was wrong | What changed |
 |---|---|---|

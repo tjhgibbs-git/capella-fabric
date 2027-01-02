@@ -1,6 +1,6 @@
 # Bell tower and great towers
 
-Bell tower, great west tower, spire tower and belfry. Pictures are in `docs/images/pr-quality/greattowers/`. Cathedrals, abbeys and churches build as before, block for block.
+Bell tower, great west tower, spire tower and belfry. Pictures are in PR #19. Cathedrals, abbeys and churches build as before, block for block.
 
 | Building | What was wrong | What changed |
 |---|---|---|

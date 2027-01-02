@@ -1,6 +1,6 @@
 # Ships
 
-Fishing boat, cog, caravel, carrack and great ship. Pictures: `docs/images/pr-quality/ships/`.
+Fishing boat, cog, caravel, carrack and great ship. Pictures are in PR #19.
 
 | Ship | What was wrong | What changed |
 |---|---|---|
